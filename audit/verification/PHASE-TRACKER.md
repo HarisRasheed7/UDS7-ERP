@@ -15,9 +15,9 @@
 | **Phase 02** | **Architecture & ADR Approval** | **CLOSED** | `audit/verification/test_phase_2.js` | 2026-11-25 | Verified & Approved |
 | **Phase 03** | **Repository & Local Dev Environment Setup** | **CLOSED** | `audit/verification/test_phase_3.js` | 2026-11-25 | Verified & Approved |
 | **Phase 04** | **CI/CD & Quality Gates** | **CLOSED** | `audit/verification/test_phase_4.js` | 2026-11-26 | Verified & Approved |
-| **Phase 05** | **PostgreSQL & Migration Foundation** | **VERIFIED** | `audit/verification/test_phase_5.js` | 2026-11-27 | Ready for Approval |
-| **Phase 06** | **API Foundation & Contract Discipline** | *PLANNED (Next)* | `audit/verification/test_phase_6.js` | — | — |
-| **Phase 07** | **Authentication & Account Lifecycle** | *PLANNED* | `audit/verification/test_phase_7.js` | — | — |
+| **Phase 05** | **PostgreSQL & Migration Foundation** | **CLOSED** | `audit/verification/test_phase_5.js` | 2026-11-27 | Verified & Approved |
+| **Phase 06** | **API Foundation & Contract Discipline** | **VERIFIED** | `audit/verification/test_phase_6.js` | 2026-11-28 | Ready for Approval |
+| **Phase 07** | **Authentication & Account Lifecycle** | *PLANNED (Next)* | `audit/verification/test_phase_7.js` | — | — |
 | **Phase 08** | **Organization Hierarchy & Tenant Context** | *PLANNED* | `audit/verification/test_phase_8.js` | — | — |
 | **Phase 09** | **Authorization, Roles & Permission Evaluation** | *PLANNED* | `audit/verification/test_phase_9.js` | — | — |
 | **Phase 10** | **Shared Frontend Shell & Navigation** | *PLANNED* | `audit/verification/test_phase_10.js` | — | — |
@@ -114,9 +114,24 @@
 
 ---
 
-## 8. What Needs to Be Done Next (Entering Phase 06: API Foundation & Contract Discipline)
+## 8. Phase 06 Detailed Verification Checklist
 
-1. Implement REST API conventions (`/api/v1/*`), versioned health/readiness endpoints, standard response envelope, and RFC 9457 / unified error handling.
-2. Add centralized `zod` request validation middleware, cursor/offset pagination utilities, correlation/request ID propagation, and rate-limiting baseline.
-3. Enforce PII/secret-safe logging redaction and open-API / endpoint contract tests across `server` and `shared`.
-4. Generate and pass `audit/verification/test_phase_6.js`.
+| Requirement | Deliverable / Evidence | Status |
+| :--- | :--- | :--- |
+| Shared API contracts & schemas | `shared/contracts/apiContracts.js`, `shared/constants/errorCodes.js`, `shared/constants/httpStatus.js` | Verified |
+| Standardized envelopes & responses | `server/src/api/responses/envelope.js` (`sendSuccess`, `sendCreated`, `sendAccepted`, `sendNoContent`, `sendPaginated`, `sendError`) | Verified |
+| Error hierarchy & PG SQLSTATE mapping | `server/src/utils/errors.js`, `server/src/middleware/errorHandler.js` | Verified |
+| Validation & mass-assignment stripping | `server/src/middleware/validation.js` (`validateRequest`, `formatZodIssues`) | Verified |
+| Trace IDs, log redaction & request hardening | `server/src/middleware/requestContext.js`, `server/src/app.js` (`bodyLimit`), `server/src/middleware/rateLimit.js` (`@fastify/rate-limit`) | Verified |
+| Pagination, sort whitelisting & cursor codec | `server/src/utils/query.js` (`parsePaginationQuery`, `parseSortQuery`, `encodeCursor`, `decodeCursor`) | Verified |
+| Optimistic concurrency & PostgreSQL idempotency | `server/src/utils/concurrency.js` (`If-Match`/`ETag`), `server/src/middleware/idempotency.js` (`idempotency_keys`) | Verified |
+| OpenAPI 3.1 contract docs & test harness | `server/src/api/documentation/openapi.js`, `server/src/api/routes/contracts.routes.js`, `tests/helpers/apiTestHarness.js`, `tests/api/contracts.test.js`, `tests/integration/database/apiFoundation.test.js` | Verified |
+
+---
+
+## 9. What Needs to Be Done Next (Entering Phase 07: Authentication & Account Lifecycle)
+
+1. Implement SQL migration `0003` for `users`, `user_sessions`, password-reset/verification tokens, and auth security events (preserving `FORCE ROW LEVEL SECURITY` and audit immutability).
+2. Add Argon2id / secure credential hashing, session/token issuance, refresh-token rotation, revocation, expiry, and brute-force lockout controls in `server/src/auth/`.
+3. Expose `/api/v1/auth/*` routes (register/invite acceptance, login, logout, refresh, me, password reset) using Phase 06 validation, rate-limiting (`AUTH_STRICT`), and zero-secret-leak error handling.
+4. Generate and pass negative auth tests and `audit/verification/test_phase_7.js`.
