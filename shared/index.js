@@ -10,6 +10,7 @@ const {
   resolveDatabaseUrl
 } = require('./schemas/envSchema');
 const money = require('./utils/money');
+const apiContracts = require('./contracts/apiContracts');
 
 module.exports = {
   HTTP_STATUS,
@@ -19,5 +20,6 @@ module.exports = {
   parseServerEnv,
   parseClientEnv,
   resolveDatabaseUrl,
-  ...money
+  ...money,
+  ...apiContracts
 };

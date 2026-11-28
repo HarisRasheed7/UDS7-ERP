@@ -23,6 +23,9 @@ const serverEnvSchema = z
     DB_IDLE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300000).default(30000),
     DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(500).max(60000).default(5000),
     DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(500).max(120000).default(15000),
+    API_BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).max(26214400).default(1048576),
+    API_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100000).default(120),
+    API_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
     SESSION_SECRET: z
       .string()
       .min(16, 'SESSION_SECRET must be at least 16 characters')
