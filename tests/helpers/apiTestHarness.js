@@ -10,6 +10,8 @@ const { createServerApp } = require('../../server/src/app');
  *
  * @param {{
  *   configOverrides?: Record<string, string | undefined>,
+ *   dbPool?: import('pg').Pool | null,
+ *   onAuthTokenIssued?: Function,
  *   rateLimit?: boolean | object,
  *   checkDatabase?: Function,
  *   registerV1Routes?: (v1: import('fastify').FastifyInstance, ctx: { config: object }) => Promise<void> | void
@@ -25,6 +27,8 @@ function createApiTestApp(options = {}) {
   return createServerApp({
     config,
     logger: false,
+    dbPool: options.dbPool || null,
+    onAuthTokenIssued: options.onAuthTokenIssued,
     rateLimit: options.rateLimit,
     checkDatabase: options.checkDatabase,
     registerV1Routes: options.registerV1Routes

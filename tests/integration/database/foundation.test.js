@@ -12,7 +12,12 @@ const {
   withTenantTransaction,
   executeWithDeadlockRetry
 } = require('../../../server/src/database');
-const { migrateUp, migrateDownLast, getMigrationStatus } = require('../../../database/migrator');
+const {
+  migrateUp,
+  migrateDownLast,
+  getMigrationStatus,
+  discoverMigrations
+} = require('../../../database/migrator');
 const { addMoney } = require('../../../shared');
 
 describe('Phase 05 Live PostgreSQL Foundation, RLS (SPIKE-01) & Integrity (SPIKE-02)', () => {
@@ -285,37 +290,20 @@ describe('Phase 05 Live PostgreSQL Foundation, RLS (SPIKE-01) & Integrity (SPIKE
     await adminClient.end();
 
     parsed.pathname = `/${scratchDb}`;
+    const migrationsDir = path.resolve(__dirname, '../../../database/migrations');
+    const expectedVersions = discoverMigrations(migrationsDir).map((m) => m.version);
     const scratchPool = createDbPool(config, { connectionString: parsed.toString() });
     try {
-      const up1 = await migrateUp(
-        scratchPool,
-        path.resolve(__dirname, '../../../database/migrations')
-      );
-      expect(up1.applied).toEqual([
-        '0001_init_extensions_and_functions',
-        '0002_init_foundation_core'
-      ]);
+      const up1 = await migrateUp(scratchPool, migrationsDir);
+      expect(up1.applied).toEqual(expectedVersions);
 
-      const down1 = await migrateDownLast(
-        scratchPool,
-        path.resolve(__dirname, '../../../database/migrations')
-      );
-      expect(down1.rolledBack).toBe('0002_init_foundation_core');
+      for (const version of expectedVersions.slice().reverse()) {
+        const down = await migrateDownLast(scratchPool, migrationsDir);
+        expect(down.rolledBack).toBe(version);
+      }
 
-      const down2 = await migrateDownLast(
-        scratchPool,
-        path.resolve(__dirname, '../../../database/migrations')
-      );
-      expect(down2.rolledBack).toBe('0001_init_extensions_and_functions');
-
-      const up2 = await migrateUp(
-        scratchPool,
-        path.resolve(__dirname, '../../../database/migrations')
-      );
-      expect(up2.applied).toEqual([
-        '0001_init_extensions_and_functions',
-        '0002_init_foundation_core'
-      ]);
+      const up2 = await migrateUp(scratchPool, migrationsDir);
+      expect(up2.applied).toEqual(expectedVersions);
     } finally {
       await closeDbPool(scratchPool);
       parsed.pathname = '/postgres';

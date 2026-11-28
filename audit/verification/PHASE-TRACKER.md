@@ -16,9 +16,9 @@
 | **Phase 03** | **Repository & Local Dev Environment Setup** | **CLOSED** | `audit/verification/test_phase_3.js` | 2026-11-25 | Verified & Approved |
 | **Phase 04** | **CI/CD & Quality Gates** | **CLOSED** | `audit/verification/test_phase_4.js` | 2026-11-26 | Verified & Approved |
 | **Phase 05** | **PostgreSQL & Migration Foundation** | **CLOSED** | `audit/verification/test_phase_5.js` | 2026-11-27 | Verified & Approved |
-| **Phase 06** | **API Foundation & Contract Discipline** | **VERIFIED** | `audit/verification/test_phase_6.js` | 2026-11-28 | Ready for Approval |
-| **Phase 07** | **Authentication & Account Lifecycle** | *PLANNED (Next)* | `audit/verification/test_phase_7.js` | — | — |
-| **Phase 08** | **Organization Hierarchy & Tenant Context** | *PLANNED* | `audit/verification/test_phase_8.js` | — | — |
+| **Phase 06** | **API Foundation & Contract Discipline** | **CLOSED** | `audit/verification/test_phase_6.js` | 2026-11-28 | Verified & Approved |
+| **Phase 07** | **Authentication & Account Lifecycle** | **VERIFIED** | `audit/verification/test_phase_7.js` | 2026-11-28 | Ready for Approval |
+| **Phase 08** | **Organization Hierarchy & Tenant Context** | *PLANNED (Next)* | `audit/verification/test_phase_8.js` | — | — |
 | **Phase 09** | **Authorization, Roles & Permission Evaluation** | *PLANNED* | `audit/verification/test_phase_9.js` | — | — |
 | **Phase 10** | **Shared Frontend Shell & Navigation** | *PLANNED* | `audit/verification/test_phase_10.js` | — | — |
 | **Phase 11** | **Design System, Themes & Accessibility** | *PLANNED* | `audit/verification/test_phase_11.js` | — | — |
@@ -129,9 +129,22 @@
 
 ---
 
-## 9. What Needs to Be Done Next (Entering Phase 07: Authentication & Account Lifecycle)
+## 9. Phase 07 Detailed Verification Checklist
 
-1. Implement SQL migration `0003` for `users`, `user_sessions`, password-reset/verification tokens, and auth security events (preserving `FORCE ROW LEVEL SECURITY` and audit immutability).
-2. Add Argon2id / secure credential hashing, session/token issuance, refresh-token rotation, revocation, expiry, and brute-force lockout controls in `server/src/auth/`.
-3. Expose `/api/v1/auth/*` routes (register/invite acceptance, login, logout, refresh, me, password reset) using Phase 06 validation, rate-limiting (`AUTH_STRICT`), and zero-secret-leak error handling.
-4. Generate and pass negative auth tests and `audit/verification/test_phase_7.js`.
+| Requirement | Deliverable / Evidence | Status |
+| :--- | :--- | :--- |
+| Auth SQL schema & immutable events | `database/migrations/0003_init_auth_identity.sql` (+ `.down.sql`) (`users`, `user_sessions`, `auth_tokens`, `user_mfa_methods`, `auth_security_events`) | Verified |
+| Argon2id, AES-256-GCM & RFC 6238 TOTP | `server/src/auth/crypto.js`, `server/src/auth/totp.js`, `server/src/auth/serializer.js` | Verified |
+| Account lifecycle & rotating sessions | `server/src/auth/repository.js`, `server/src/auth/service.js` (`register`, `verify`, `invite`, `login`, `refresh` replay-kill, `reset`, `changePassword`, `MFA`) | Verified |
+| Auth cookies, JWT & CSRF middleware | `server/src/middleware/authentication.js` (`Bearer` + `HttpOnly` cookie + `X-CSRF-Token`) | Verified |
+| Versioned auth API & OpenAPI docs | `server/src/api/routes/auth.routes.js` (`/api/v1/auth/*`), `server/src/api/documentation/openapi.js` | Verified |
+| Unit & negative live-PG auth suites | `tests/unit/server/authCrypto.test.js`, `tests/integration/auth/authLifecycle.test.js`, `audit/verification/test_phase_7.js` | Verified |
+
+---
+
+## 10. What Needs to Be Done Next (Entering Phase 08: Organization Hierarchy & Tenant Context)
+
+1. Implement SQL migration `0004` for multi-organization entities (`companies`, `branches`, `locations`, `departments`, `organization_memberships`, organization settings) with `FORCE ROW LEVEL SECURITY`.
+2. Add authenticated tenant-membership verification, `POST /api/v1/auth/switch-organization`, `POST /api/v1/organizations`, and tenant-context middleware propagating `X-Organization-Id` safely to `withTenantTransaction`.
+3. Prevent trusting client-supplied `organization_id` without verified active membership, testing cross-tenant reads/writes and guessed-ID rejection.
+4. Generate and pass tenant isolation tests and `audit/verification/test_phase_8.js`.
