@@ -25,6 +25,18 @@ function buildOpenApiSpec() {
       }
     ],
     components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT'
+        },
+        cookieAuth: {
+          type: 'apiKey',
+          in: 'cookie',
+          name: 'erp_access_token'
+        }
+      },
       parameters: {
         RequestIdHeader: {
           name: 'X-Request-ID',
@@ -205,6 +217,67 @@ function buildOpenApiSpec() {
             200: {
               description: 'OpenAPI 3.1 JSON specification'
             }
+          }
+        }
+      },
+      '/auth/register': {
+        post: {
+          summary: 'Register a new user identity',
+          tags: ['Authentication'],
+          responses: {
+            201: { description: 'User registered' },
+            409: { description: 'Email exists' }
+          }
+        }
+      },
+      '/auth/verify-email': {
+        post: {
+          summary: 'Verify email using single-use token',
+          tags: ['Authentication'],
+          responses: { 200: { description: 'Email verified and account active' } }
+        }
+      },
+      '/auth/login': {
+        post: {
+          summary: 'Authenticate user and establish rotating session',
+          tags: ['Authentication'],
+          responses: {
+            200: { description: 'Authenticated session established' },
+            202: { description: 'MFA challenge required' },
+            401: { description: 'Invalid credentials' },
+            429: { description: 'Rate limit or temporary lockout active' }
+          }
+        }
+      },
+      '/auth/refresh': {
+        post: {
+          summary: 'Rotate refresh token and detect token family reuse',
+          tags: ['Authentication'],
+          responses: {
+            200: { description: 'Session rotated' },
+            401: { description: 'Invalid or replayed token' }
+          }
+        }
+      },
+      '/auth/logout': {
+        post: {
+          summary: 'Revoke current authenticated session',
+          tags: ['Authentication'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Session revoked' },
+            401: { description: 'Unauthorized' }
+          }
+        }
+      },
+      '/auth/me': {
+        get: {
+          summary: 'Get authenticated identity and session metadata',
+          tags: ['Authentication'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Current identity summary' },
+            401: { description: 'Unauthorized' }
           }
         }
       }

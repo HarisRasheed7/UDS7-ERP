@@ -17,7 +17,22 @@ const {
   sendIdempotentResponse
 } = require('./idempotency');
 
+const {
+  AUTH_COOKIES,
+  extractAccessCredential,
+  verifyCsrfProtection,
+  authenticateRequest,
+  setAuthCookies,
+  clearAuthCookies
+} = require('./authentication');
+
 module.exports = {
+  AUTH_COOKIES,
+  extractAccessCredential,
+  verifyCsrfProtection,
+  authenticateRequest,
+  setAuthCookies,
+  clearAuthCookies,
   SAFE_TRACE_ID_RE,
   sanitizeTraceId,
   getLogRedactionPaths,

@@ -3,10 +3,12 @@
 const Fastify = require('fastify');
 const cors = require('@fastify/cors');
 const helmet = require('@fastify/helmet');
+const fastifyCookie = require('@fastify/cookie');
 const { API_BASE_PATH, API_HEADERS } = require('@platform/shared');
 const { loadServerConfig } = require('./config/environment');
 const { registerHealthRoutes } = require('./api/routes/health.routes');
 const { registerContractRoutes } = require('./api/routes/contracts.routes');
+const { registerAuthRoutes } = require('./api/routes/auth.routes');
 const {
   sanitizeTraceId,
   getLogRedactionPaths,
@@ -22,7 +24,9 @@ const {
  * @param {{
  *   config?: object,
  *   logger?: boolean | object,
+ *   dbPool?: import('pg').Pool | null,
  *   checkDatabase?: Function,
+ *   onAuthTokenIssued?: Function,
  *   rateLimit?: boolean | object,
  *   registerV1Routes?: (v1: import('fastify').FastifyInstance, ctx: { config: object }) => Promise<void> | void
  * }} [options]
@@ -55,6 +59,7 @@ function createServerApp(options = {}) {
     origin: config.corsOriginsList,
     credentials: true
   });
+  app.register(fastifyCookie);
 
   registerRequestContext(app);
   registerRateLimiting(app, config, options.rateLimit);
@@ -64,6 +69,11 @@ function createServerApp(options = {}) {
     async (v1) => {
       await registerHealthRoutes(v1, { config, checkDatabase: options.checkDatabase });
       await registerContractRoutes(v1);
+      await registerAuthRoutes(v1, {
+        config,
+        pool: options.dbPool || null,
+        onAuthTokenIssued: options.onAuthTokenIssued
+      });
 
       if (typeof options.registerV1Routes === 'function') {
         await options.registerV1Routes(v1, { config });

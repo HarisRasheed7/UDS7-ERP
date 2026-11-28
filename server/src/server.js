@@ -14,6 +14,7 @@ async function startServer() {
 
   const app = createServerApp({
     config,
+    dbPool,
     checkDatabase: dbPool ? () => checkDatabaseHealth(dbPool) : undefined
   });
 
