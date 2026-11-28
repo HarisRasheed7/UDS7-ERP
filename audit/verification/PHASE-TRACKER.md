@@ -17,9 +17,9 @@
 | **Phase 04** | **CI/CD & Quality Gates** | **CLOSED** | `audit/verification/test_phase_4.js` | 2026-11-26 | Verified & Approved |
 | **Phase 05** | **PostgreSQL & Migration Foundation** | **CLOSED** | `audit/verification/test_phase_5.js` | 2026-11-27 | Verified & Approved |
 | **Phase 06** | **API Foundation & Contract Discipline** | **CLOSED** | `audit/verification/test_phase_6.js` | 2026-11-28 | Verified & Approved |
-| **Phase 07** | **Authentication & Account Lifecycle** | **VERIFIED** | `audit/verification/test_phase_7.js` | 2026-11-28 | Ready for Approval |
-| **Phase 08** | **Organization Hierarchy & Tenant Context** | *PLANNED (Next)* | `audit/verification/test_phase_8.js` | — | — |
-| **Phase 09** | **Authorization, Roles & Permission Evaluation** | *PLANNED* | `audit/verification/test_phase_9.js` | — | — |
+| **Phase 07** | **Authentication & Account Lifecycle** | **CLOSED** | `audit/verification/test_phase_7.js` | 2026-11-28 | Verified & Approved |
+| **Phase 08** | **Organization Hierarchy & Tenant Context** | **VERIFIED** | `audit/verification/test_phase_8.js` | 2026-11-29 | Ready for Approval |
+| **Phase 09** | **Authorization, Roles & Permission Evaluation** | *PLANNED (Next)* | `audit/verification/test_phase_9.js` | — | — |
 | **Phase 10** | **Shared Frontend Shell & Navigation** | *PLANNED* | `audit/verification/test_phase_10.js` | — | — |
 | **Phase 11** | **Design System, Themes & Accessibility** | *PLANNED* | `audit/verification/test_phase_11.js` | — | — |
 | **Phase 12** | **Observability, Audit Trail & Error Handling** | *PLANNED* | `audit/verification/test_phase_12.js` | — | — |
@@ -142,9 +142,22 @@
 
 ---
 
-## 10. What Needs to Be Done Next (Entering Phase 08: Organization Hierarchy & Tenant Context)
+## 10. Phase 08 Detailed Verification Checklist
 
-1. Implement SQL migration `0004` for multi-organization entities (`companies`, `branches`, `locations`, `departments`, `organization_memberships`, organization settings) with `FORCE ROW LEVEL SECURITY`.
-2. Add authenticated tenant-membership verification, `POST /api/v1/auth/switch-organization`, `POST /api/v1/organizations`, and tenant-context middleware propagating `X-Organization-Id` safely to `withTenantTransaction`.
-3. Prevent trusting client-supplied `organization_id` without verified active membership, testing cross-tenant reads/writes and guessed-ID rejection.
-4. Generate and pass tenant isolation tests and `audit/verification/test_phase_8.js`.
+| Requirement | Deliverable / Evidence | Status |
+| :--- | :--- | :--- |
+| Org hierarchy SQL & composite FKs | `database/migrations/0004_init_organization_hierarchy.sql` (+ `.down.sql`) (`organization_settings`, `fiscal_years`, `companies`, `branches`, `departments`, `locations`, `organization_memberships`, 7x `FORCE RLS`) | Verified |
+| Tenant propagation & 6-channel adapters | `server/src/tenancy/context.js`, `server/src/tenancy/adapters.js` (`TenantCache`, `TenantStorageAdapter`, `TenantOutboxRunner`) | Verified |
+| Server-verified tenant context middleware | `server/src/middleware/tenantContext.js` (`resolveTenantContext`, `requireOrganizationOwner`) | Verified |
+| Module 01 service, repository & API | `server/src/modules/organizations/` (`/organizations*`, `/auth/switch-organization`, hierarchy CRUD, search, JSON/CSV export) | Verified |
+| Shared contracts & OpenAPI docs | `shared/contracts/organizationSchemas.js`, `server/src/api/documentation/openapi.js` | Verified |
+| Cross-tenant & 50-concurrency isolation suites | `tests/unit/server/tenancyContext.test.js`, `tests/integration/tenancy/multiTenancyIsolation.test.js`, `audit/verification/test_phase_8.js` | Verified |
+
+---
+
+## 11. What Needs to Be Done Next (Entering Phase 09: Authorization, Roles & Permission Evaluation)
+
+1. Implement SQL migration `0005` for granular RBAC/ABAC authorization (`permissions`, `roles`, `role_permissions`, `user_role_assignments`) with dot-notation `module.resource.action` permission codes and tenant-isolated `FORCE ROW LEVEL SECURITY`.
+2. Build effective permission evaluator, default-deny `authorize(permissionCode, options)` middleware, ABAC scope validation (`ORGANIZATION`, `COMPANY`, `BRANCH`, `WAREHOUSE`, `OWNED`), and Segregation of Duties (SoD) maker-checker guards.
+3. Seed default system roles (`Owner`, `Administrator`, `Finance`, `Inventory`, `Viewer`) automatically on organization provisioning and expose role/permission administration & effective-permission preview APIs.
+4. Generate and pass privilege-escalation / SoD / cross-tenant negative security tests and `audit/verification/test_phase_9.js`.

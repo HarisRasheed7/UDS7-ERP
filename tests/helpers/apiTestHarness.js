@@ -11,6 +11,7 @@ const { createServerApp } = require('../../server/src/app');
  * @param {{
  *   configOverrides?: Record<string, string | undefined>,
  *   dbPool?: import('pg').Pool | null,
+ *   tenantCache?: object,
  *   onAuthTokenIssued?: Function,
  *   rateLimit?: boolean | object,
  *   checkDatabase?: Function,
@@ -28,6 +29,7 @@ function createApiTestApp(options = {}) {
     config,
     logger: false,
     dbPool: options.dbPool || null,
+    tenantCache: options.tenantCache,
     onAuthTokenIssued: options.onAuthTokenIssued,
     rateLimit: options.rateLimit,
     checkDatabase: options.checkDatabase,
