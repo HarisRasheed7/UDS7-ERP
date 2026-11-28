@@ -12,6 +12,7 @@ const {
 const money = require('./utils/money');
 const apiContracts = require('./contracts/apiContracts');
 const authSchemas = require('./contracts/authSchemas');
+const organizationSchemas = require('./contracts/organizationSchemas');
 
 module.exports = {
   HTTP_STATUS,
@@ -23,5 +24,6 @@ module.exports = {
   resolveDatabaseUrl,
   ...money,
   ...apiContracts,
-  ...authSchemas
+  ...authSchemas,
+  ...organizationSchemas
 };
