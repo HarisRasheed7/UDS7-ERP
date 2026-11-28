@@ -11,6 +11,7 @@ const {
 } = require('./schemas/envSchema');
 const money = require('./utils/money');
 const apiContracts = require('./contracts/apiContracts');
+const authSchemas = require('./contracts/authSchemas');
 
 module.exports = {
   HTTP_STATUS,
@@ -21,5 +22,6 @@ module.exports = {
   parseClientEnv,
   resolveDatabaseUrl,
   ...money,
-  ...apiContracts
+  ...apiContracts,
+  ...authSchemas
 };

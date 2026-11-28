@@ -26,6 +26,20 @@ const serverEnvSchema = z
     API_BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).max(26214400).default(1048576),
     API_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100000).default(120),
     API_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
+    AUTH_ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
+    AUTH_REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).max(7776000).default(604800),
+    AUTH_PASSWORD_RESET_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(1800),
+    AUTH_EMAIL_VERIFY_TTL_SECONDS: z.coerce.number().int().min(60).max(604800).default(86400),
+    AUTH_LOCKOUT_THRESHOLD: z.coerce.number().int().min(3).max(50).default(5),
+    AUTH_LOCKOUT_DURATION_SECONDS: z.coerce.number().int().min(30).max(86400).default(900),
+    AUTH_ALLOW_SELF_REGISTRATION: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((val) => val === 'true'),
+    AUTH_REQUIRE_EMAIL_VERIFICATION: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((val) => val === 'true'),
     SESSION_SECRET: z
       .string()
       .min(16, 'SESSION_SECRET must be at least 16 characters')
