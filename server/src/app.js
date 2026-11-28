@@ -9,6 +9,8 @@ const { loadServerConfig } = require('./config/environment');
 const { registerHealthRoutes } = require('./api/routes/health.routes');
 const { registerContractRoutes } = require('./api/routes/contracts.routes');
 const { registerAuthRoutes } = require('./api/routes/auth.routes');
+const { registerOrganizationRoutes } = require('./modules/organizations');
+const { TenantCache } = require('./tenancy');
 const {
   sanitizeTraceId,
   getLogRedactionPaths,
@@ -34,6 +36,7 @@ const {
  */
 function createServerApp(options = {}) {
   const config = options.config || loadServerConfig();
+  const tenantCache = options.tenantCache || new TenantCache();
 
   const loggerOption =
     options.logger !== undefined
@@ -73,6 +76,11 @@ function createServerApp(options = {}) {
         config,
         pool: options.dbPool || null,
         onAuthTokenIssued: options.onAuthTokenIssued
+      });
+      await registerOrganizationRoutes(v1, {
+        config,
+        pool: options.dbPool || null,
+        tenantCache
       });
 
       if (typeof options.registerV1Routes === 'function') {

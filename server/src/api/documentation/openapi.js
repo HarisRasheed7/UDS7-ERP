@@ -280,6 +280,43 @@ function buildOpenApiSpec() {
             401: { description: 'Unauthorized' }
           }
         }
+      },
+      '/auth/switch-organization': {
+        post: {
+          summary: 'Validate membership and switch active organization context',
+          tags: ['Organizations & Tenancy'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Organization context switched' },
+            403: { description: 'Membership or organization access denied' }
+          }
+        }
+      },
+      '/organizations': {
+        get: {
+          summary: 'List organizations where authenticated user holds active membership',
+          tags: ['Organizations & Tenancy'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Accessible organizations' } }
+        },
+        post: {
+          summary:
+            'Provision a new organization with default company, HQ branch, settings & fiscal year',
+          tags: ['Organizations & Tenancy'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Organization provisioned' } }
+        }
+      },
+      '/organizations/current': {
+        get: {
+          summary: 'Get active organization hierarchy overview (tenant-isolated)',
+          tags: ['Organizations & Tenancy'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Organization hierarchy snapshot' },
+            403: { description: 'Tenant context denied' }
+          }
+        }
       }
     }
   };
