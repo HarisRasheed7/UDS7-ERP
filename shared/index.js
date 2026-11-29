@@ -13,6 +13,8 @@ const money = require('./utils/money');
 const apiContracts = require('./contracts/apiContracts');
 const authSchemas = require('./contracts/authSchemas');
 const organizationSchemas = require('./contracts/organizationSchemas');
+const permissions = require('./constants/permissions');
+const authorizationSchemas = require('./contracts/authorizationSchemas');
 
 module.exports = {
   HTTP_STATUS,
@@ -25,5 +27,7 @@ module.exports = {
   ...money,
   ...apiContracts,
   ...authSchemas,
-  ...organizationSchemas
+  ...organizationSchemas,
+  ...permissions,
+  ...authorizationSchemas
 };
