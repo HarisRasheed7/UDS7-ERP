@@ -1,6 +1,7 @@
 'use strict';
 
 const {
+  PERMISSIONS,
   createOrganizationSchema,
   updateOrganizationSettingsSchema,
   switchOrganizationSchema,
@@ -20,7 +21,7 @@ const { sendSuccess, sendCreated } = require('../../../api/responses/envelope');
 const {
   authenticateRequest,
   resolveTenantContext,
-  requireOrganizationOwner,
+  createAuthorizationGuard,
   validateRequest,
   setAuthCookies
 } = require('../../../middleware');
@@ -47,7 +48,7 @@ async function registerOrganizationRoutes(fastify, options) {
   const { config, pool, tenantCache } = options;
   const requireAuth = authenticateRequest({ pool, config });
   const requireTenant = resolveTenantContext({ pool, tenantCache });
-  const requireOwner = requireOrganizationOwner();
+  const requirePermission = createAuthorizationGuard({ pool, tenantCache });
 
   // Switch active organization on authenticated session
   fastify.post(
@@ -128,7 +129,7 @@ async function registerOrganizationRoutes(fastify, options) {
       preHandler: [
         requireAuth,
         requireTenant,
-        requireOwner,
+        requirePermission(PERMISSIONS.ORGANIZATION_SETTINGS_MANAGE),
         validateRequest({ body: updateOrganizationSettingsSchema })
       ]
     },
@@ -148,7 +149,13 @@ async function registerOrganizationRoutes(fastify, options) {
 
   fastify.get(
     '/organizations/current/members',
-    { preHandler: [requireAuth, requireTenant] },
+    {
+      preHandler: [
+        requireAuth,
+        requireTenant,
+        requirePermission(PERMISSIONS.ORGANIZATION_MEMBERS_VIEW)
+      ]
+    },
     async (request, reply) => {
       const members = await orgService.listMembers({
         pool: ensurePool(pool),
@@ -164,7 +171,7 @@ async function registerOrganizationRoutes(fastify, options) {
       preHandler: [
         requireAuth,
         requireTenant,
-        requireOwner,
+        requirePermission(PERMISSIONS.ORGANIZATION_MEMBERS_MANAGE),
         validateRequest({ body: upsertMembershipSchema })
       ]
     },
@@ -181,7 +188,13 @@ async function registerOrganizationRoutes(fastify, options) {
 
   fastify.get(
     '/organizations/current/companies',
-    { preHandler: [requireAuth, requireTenant] },
+    {
+      preHandler: [
+        requireAuth,
+        requireTenant,
+        requirePermission(PERMISSIONS.ORGANIZATION_COMPANIES_VIEW)
+      ]
+    },
     async (request, reply) => {
       const companies = await orgService.listCompanies({
         pool: ensurePool(pool),
@@ -193,7 +206,16 @@ async function registerOrganizationRoutes(fastify, options) {
 
   fastify.get(
     '/organizations/current/companies/:id',
-    { preHandler: [requireAuth, requireTenant, validateRequest({ params: uuidParamSchema })] },
+    {
+      preHandler: [
+        requireAuth,
+        requireTenant,
+        validateRequest({ params: uuidParamSchema }),
+        requirePermission(PERMISSIONS.ORGANIZATION_COMPANIES_VIEW, {
+          scopeResolver: (req) => ({ companyId: req.params.id })
+        })
+      ]
+    },
     async (request, reply) => {
       const company = await orgService.getCompanyById({
         pool: ensurePool(pool),
@@ -210,7 +232,7 @@ async function registerOrganizationRoutes(fastify, options) {
       preHandler: [
         requireAuth,
         requireTenant,
-        requireOwner,
+        requirePermission(PERMISSIONS.ORGANIZATION_COMPANIES_MANAGE),
         validateRequest({ body: createCompanySchema })
       ]
     },
@@ -228,7 +250,13 @@ async function registerOrganizationRoutes(fastify, options) {
 
   fastify.get(
     '/organizations/current/branches',
-    { preHandler: [requireAuth, requireTenant] },
+    {
+      preHandler: [
+        requireAuth,
+        requireTenant,
+        requirePermission(PERMISSIONS.ORGANIZATION_BRANCHES_VIEW)
+      ]
+    },
     async (request, reply) => {
       const branches = await orgService.listBranches({
         pool: ensurePool(pool),
@@ -240,7 +268,16 @@ async function registerOrganizationRoutes(fastify, options) {
 
   fastify.get(
     '/organizations/current/branches/:id',
-    { preHandler: [requireAuth, requireTenant, validateRequest({ params: uuidParamSchema })] },
+    {
+      preHandler: [
+        requireAuth,
+        requireTenant,
+        validateRequest({ params: uuidParamSchema }),
+        requirePermission(PERMISSIONS.ORGANIZATION_BRANCHES_VIEW, {
+          scopeResolver: (req) => ({ branchId: req.params.id })
+        })
+      ]
+    },
     async (request, reply) => {
       const branch = await orgService.getBranchById({
         pool: ensurePool(pool),
@@ -257,8 +294,10 @@ async function registerOrganizationRoutes(fastify, options) {
       preHandler: [
         requireAuth,
         requireTenant,
-        requireOwner,
-        validateRequest({ body: createBranchSchema })
+        validateRequest({ body: createBranchSchema }),
+        requirePermission(PERMISSIONS.ORGANIZATION_BRANCHES_MANAGE, {
+          scopeResolver: (req) => ({ companyId: req.body.companyId })
+        })
       ]
     },
     async (request, reply) => {
@@ -275,7 +314,13 @@ async function registerOrganizationRoutes(fastify, options) {
 
   fastify.get(
     '/organizations/current/departments',
-    { preHandler: [requireAuth, requireTenant] },
+    {
+      preHandler: [
+        requireAuth,
+        requireTenant,
+        requirePermission(PERMISSIONS.ORGANIZATION_DEPARTMENTS_VIEW)
+      ]
+    },
     async (request, reply) => {
       const departments = await orgService.listDepartments({
         pool: ensurePool(pool),
@@ -291,7 +336,7 @@ async function registerOrganizationRoutes(fastify, options) {
       preHandler: [
         requireAuth,
         requireTenant,
-        requireOwner,
+        requirePermission(PERMISSIONS.ORGANIZATION_DEPARTMENTS_MANAGE),
         validateRequest({ body: createDepartmentSchema })
       ]
     },
@@ -309,7 +354,13 @@ async function registerOrganizationRoutes(fastify, options) {
 
   fastify.get(
     '/organizations/current/locations',
-    { preHandler: [requireAuth, requireTenant] },
+    {
+      preHandler: [
+        requireAuth,
+        requireTenant,
+        requirePermission(PERMISSIONS.ORGANIZATION_LOCATIONS_VIEW)
+      ]
+    },
     async (request, reply) => {
       const locations = await orgService.listLocations({
         pool: ensurePool(pool),
@@ -325,7 +376,7 @@ async function registerOrganizationRoutes(fastify, options) {
       preHandler: [
         requireAuth,
         requireTenant,
-        requireOwner,
+        requirePermission(PERMISSIONS.ORGANIZATION_LOCATIONS_MANAGE),
         validateRequest({ body: createLocationSchema })
       ]
     },
@@ -343,7 +394,13 @@ async function registerOrganizationRoutes(fastify, options) {
 
   fastify.get(
     '/organizations/current/fiscal-years',
-    { preHandler: [requireAuth, requireTenant] },
+    {
+      preHandler: [
+        requireAuth,
+        requireTenant,
+        requirePermission(PERMISSIONS.ORGANIZATION_FISCAL_VIEW)
+      ]
+    },
     async (request, reply) => {
       const fiscalYears = await orgService.listFiscalYears({
         pool: ensurePool(pool),
@@ -359,7 +416,7 @@ async function registerOrganizationRoutes(fastify, options) {
       preHandler: [
         requireAuth,
         requireTenant,
-        requireOwner,
+        requirePermission(PERMISSIONS.ORGANIZATION_FISCAL_MANAGE),
         validateRequest({ body: createFiscalYearSchema })
       ]
     },
@@ -390,7 +447,14 @@ async function registerOrganizationRoutes(fastify, options) {
 
   fastify.get(
     '/organizations/current/export',
-    { preHandler: [requireAuth, requireTenant, validateRequest({ query: orgExportQuerySchema })] },
+    {
+      preHandler: [
+        requireAuth,
+        requireTenant,
+        requirePermission(PERMISSIONS.ORGANIZATION_HIERARCHY_EXPORT),
+        validateRequest({ query: orgExportQuerySchema })
+      ]
+    },
     async (request, reply) => {
       const exported = await orgService.exportHierarchy({
         pool: ensurePool(pool),

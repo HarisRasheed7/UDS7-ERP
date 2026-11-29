@@ -9,6 +9,7 @@ const {
 const { withTransaction, withTenantTransaction } = require('../../../database');
 const { signAccessToken, authRepository } = require('../../../auth');
 const { createTenantContext, TenantOutboxRunner } = require('../../../tenancy');
+const { seedOrganizationAuthorization } = require('../../../authorization');
 const { assertOptimisticLock, formatEtag } = require('../../../utils/concurrency');
 const {
   AppError,
@@ -155,6 +156,8 @@ async function provisionOrganization({
       invitedBy: userId
     });
 
+    const seededRoles = await seedOrganizationAuthorization(client, org.id, userId);
+
     const tenantContext = createTenantContext({
       organizationId: org.id,
       userId,
@@ -191,7 +194,8 @@ async function provisionOrganization({
       defaultCompany,
       defaultBranch,
       initialFiscalYear,
-      membership
+      membership,
+      seededRoles: Object.keys(seededRoles)
     };
   });
 
