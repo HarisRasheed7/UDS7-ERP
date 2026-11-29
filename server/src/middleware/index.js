@@ -26,6 +26,7 @@ const {
   clearAuthCookies
 } = require('./authentication');
 const { resolveTenantContext, requireOrganizationOwner } = require('./tenantContext');
+const { authorize, createAuthorizationGuard, assertMakerChecker } = require('./authorization');
 
 module.exports = {
   AUTH_COOKIES,
@@ -36,6 +37,9 @@ module.exports = {
   clearAuthCookies,
   resolveTenantContext,
   requireOrganizationOwner,
+  authorize,
+  createAuthorizationGuard,
+  assertMakerChecker,
   SAFE_TRACE_ID_RE,
   sanitizeTraceId,
   getLogRedactionPaths,
