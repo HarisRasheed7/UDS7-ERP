@@ -1,6 +1,10 @@
 'use strict';
 
-const { DEFAULT_SYSTEM_ROLES, DEFAULT_SOD_POLICIES, PERMISSION_SCOPES } = require('@platform/shared');
+const {
+  DEFAULT_SYSTEM_ROLES,
+  DEFAULT_SOD_POLICIES,
+  PERMISSION_SCOPES
+} = require('@platform/shared');
 
 async function listAllPlatformPermissions(db) {
   const res = await db.query(
@@ -173,9 +177,10 @@ async function replaceRolePermissions(client, organizationId, roleId, grantPairs
   if (grantPairs.length === 0) return [];
 
   const codes = grantPairs.map((g) => g.code);
-  const permRes = await client.query('SELECT id, code FROM permissions WHERE code = ANY($1::varchar[])', [
-    codes
-  ]);
+  const permRes = await client.query(
+    'SELECT id, code FROM permissions WHERE code = ANY($1::varchar[])',
+    [codes]
+  );
   const permMap = new Map(permRes.rows.map((r) => [r.code, r.id]));
 
   const inserted = [];

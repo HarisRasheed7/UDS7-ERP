@@ -89,11 +89,7 @@ async function registerAuthorizationRoutes(fastify, options) {
   fastify.get(
     '/authorization/sod-policies',
     {
-      preHandler: [
-        requireAuth,
-        requireTenant,
-        requirePermission(PERMISSIONS.USERS_ROLES_VIEW)
-      ]
+      preHandler: [requireAuth, requireTenant, requirePermission(PERMISSIONS.USERS_ROLES_VIEW)]
     },
     async (request, reply) => {
       const policies = await authz.listSodPolicies({
@@ -212,11 +208,7 @@ async function registerAuthorizationRoutes(fastify, options) {
   fastify.get(
     '/users/:userId/effective-permissions',
     {
-      preHandler: [
-        requireAuth,
-        requireTenant,
-        validateRequest({ params: userRoleParamsSchema })
-      ]
+      preHandler: [requireAuth, requireTenant, validateRequest({ params: userRoleParamsSchema })]
     },
     async (request, reply) => {
       const preview = await authz.getEffectivePermissions({

@@ -2,16 +2,25 @@
 
 const { z } = require('zod');
 const { uuidSchema } = require('./apiContracts');
-const { PERMISSION_CODE_RE, PERMISSION_SCOPES, PERMISSION_EFFECTS } = require('../constants/permissions');
+const {
+  PERMISSION_CODE_RE,
+  PERMISSION_SCOPES,
+  PERMISSION_EFFECTS
+} = require('../constants/permissions');
 
 const permissionCodeSchema = z
   .string()
   .trim()
-  .regex(PERMISSION_CODE_RE, 'Permission code must match dot-notation <module>.<resource>.<action>.');
+  .regex(
+    PERMISSION_CODE_RE,
+    'Permission code must match dot-notation <module>.<resource>.<action>.'
+  );
 
 const roleGrantSchema = z.object({
   code: permissionCodeSchema,
-  effect: z.enum([PERMISSION_EFFECTS.ALLOW, PERMISSION_EFFECTS.DENY]).default(PERMISSION_EFFECTS.ALLOW)
+  effect: z
+    .enum([PERMISSION_EFFECTS.ALLOW, PERMISSION_EFFECTS.DENY])
+    .default(PERMISSION_EFFECTS.ALLOW)
 });
 
 const createRoleSchema = z.object({
@@ -19,7 +28,10 @@ const createRoleSchema = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^[A-Z][A-Z0-9_]{1,62}$/, 'Role code must be 2-63 uppercase alphanumeric/underscore chars.'),
+    .regex(
+      /^[A-Z][A-Z0-9_]{1,62}$/,
+      'Role code must be 2-63 uppercase alphanumeric/underscore chars.'
+    ),
   name: z.string().trim().min(2).max(100),
   description: z.string().trim().max(500).optional(),
   parentRoleId: uuidSchema.optional(),

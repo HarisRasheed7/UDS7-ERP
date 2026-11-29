@@ -110,11 +110,11 @@ function doesScopeMatch(assignment, requestedScope, actorUserId) {
 
   const hasExplicitConstraint = Boolean(
     req.companyId ||
-      req.branchId ||
-      req.departmentId ||
-      req.warehouseId ||
-      req.locationId ||
-      req.ownerUserId
+    req.branchId ||
+    req.departmentId ||
+    req.warehouseId ||
+    req.locationId ||
+    req.ownerUserId
   );
 
   if (scopeType === PERMISSION_SCOPES.ORGANIZATION) {
@@ -154,7 +154,10 @@ function detectSodConflicts(effectiveAllowCodes, sodPolicies = []) {
   const conflicts = [];
   for (const policy of sodPolicies) {
     if (policy.status !== 'ACTIVE') continue;
-    if (effectiveAllowCodes.has(policy.permission_a) && effectiveAllowCodes.has(policy.permission_b)) {
+    if (
+      effectiveAllowCodes.has(policy.permission_a) &&
+      effectiveAllowCodes.has(policy.permission_b)
+    ) {
       conflicts.push({
         policyCode: policy.code,
         name: policy.name,
@@ -293,7 +296,10 @@ function evaluatePermissionDecision({
     const scopeMatches = doesScopeMatch(assignment, requestedScope, actorUserId);
 
     // 1. Explicit DENY within matching or org-wide scope blocks immediately
-    if (grants.denies.has(permissionCode) && (assignment.scope_type === 'ORGANIZATION' || scopeMatches)) {
+    if (
+      grants.denies.has(permissionCode) &&
+      (assignment.scope_type === 'ORGANIZATION' || scopeMatches)
+    ) {
       return {
         allowed: false,
         permissionCode,

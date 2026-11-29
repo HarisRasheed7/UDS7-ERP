@@ -1,6 +1,12 @@
 'use strict';
 
-const { ERROR_CODES, HTTP_STATUS, PERMISSION_EFFECTS, PERMISSION_SCOPES, PERMISSIONS } = require('@platform/shared');
+const {
+  ERROR_CODES,
+  HTTP_STATUS,
+  PERMISSION_EFFECTS,
+  PERMISSION_SCOPES,
+  PERMISSIONS
+} = require('@platform/shared');
 const { withTenantTransaction } = require('../database');
 const { TenantOutboxRunner } = require('../tenancy');
 const {
@@ -30,7 +36,11 @@ const SCOPE_TABLE_MAP = Object.freeze({
  */
 async function loadCachedAuthorizationBundle({ pool, tenantContext, targetUserId, tenantCache }) {
   return withTenantTransaction(pool, tenantContext, async (client) => {
-    const member = await repo.getMemberPermissionVersion(client, tenantContext.organizationId, targetUserId);
+    const member = await repo.getMemberPermissionVersion(
+      client,
+      tenantContext.organizationId,
+      targetUserId
+    );
     if (!member || member.status !== 'ACTIVE') {
       return null;
     }
@@ -218,7 +228,11 @@ function assertNoPrivilegeEscalation(callerEffective, requestedCodes) {
       statusCode: HTTP_STATUS.FORBIDDEN,
       code: ERROR_CODES.PRIVILEGE_ESCALATION_DENIED,
       message: 'Cannot grant or assign permissions you do not hold.',
-      details: missing.map((code) => ({ field: 'permissions', code, message: 'Privilege escalation blocked.' }))
+      details: missing.map((code) => ({
+        field: 'permissions',
+        code,
+        message: 'Privilege escalation blocked.'
+      }))
     });
   }
 }
@@ -239,11 +253,18 @@ async function createCustomRole({ pool, tenantContext, input, context = {}, tena
   const created = await withTenantTransaction(pool, tenantContext, async (client) => {
     const dup = await repo.findRoleByCode(client, tenantContext.organizationId, input.code);
     if (dup) {
-      throw new ConflictError('A role with this code already exists in the organization.', ERROR_CODES.DUPLICATE_RESOURCE);
+      throw new ConflictError(
+        'A role with this code already exists in the organization.',
+        ERROR_CODES.DUPLICATE_RESOURCE
+      );
     }
 
     if (input.parentRoleId) {
-      const parent = await repo.findRoleById(client, tenantContext.organizationId, input.parentRoleId);
+      const parent = await repo.findRoleById(
+        client,
+        tenantContext.organizationId,
+        input.parentRoleId
+      );
       if (!parent) {
         throw new BusinessRuleError('Parent role does not exist in active organization.');
       }
@@ -306,9 +327,7 @@ async function updateRolePermissions({
     tenantCache
   });
   const callerComputed = computeEffectiveAuthorization(callerAuth);
-  const allowCodes = grants
-    .filter((g) => g.effect === PERMISSION_EFFECTS.ALLOW)
-    .map((g) => g.code);
+  const allowCodes = grants.filter((g) => g.effect === PERMISSION_EFFECTS.ALLOW).map((g) => g.code);
   assertNoPrivilegeEscalation({ ...callerComputed, isOwner: callerAuth.isOwner }, allowCodes);
 
   const updated = await withTenantTransaction(pool, tenantContext, async (client) => {
@@ -326,7 +345,9 @@ async function updateRolePermissions({
       }
     }
 
-    const previousGrants = (await repo.listRolePermissionsForRoles(client, tenantContext.organizationId))
+    const previousGrants = (
+      await repo.listRolePermissionsForRoles(client, tenantContext.organizationId)
+    )
       .filter((g) => g.role_id === roleId)
       .map((g) => ({ code: g.code, effect: g.effect }));
 
@@ -379,7 +400,12 @@ async function disableRole({ pool, tenantContext, roleId, context = {}, tenantCa
     }
 
     const disabled = await repo.disableRole(client, tenantContext.organizationId, roleId);
-    await repo.revokeAllAssignmentsForRole(client, tenantContext.organizationId, roleId, tenantContext.userId);
+    await repo.revokeAllAssignmentsForRole(
+      client,
+      tenantContext.organizationId,
+      roleId,
+      tenantContext.userId
+    );
     await repo.bumpOrgPermissionVersions(client, tenantContext.organizationId);
     await repo.recordAuthorizationAudit(client, tenantContext, {
       action: 'ROLE_DISABLED',
@@ -419,7 +445,11 @@ async function assignRoleToUser({
   const callerComputed = computeEffectiveAuthorization(callerAuth);
 
   const assignment = await withTenantTransaction(pool, tenantContext, async (client) => {
-    const member = await repo.getMemberPermissionVersion(client, tenantContext.organizationId, targetUserId);
+    const member = await repo.getMemberPermissionVersion(
+      client,
+      tenantContext.organizationId,
+      targetUserId
+    );
     if (!member) {
       throw new NotFoundError('Target user is not a member of active organization.');
     }
@@ -430,7 +460,9 @@ async function assignRoleToUser({
     }
 
     // Privilege escalation prevention: caller cannot assign a role containing permissions they lack
-    const roleGrants = (await repo.listRolePermissionsForRoles(client, tenantContext.organizationId))
+    const roleGrants = (
+      await repo.listRolePermissionsForRoles(client, tenantContext.organizationId)
+    )
       .filter((g) => g.role_id === role.id && g.effect === PERMISSION_EFFECTS.ALLOW)
       .map((g) => g.code);
     assertNoPrivilegeEscalation({ ...callerComputed, isOwner: callerAuth.isOwner }, roleGrants);
@@ -443,7 +475,9 @@ async function assignRoleToUser({
         [tenantContext.organizationId, input.scopeId]
       );
       if (scopeRes.rowCount === 0) {
-        throw new BusinessRuleError(`Target ${input.scopeType} does not belong to active organization.`);
+        throw new BusinessRuleError(
+          `Target ${input.scopeType} does not belong to active organization.`
+        );
       }
     }
 

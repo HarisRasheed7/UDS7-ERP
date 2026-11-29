@@ -45,7 +45,8 @@ function authorize(deps, permissionCode, options = {}) {
       recordContext: {
         ...(recordContext || {}),
         enforceSodConflictCheck: Boolean(
-          options.enforceSodConflictCheck || (recordContext && recordContext.enforceSodConflictCheck)
+          options.enforceSodConflictCheck ||
+          (recordContext && recordContext.enforceSodConflictCheck)
         )
       },
       tenantCache: tenantCache ?? request.tenantCache ?? null
