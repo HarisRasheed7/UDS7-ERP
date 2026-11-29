@@ -317,6 +317,50 @@ function buildOpenApiSpec() {
             403: { description: 'Tenant context denied' }
           }
         }
+      },
+      '/authorization/me': {
+        get: {
+          summary: 'Get effective permissions, roles, scopes & SoD conflicts in active organization',
+          tags: ['Authorization'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Effective permissions resolved' } }
+        }
+      },
+      '/authorization/check': {
+        post: {
+          summary: 'Evaluate RBAC + ABAC + Maker-Checker/SoD decision server-side',
+          tags: ['Authorization'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Authorization decision computed' } }
+        }
+      },
+      '/roles': {
+        get: {
+          summary: 'List system and custom roles in active organization',
+          tags: ['Authorization'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Roles list' }, 403: { description: 'Forbidden' } }
+        },
+        post: {
+          summary: 'Create a custom organization role (anti-privilege-escalation enforced)',
+          tags: ['Authorization'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Custom role created' }, 403: { description: 'Forbidden' } }
+        }
+      },
+      '/users/{userId}/roles': {
+        get: {
+          summary: 'List role assignments for member',
+          tags: ['Authorization'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Assignments list' } }
+        },
+        post: {
+          summary: 'Assign scoped role (ORG/COMPANY/BRANCH/DEPARTMENT/LOCATION/OWNED) to member',
+          tags: ['Authorization'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Role assigned' }, 403: { description: 'Forbidden' } }
+        }
       }
     }
   };

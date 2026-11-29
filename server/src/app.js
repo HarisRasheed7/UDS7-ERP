@@ -9,6 +9,7 @@ const { loadServerConfig } = require('./config/environment');
 const { registerHealthRoutes } = require('./api/routes/health.routes');
 const { registerContractRoutes } = require('./api/routes/contracts.routes');
 const { registerAuthRoutes } = require('./api/routes/auth.routes');
+const { registerAuthorizationRoutes } = require('./api/routes/authorization.routes');
 const { registerOrganizationRoutes } = require('./modules/organizations');
 const { TenantCache } = require('./tenancy');
 const {
@@ -64,6 +65,11 @@ function createServerApp(options = {}) {
   });
   app.register(fastifyCookie);
 
+  app.addHook('onRequest', async (request) => {
+    request.serverDbPool = options.dbPool || null;
+    request.tenantCache = tenantCache;
+  });
+
   registerRequestContext(app);
   registerRateLimiting(app, config, options.rateLimit);
   registerErrorHandling(app);
@@ -76,6 +82,11 @@ function createServerApp(options = {}) {
         config,
         pool: options.dbPool || null,
         onAuthTokenIssued: options.onAuthTokenIssued
+      });
+      await registerAuthorizationRoutes(v1, {
+        config,
+        pool: options.dbPool || null,
+        tenantCache
       });
       await registerOrganizationRoutes(v1, {
         config,
