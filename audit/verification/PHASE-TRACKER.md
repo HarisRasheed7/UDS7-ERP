@@ -18,9 +18,9 @@
 | **Phase 05** | **PostgreSQL & Migration Foundation** | **CLOSED** | `audit/verification/test_phase_5.js` | 2026-11-27 | Verified & Approved |
 | **Phase 06** | **API Foundation & Contract Discipline** | **CLOSED** | `audit/verification/test_phase_6.js` | 2026-11-28 | Verified & Approved |
 | **Phase 07** | **Authentication & Account Lifecycle** | **CLOSED** | `audit/verification/test_phase_7.js` | 2026-11-28 | Verified & Approved |
-| **Phase 08** | **Organization Hierarchy & Tenant Context** | **VERIFIED** | `audit/verification/test_phase_8.js` | 2026-11-29 | Ready for Approval |
-| **Phase 09** | **Authorization, Roles & Permission Evaluation** | *PLANNED (Next)* | `audit/verification/test_phase_9.js` | — | — |
-| **Phase 10** | **Shared Frontend Shell & Navigation** | *PLANNED* | `audit/verification/test_phase_10.js` | — | — |
+| **Phase 08** | **Organization Hierarchy & Tenant Context** | **CLOSED** | `audit/verification/test_phase_8.js` | 2026-11-29 | Verified & Approved |
+| **Phase 09** | **Authorization, Roles & Permission Evaluation** | **VERIFIED** | `audit/verification/test_phase_9.js` | 2026-11-29 | Ready for Approval |
+| **Phase 10** | **Shared Frontend Shell & Navigation** | *PLANNED (Next)* | `audit/verification/test_phase_10.js` | — | — |
 | **Phase 11** | **Design System, Themes & Accessibility** | *PLANNED* | `audit/verification/test_phase_11.js` | — | — |
 | **Phase 12** | **Observability, Audit Trail & Error Handling** | *PLANNED* | `audit/verification/test_phase_12.js` | — | — |
 | **Phase 13** | **Master Data & Reference-Data Foundation** | *PLANNED* | `audit/verification/test_phase_13.js` | — | — |
@@ -155,9 +155,23 @@
 
 ---
 
-## 11. What Needs to Be Done Next (Entering Phase 09: Authorization, Roles & Permission Evaluation)
+## 11. Phase 09 Detailed Verification Checklist
 
-1. Implement SQL migration `0005` for granular RBAC/ABAC authorization (`permissions`, `roles`, `role_permissions`, `user_role_assignments`) with dot-notation `module.resource.action` permission codes and tenant-isolated `FORCE ROW LEVEL SECURITY`.
-2. Build effective permission evaluator, default-deny `authorize(permissionCode, options)` middleware, ABAC scope validation (`ORGANIZATION`, `COMPANY`, `BRANCH`, `WAREHOUSE`, `OWNED`), and Segregation of Duties (SoD) maker-checker guards.
-3. Seed default system roles (`Owner`, `Administrator`, `Finance`, `Inventory`, `Viewer`) automatically on organization provisioning and expose role/permission administration & effective-permission preview APIs.
-4. Generate and pass privilege-escalation / SoD / cross-tenant negative security tests and `audit/verification/test_phase_9.js`.
+| Criterion | Status | Evidence / Artifact |
+| :--- | :---: | :--- |
+| RBAC/ABAC/SoD SQL Migration & Down Migration | Passed | `database/migrations/0005_init_rbac_authorization.sql`, `.down.sql` (`permissions`, `roles`, `role_permissions`, `user_role_assignments`, `sod_policies`, 4x `FORCE ROW LEVEL SECURITY`) |
+| Canonical Dot-Notation Permission Catalog & Contracts | Passed | `shared/constants/permissions.js`, `shared/constants/errorCodes.js`, `shared/contracts/authorizationSchemas.js` |
+| Effective Permission Evaluator, Inheritance & SoD Service | Passed | `server/src/authorization/evaluator.js`, `repository.js`, `service.js`, `index.js` |
+| Default-Deny Route Middleware & Maker-Checker Guards | Passed | `server/src/middleware/authorization.js` (`authorize`, `createAuthorizationGuard`, `assertMakerChecker`) |
+| Role/Permission Admin & Effective-Permission Routes | Passed | `server/src/api/routes/authorization.routes.js`, `server/src/app.js`, `server/src/api/documentation/openapi.js` |
+| Organization Provisioning Role Seeding & Route Enforcement | Passed | `server/src/modules/organizations/application/organization.service.js`, `organizations.routes.js` |
+| Unit, Live PostgreSQL Negative Security & Phase 09 Gate | Passed | `tests/unit/server/authorizationEvaluator.test.js`, `tests/integration/authorization/rbacAuthorization.test.js`, `audit/verification/test_phase_9.js` |
+
+---
+
+## 12. What Needs to Be Done Next (Entering Phase 10: Shared Frontend Shell & Navigation)
+
+1. Build the shared React (`ES6+`, zero TypeScript, custom CSS tokens — no Tailwind CSS) application shell, navigation sidebar, top header bar, organization/branch context switcher, and session user menu.
+2. Implement client-side permission-aware navigation & route guards using `GET /api/v1/authorization/me` and canonical `module.resource.action` permission keys (treating UI hiding strictly as UX, backed by server default-deny enforcement).
+3. Wire authentication & tenant-switching flows (login, registration, MFA challenge, password reset, organization provisioning/switch) cleanly against `/api/v1/auth/*`, `/api/v1/organizations/*`, and `/api/v1/authorization/*`.
+4. Add frontend shell unit/component tests and `audit/verification/test_phase_10.js`, then verify full lint, build, test, and security gates.
