@@ -320,7 +320,8 @@ function buildOpenApiSpec() {
       },
       '/authorization/me': {
         get: {
-          summary: 'Get effective permissions, roles, scopes & SoD conflicts in active organization',
+          summary:
+            'Get effective permissions, roles, scopes & SoD conflicts in active organization',
           tags: ['Authorization'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Effective permissions resolved' } }
@@ -345,7 +346,10 @@ function buildOpenApiSpec() {
           summary: 'Create a custom organization role (anti-privilege-escalation enforced)',
           tags: ['Authorization'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
-          responses: { 201: { description: 'Custom role created' }, 403: { description: 'Forbidden' } }
+          responses: {
+            201: { description: 'Custom role created' },
+            403: { description: 'Forbidden' }
+          }
         }
       },
       '/users/{userId}/roles': {
