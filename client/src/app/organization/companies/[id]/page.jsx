@@ -10,11 +10,11 @@ import {
   LoadingState,
   RouteAccessGuard,
   StatusBadge
-} from '../../../components';
-import { useOrganization } from '../../../hooks/useOrganization';
-import { DetailWorkspaceTemplate } from '../../../layouts';
-import { ApiClientError, organizationService } from '../../../services';
-import styles from '../../workspace.module.css';
+} from '../../../../components';
+import { useOrganization } from '../../../../hooks/useOrganization';
+import { DetailWorkspaceTemplate } from '../../../../layouts';
+import { ApiClientError, organizationService } from '../../../../services';
+import styles from '../../../workspace.module.css';
 
 const { PERMISSIONS } = shared;
 
