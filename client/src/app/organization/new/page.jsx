@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import shared from '@platform/shared';
-import { RouteAccessGuard, StatusBadge } from '../../components';
-import { useNotifications } from '../../hooks/useNotifications';
-import { useOrganization } from '../../hooks/useOrganization';
-import { FormWorkspaceTemplate } from '../../layouts';
-import styles from '../workspace.module.css';
+import { RouteAccessGuard, StatusBadge } from '../../../components';
+import { useNotifications } from '../../../hooks/useNotifications';
+import { useOrganization } from '../../../hooks/useOrganization';
+import { FormWorkspaceTemplate } from '../../../layouts';
+import styles from '../../workspace.module.css';
 
 const { createOrganizationSchema } = shared;
 
