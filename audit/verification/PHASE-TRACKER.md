@@ -19,9 +19,9 @@
 | **Phase 06** | **API Foundation & Contract Discipline** | **CLOSED** | `audit/verification/test_phase_6.js` | 2026-11-28 | Verified & Approved |
 | **Phase 07** | **Authentication & Account Lifecycle** | **CLOSED** | `audit/verification/test_phase_7.js` | 2026-11-28 | Verified & Approved |
 | **Phase 08** | **Organization Hierarchy & Tenant Context** | **CLOSED** | `audit/verification/test_phase_8.js` | 2026-11-29 | Verified & Approved |
-| **Phase 09** | **Authorization, Roles & Permission Evaluation** | **VERIFIED** | `audit/verification/test_phase_9.js` | 2026-11-29 | Ready for Approval |
-| **Phase 10** | **Shared Frontend Shell & Navigation** | *PLANNED (Next)* | `audit/verification/test_phase_10.js` | — | — |
-| **Phase 11** | **Design System, Themes & Accessibility** | *PLANNED* | `audit/verification/test_phase_11.js` | — | — |
+| **Phase 09** | **Authorization, Roles & Permission Evaluation** | **CLOSED** | `audit/verification/test_phase_9.js` | 2026-11-29 | Verified & Approved |
+| **Phase 10** | **Shared Frontend Shell & Navigation** | **VERIFIED** | `audit/verification/test_phase_10.js` | 2026-11-30 | Ready for Approval |
+| **Phase 11** | **Design System, Themes & Accessibility** | *PLANNED (Next)* | `audit/verification/test_phase_11.js` | — | — |
 | **Phase 12** | **Observability, Audit Trail & Error Handling** | *PLANNED* | `audit/verification/test_phase_12.js` | — | — |
 | **Phase 13** | **Master Data & Reference-Data Foundation** | *PLANNED* | `audit/verification/test_phase_13.js` | — | — |
 | **Phase 14** | **Document & File Management Foundation** | *PLANNED* | `audit/verification/test_phase_14.js` | — | — |
@@ -169,9 +169,23 @@
 
 ---
 
-## 12. What Needs to Be Done Next (Entering Phase 10: Shared Frontend Shell & Navigation)
+## 12. Phase 10 Detailed Verification Checklist
 
-1. Build the shared React (`ES6+`, zero TypeScript, custom CSS tokens — no Tailwind CSS) application shell, navigation sidebar, top header bar, organization/branch context switcher, and session user menu.
-2. Implement client-side permission-aware navigation & route guards using `GET /api/v1/authorization/me` and canonical `module.resource.action` permission keys (treating UI hiding strictly as UX, backed by server default-deny enforcement).
-3. Wire authentication & tenant-switching flows (login, registration, MFA challenge, password reset, organization provisioning/switch) cleanly against `/api/v1/auth/*`, `/api/v1/organizations/*`, and `/api/v1/authorization/*`.
-4. Add frontend shell unit/component tests and `audit/verification/test_phase_10.js`, then verify full lint, build, test, and security gates.
+| Criterion | Status | Evidence / Artifact |
+| :--- | :---: | :--- |
+| Route Registry, Permission Evaluator & Nav Helpers | Passed | `client/src/config/routes.config.js`, `navigation.config.js`, `client/src/permissions/permissionEvaluator.js`, `client/src/navigation/navigationFilter.js`, `breadcrumbs.js` |
+| CSRF-Safe API Client & Single-Flight Session Refresh | Passed | `client/src/services/apiClient.js`, `authService.js`, `organizationService.js`, `authorizationService.js` |
+| Auth, Organization, Offline, Notification & Theme Contexts | Passed | `client/src/contexts/AppProviders.jsx`, `AuthContext.jsx`, `OrganizationContext.jsx`, `OfflineContext.jsx`, `NotificationContext.jsx`, `ThemeContext.jsx`, `client/src/hooks/*.js` |
+| UI Feedback States & Permission/Route Guards | Passed | `client/src/components/feedback/StatePanel.jsx` (`LoadingState`, `EmptyState`, `ForbiddenState`, `ErrorRetryState`, `ValidationSummary`, `OfflineBanner`), `PermissionGate.jsx`, `RouteAccessGuard.jsx`, `Breadcrumbs.jsx`, `CommandPalette.jsx` |
+| Persistent AppShell, AuthLayout & 5 Workspace Templates | Passed | `client/src/layouts/AppShell/*`, `AuthLayout/*`, `PageTemplates/PageTemplates.jsx` (`DashboardTemplate`, `ListWorkspaceTemplate`, `DetailWorkspaceTemplate`, `FormWorkspaceTemplate`, `SettingsWorkspaceTemplate`) |
+| Representative Authenticated & Auth Routes | Passed | `client/src/app/page.jsx`, `login/`, `register/`, `forgot-password/`, `reset-password/`, `verify-email/`, `organization/`, `organization/new/`, `organization/companies/[id]/`, `access-control/`, `settings/`, `settings/security/`, `modules/[slug]/` |
+| Client Unit Tests & Phase 10 Verification Gate | Passed | `tests/unit/client/navigationAndPermissions.test.js`, `tests/unit/client/apiClient.test.js`, `audit/verification/test_phase_10.js` |
+
+---
+
+## 13. What Needs to Be Done Next (Entering Phase 11: Design System, Themes & Accessibility)
+
+1. Expand `client/src/styles/tokens.css` and multi-theme registry (`ocean-blue`, `midnight-navy`, high-contrast, organization branding overrides) adhering strictly to custom CSS/CSS Modules (zero Tailwind).
+2. Build shared reusable design-system primitive components (inputs, selects, dialogs, drawers, data tables, filter bars, confirmation dialogs, metric cards) consuming design tokens and handling loading/disabled/permission states uniformly.
+3. Implement accessible motion/reduced-motion primitives per `docs/08-ANIMATION-MOTION.md` and keyboard focus management / WCAG AA contrast verification across components.
+4. Add unit/accessibility tests and `audit/verification/test_phase_11.js`, then verify full lint, build, test, and security gates.
