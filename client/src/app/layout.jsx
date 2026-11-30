@@ -1,4 +1,6 @@
 import '../styles/globals.css';
+import { AppProviders } from '../contexts/AppProviders';
+import { ShellGate } from './ShellGate';
 
 export const metadata = {
   title: 'Multi-Organization ERP & Business Management Platform',
@@ -8,7 +10,11 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en" data-theme="ocean-blue">
-      <body>{children}</body>
+      <body>
+        <AppProviders>
+          <ShellGate>{children}</ShellGate>
+        </AppProviders>
+      </body>
     </html>
   );
 }
