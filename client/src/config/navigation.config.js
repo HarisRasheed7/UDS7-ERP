@@ -1,0 +1,116 @@
+import shared from '@platform/shared';
+
+const { PERMISSIONS } = shared;
+
+/**
+ * Primary and contextual workspace navigation sections consumed by Sidebar and CommandPalette.
+ * Visibility scales cleanly with effective RBAC permissions; inaccessible areas are hidden
+ * in navigation while routes independently display server-backed 403 states if visited directly.
+ */
+export const NAVIGATION_SECTIONS = Object.freeze([
+  {
+    id: 'workspace',
+    label: 'Workspace',
+    items: [
+      {
+        id: 'nav-dashboard',
+        label: 'Overview',
+        href: '/',
+        shortCode: 'OV',
+        description: 'Active organization health, metrics, and role workspace summary',
+        anyPermissions: [],
+        requiresOrg: true
+      },
+      {
+        id: 'nav-org-hierarchy',
+        label: 'Organization Hierarchy',
+        href: '/organization',
+        shortCode: 'OR',
+        description: 'Companies, branches, departments, locations, and fiscal calendars',
+        anyPermissions: [
+          PERMISSIONS.ORGANIZATION_COMPANIES_VIEW,
+          PERMISSIONS.ORGANIZATION_BRANCHES_VIEW,
+          PERMISSIONS.ORGANIZATION_DEPARTMENTS_VIEW,
+          PERMISSIONS.ORGANIZATION_LOCATIONS_VIEW,
+          PERMISSIONS.ORGANIZATION_FISCAL_VIEW
+        ],
+        requiresOrg: true,
+        children: [
+          {
+            id: 'nav-org-new',
+            label: 'Provision Tenant',
+            href: '/organization/new',
+            anyPermissions: [],
+            requiresOrg: false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'operations',
+    label: 'Core Operations',
+    items: [
+      {
+        id: 'nav-finance',
+        label: 'Finance & Journals',
+        href: '/modules/finance',
+        shortCode: 'FI',
+        description: 'General ledger journals, approvals, payments, and fiscal close',
+        anyPermissions: [PERMISSIONS.FINANCE_JOURNAL_VIEW],
+        requiresOrg: true
+      },
+      {
+        id: 'nav-inventory',
+        label: 'Inventory & Warehouses',
+        href: '/modules/inventory',
+        shortCode: 'IN',
+        description: 'Stock visibility, warehouse balances, and approved adjustments',
+        anyPermissions: [PERMISSIONS.INVENTORY_STOCK_VIEW],
+        requiresOrg: true
+      },
+      {
+        id: 'nav-procurement',
+        label: 'Purchasing & Orders',
+        href: '/modules/procurement',
+        shortCode: 'PO',
+        description: 'Purchase orders and maker-checker approval queues',
+        anyPermissions: [PERMISSIONS.PURCHASE_ORDER_VIEW],
+        requiresOrg: true
+      }
+    ]
+  },
+  {
+    id: 'administration',
+    label: 'Security & Administration',
+    items: [
+      {
+        id: 'nav-access-control',
+        label: 'Roles & Permissions',
+        href: '/access-control',
+        shortCode: 'RB',
+        description: 'Inspect RBAC roles, scoped grants, SoD policies, and effective access',
+        anyPermissions: [PERMISSIONS.USERS_ROLES_VIEW, PERMISSIONS.USERS_PERMISSIONS_PREVIEW],
+        requiresOrg: true
+      },
+      {
+        id: 'nav-org-settings',
+        label: 'Organization Settings',
+        href: '/settings',
+        shortCode: 'ST',
+        description: 'Base currency, timezone, localization, and multi-company defaults',
+        anyPermissions: [PERMISSIONS.ORGANIZATION_SETTINGS_VIEW],
+        requiresOrg: true
+      },
+      {
+        id: 'nav-account-security',
+        label: 'Account Security',
+        href: '/settings/security',
+        shortCode: 'SC',
+        description: 'Password rotation, active sessions, and MFA authenticator setup',
+        anyPermissions: [],
+        requiresOrg: false
+      }
+    ]
+  }
+]);

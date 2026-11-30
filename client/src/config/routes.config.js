@@ -1,0 +1,178 @@
+/**
+ * Canonical frontend application route registry.
+ * Labels and metadata stay decoupled from business logic; permission keys gate visibility only
+ * (server endpoints enforce authoritative RBAC/ABAC/SoD rules).
+ */
+
+export const PUBLIC_AUTH_ROUTES = Object.freeze([
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email'
+]);
+
+export const ROUTE_CATALOG = Object.freeze([
+  {
+    path: '/',
+    title: 'Workspace Overview',
+    section: 'Workspace',
+    description: 'Role-aware tenant overview, active scope status, and operational shortcuts.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: []
+  },
+  {
+    path: '/organization',
+    title: 'Organization Hierarchy',
+    section: 'Enterprise Setup',
+    description: 'Manage companies, branches, departments, locations, and fiscal calendars.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: [
+      'organization.companies.view',
+      'organization.branches.view',
+      'organization.departments.view',
+      'organization.locations.view',
+      'organization.fiscal.view'
+    ]
+  },
+  {
+    path: '/organization/new',
+    title: 'Provision Organization',
+    section: 'Enterprise Setup',
+    description: 'Create a new tenant workspace with default company, HQ branch, and owner roles.',
+    requiresAuth: true,
+    requiresOrg: false,
+    anyPermissions: []
+  },
+  {
+    path: '/organization/companies',
+    title: 'Companies',
+    section: 'Enterprise Setup',
+    description: 'Legal entities configured within the active organization.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['organization.companies.view']
+  },
+  {
+    path: '/access-control',
+    title: 'Roles & Access Control',
+    section: 'Administration',
+    description: 'Inspect roles, dot-notation permissions, ABAC scopes, and SoD policies.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['users.roles.view', 'users.permissions.preview']
+  },
+  {
+    path: '/settings',
+    title: 'Organization Settings',
+    section: 'Administration',
+    description:
+      'Configure base currency, fiscal year start, localization, and multi-company mode.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['organization.settings.view']
+  },
+  {
+    path: '/settings/security',
+    title: 'Account Security',
+    section: 'Administration',
+    description: 'Manage active sessions, password rotation, and TOTP MFA configuration.',
+    requiresAuth: true,
+    requiresOrg: false,
+    anyPermissions: []
+  },
+  {
+    path: '/modules/finance',
+    title: 'Finance & Accounting',
+    section: 'Operations',
+    description: 'General ledger journals, approvals, payments, and period close.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['finance.journal.view']
+  },
+  {
+    path: '/modules/inventory',
+    title: 'Inventory & Stock',
+    section: 'Operations',
+    description: 'Warehouse balances, stock adjustments, and location movements.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['inventory.stock.view']
+  },
+  {
+    path: '/modules/procurement',
+    title: 'Purchasing & Orders',
+    section: 'Operations',
+    description: 'Purchase orders, supplier workflows, and maker-checker approvals.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['purchase.order.view']
+  },
+  {
+    path: '/login',
+    title: 'Sign In',
+    section: 'Authentication',
+    requiresAuth: false,
+    requiresOrg: false,
+    anyPermissions: []
+  },
+  {
+    path: '/register',
+    title: 'Create Account',
+    section: 'Authentication',
+    requiresAuth: false,
+    requiresOrg: false,
+    anyPermissions: []
+  },
+  {
+    path: '/forgot-password',
+    title: 'Forgot Password',
+    section: 'Authentication',
+    requiresAuth: false,
+    requiresOrg: false,
+    anyPermissions: []
+  },
+  {
+    path: '/reset-password',
+    title: 'Reset Password',
+    section: 'Authentication',
+    requiresAuth: false,
+    requiresOrg: false,
+    anyPermissions: []
+  },
+  {
+    path: '/verify-email',
+    title: 'Verify Email',
+    section: 'Authentication',
+    requiresAuth: false,
+    requiresOrg: false,
+    anyPermissions: []
+  }
+]);
+
+export function isPublicAuthRoute(pathname) {
+  if (!pathname) return false;
+  return PUBLIC_AUTH_ROUTES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+export function findRouteMeta(pathname) {
+  if (!pathname) return null;
+  const exact = ROUTE_CATALOG.find((item) => item.path === pathname);
+  if (exact) return exact;
+  if (pathname.startsWith('/organization/companies/')) {
+    return {
+      path: pathname,
+      title: 'Company Detail',
+      section: 'Enterprise Setup',
+      description: 'Inspect legal entity configuration and assigned branch scope.',
+      requiresAuth: true,
+      requiresOrg: true,
+      anyPermissions: ['organization.companies.view']
+    };
+  }
+  return null;
+}
