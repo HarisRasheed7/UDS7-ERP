@@ -2,7 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import shared from '@platform/shared';
-import { RouteAccessGuard, StatusBadge, ValidationSummary } from '../../components';
+import {
+  Button,
+  FormField,
+  RouteAccessGuard,
+  SelectInput,
+  StatusBadge,
+  TextInput,
+  ValidationSummary
+} from '../../components';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useOrganization } from '../../hooks/useOrganization';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -22,7 +30,17 @@ const ORG_SETTINGS_SECTIONS = [
 function OrganizationSettingsBody() {
   const { activeOrganization, settings, settingsEtag, refreshOrganization } = useOrganization();
   const { can } = usePermissions();
-  const { theme, setTheme, density, setDensity } = useTheme();
+  const {
+    theme,
+    availableThemes,
+    appearanceMode,
+    contrast,
+    density,
+    setTheme,
+    setAppearanceMode,
+    setContrast,
+    setDensity
+  } = useTheme();
   const { success, error: notifyError } = useNotifications();
 
   const [activeSection, setActiveSection] = useState('localization');
@@ -116,41 +134,47 @@ function OrganizationSettingsBody() {
     >
       {activeSection === 'appearance' ? (
         <div className={styles.fieldStack}>
-          <h2 className={styles.sectionHeading}>User Theme &amp; Enterprise Density</h2>
+          <h2 className={styles.sectionHeading}>User Theme, Mode &amp; Accessibility</h2>
           <p className={styles.mutedCopy}>
-            Theme tokens update dynamically without altering business logic or requiring reload.
+            All built-in palettes and contrast profiles apply dynamically through CSS variables
+            without modifying domain business logic.
           </p>
 
           <div className={styles.formGrid}>
-            <div className={styles.fieldGroup}>
-              <label htmlFor="pref-theme" className={styles.label}>
-                Platform Palette
-              </label>
-              <select
-                id="pref-theme"
-                className={styles.select}
-                value={theme}
-                onChange={(e) => setTheme(e.target.value)}
-              >
-                <option value="ocean-blue">Ocean Blue (Light Default)</option>
-                <option value="midnight-navy">Midnight Navy (Dark)</option>
-              </select>
-            </div>
+            <FormField id="pref-theme" label="Platform Palette">
+              <SelectInput value={theme} onChange={(e) => setTheme(e.target.value)}>
+                {availableThemes.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </SelectInput>
+            </FormField>
 
-            <div className={styles.fieldGroup}>
-              <label htmlFor="pref-density" className={styles.label}>
-                Workspace Density
-              </label>
-              <select
-                id="pref-density"
-                className={styles.select}
-                value={density}
-                onChange={(e) => setDensity(e.target.value)}
+            <FormField id="pref-mode" label="Light / Dark Mode">
+              <SelectInput
+                value={appearanceMode}
+                onChange={(e) => setAppearanceMode(e.target.value)}
               >
+                <option value="light">Light Variant</option>
+                <option value="dark">Dark Variant</option>
+                <option value="system">System Preference (OS)</option>
+              </SelectInput>
+            </FormField>
+
+            <FormField id="pref-density" label="Workspace Density">
+              <SelectInput value={density} onChange={(e) => setDensity(e.target.value)}>
                 <option value="comfortable">Standard Enterprise</option>
                 <option value="compact">Compact High-Density</option>
-              </select>
-            </div>
+              </SelectInput>
+            </FormField>
+
+            <FormField id="pref-contrast" label="Accessibility Contrast">
+              <SelectInput value={contrast} onChange={(e) => setContrast(e.target.value)}>
+                <option value="standard">Standard Contrast (WCAG AA)</option>
+                <option value="high">High-Contrast Focus &amp; Borders</option>
+              </SelectInput>
+            </FormField>
           </div>
         </div>
       ) : (
@@ -174,120 +198,85 @@ function OrganizationSettingsBody() {
 
           {activeSection === 'localization' ? (
             <div className={styles.formGrid}>
-              <div className={styles.fieldGroup}>
-                <label htmlFor="set-currency" className={styles.label}>
-                  Base Currency (ISO)
-                </label>
-                <input
-                  id="set-currency"
-                  type="text"
+              <FormField id="set-currency" label="Base Currency (ISO)" required>
+                <TextInput
                   maxLength={3}
-                  className={styles.input}
                   value={defaultCurrency}
                   onChange={(e) => setDefaultCurrency(e.target.value.toUpperCase())}
                   disabled={!canManage}
+                  readOnly={!canManage}
                 />
-              </div>
+              </FormField>
 
-              <div className={styles.fieldGroup}>
-                <label htmlFor="set-timezone" className={styles.label}>
-                  Default Timezone
-                </label>
-                <input
-                  id="set-timezone"
-                  type="text"
-                  className={styles.input}
+              <FormField id="set-timezone" label="Default Timezone" required>
+                <TextInput
                   value={timezone}
                   onChange={(e) => setTimezone(e.target.value)}
                   disabled={!canManage}
+                  readOnly={!canManage}
                 />
-              </div>
+              </FormField>
 
-              <div className={styles.fieldGroup}>
-                <label htmlFor="set-lang" className={styles.label}>
-                  Default Language Locale
-                </label>
-                <input
-                  id="set-lang"
-                  type="text"
-                  className={styles.input}
+              <FormField id="set-lang" label="Default Language Locale" required>
+                <TextInput
                   value={defaultLanguage}
                   onChange={(e) => setDefaultLanguage(e.target.value)}
                   disabled={!canManage}
+                  readOnly={!canManage}
                 />
-              </div>
+              </FormField>
 
-              <div className={styles.fieldGroup}>
-                <label htmlFor="set-datefmt" className={styles.label}>
-                  Date Format
-                </label>
-                <input
-                  id="set-datefmt"
-                  type="text"
-                  className={styles.input}
+              <FormField id="set-datefmt" label="Date Format" required>
+                <TextInput
                   value={dateFormat}
                   onChange={(e) => setDateFormat(e.target.value)}
                   disabled={!canManage}
+                  readOnly={!canManage}
                 />
-              </div>
+              </FormField>
             </div>
           ) : (
             <div className={styles.formGrid}>
-              <div className={styles.fieldGroup}>
-                <label htmlFor="set-fy-month" className={styles.label}>
-                  Fiscal Start Month
-                </label>
-                <input
-                  id="set-fy-month"
+              <FormField id="set-fy-month" label="Fiscal Start Month" required>
+                <TextInput
                   type="number"
                   min={1}
                   max={12}
-                  className={styles.input}
                   value={fiscalYearStartMonth}
                   onChange={(e) => setFiscalYearStartMonth(Number(e.target.value))}
                   disabled={!canManage}
                 />
-              </div>
+              </FormField>
 
-              <div className={styles.fieldGroup}>
-                <label htmlFor="set-fy-day" className={styles.label}>
-                  Fiscal Start Day
-                </label>
-                <input
-                  id="set-fy-day"
+              <FormField id="set-fy-day" label="Fiscal Start Day" required>
+                <TextInput
                   type="number"
                   min={1}
                   max={31}
-                  className={styles.input}
                   value={fiscalYearStartDay}
                   onChange={(e) => setFiscalYearStartDay(Number(e.target.value))}
                   disabled={!canManage}
                 />
-              </div>
+              </FormField>
 
-              <div className={styles.fieldGroup}>
-                <label htmlFor="set-multicompany" className={styles.label}>
-                  Multi-Company Accounting Mode
-                </label>
-                <select
-                  id="set-multicompany"
-                  className={styles.select}
+              <FormField id="set-multicompany" label="Multi-Company Accounting Mode">
+                <SelectInput
                   value={multiCompanyEnabled ? 'true' : 'false'}
                   onChange={(e) => setMultiCompanyEnabled(e.target.value === 'true')}
                   disabled={!canManage}
                 >
                   <option value="false">Single Primary Entity</option>
                   <option value="true">Multi-Company Enabled</option>
-                </select>
-              </div>
+                </SelectInput>
+              </FormField>
             </div>
           )}
 
           {canManage ? (
             <div>
-              <button type="submit" className={styles.primaryBtn} disabled={saving}>
+              <Button type="submit" variant="primary" loading={saving}>
                 {saving ? 'Saving Settings...' : 'Save Configuration'}
-              </button>
+              </Button>
             </div>
           ) : null}
         </form>
