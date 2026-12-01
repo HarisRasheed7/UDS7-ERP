@@ -2,9 +2,12 @@
 
 import {
   Breadcrumbs,
+  Button,
   ErrorRetryState,
   LoadingState,
+  MetricCard,
   PageHeader,
+  Tabs,
   ValidationSummary
 } from '../../components';
 import styles from './PageTemplates.module.css';
@@ -31,11 +34,12 @@ export function DashboardTemplate({
       {metrics.length > 0 ? (
         <section className={styles.kpiGrid} aria-label="Workspace Key Metrics">
           {metrics.map((metric) => (
-            <article key={metric.id} className={styles.kpiCard}>
-              <span className={styles.kpiLabel}>{metric.label}</span>
-              <span className={styles.kpiValue}>{metric.value}</span>
-              {metric.hint ? <span className={styles.kpiHint}>{metric.hint}</span> : null}
-            </article>
+            <MetricCard
+              key={metric.id}
+              label={metric.label}
+              value={metric.value}
+              hint={metric.hint}
+            />
           ))}
         </section>
       ) : null}
@@ -128,20 +132,12 @@ export function DetailWorkspaceTemplate({
       ) : null}
 
       {tabs.length > 0 ? (
-        <div className={styles.tabBar} role="tablist" aria-label="Record Sections">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={tab.id === activeTabId}
-              className={`${styles.tabBtn} ${tab.id === activeTabId ? styles.tabBtnActive : ''}`}
-              onClick={() => onSelectTab?.(tab.id)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          tabs={tabs}
+          activeTabId={activeTabId}
+          onSelectTab={onSelectTab}
+          label="Record Sections"
+        />
       ) : null}
 
       {relatedContent ? (
@@ -188,23 +184,9 @@ export function FormWorkspaceTemplate({
 
         <div className={styles.formActions}>
           {secondaryActions}
-          <button
-            type="submit"
-            disabled={submitting}
-            style={{
-              minHeight: '40px',
-              padding: '0 20px',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--color-primary-700)',
-              background: 'var(--color-primary-600)',
-              color: '#ffffff',
-              fontWeight: 600,
-              cursor: submitting ? 'not-allowed' : 'pointer',
-              opacity: submitting ? 0.65 : 1
-            }}
-          >
+          <Button type="submit" variant="primary" loading={submitting}>
             {submitting ? 'Submitting...' : submitLabel}
-          </button>
+          </Button>
         </div>
       </form>
     </div>
