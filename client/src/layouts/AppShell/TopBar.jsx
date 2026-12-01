@@ -24,7 +24,8 @@ export function TopBar({ onToggleMobileNav, onOpenCommandPalette }) {
     selectHierarchyScope
   } = useOrganization();
   const { isOffline } = useOfflineStatus();
-  const { theme, toggleTheme, density, setDensity } = useTheme();
+  const { theme, resolvedColorMode, availableThemes, setTheme, toggleTheme, density, setDensity } =
+    useTheme();
   const { success, error: notifyError } = useNotifications();
   const [switchingOrg, setSwitchingOrg] = useState(false);
 
@@ -168,13 +169,30 @@ export function TopBar({ onToggleMobileNav, onOpenCommandPalette }) {
           showDot
         />
 
+        <label htmlFor="topbar-theme-select" className="srOnly">
+          Platform Theme Palette
+        </label>
+        <select
+          id="topbar-theme-select"
+          className={styles.contextSelect}
+          value={theme}
+          onChange={(e) => setTheme(e.target.value)}
+          title="Select platform theme palette"
+        >
+          {availableThemes.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+
         <button
           type="button"
           className={styles.iconActionBtn}
           onClick={toggleTheme}
-          title="Switch Ocean Blue / Midnight Navy theme"
+          title="Switch light / dark appearance mode"
         >
-          {theme === 'ocean-blue' ? 'Dark' : 'Light'}
+          {resolvedColorMode === 'dark' ? 'Light' : 'Dark'}
         </button>
 
         <button
