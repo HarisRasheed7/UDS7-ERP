@@ -20,9 +20,9 @@
 | **Phase 07** | **Authentication & Account Lifecycle** | **CLOSED** | `audit/verification/test_phase_7.js` | 2026-11-28 | Verified & Approved |
 | **Phase 08** | **Organization Hierarchy & Tenant Context** | **CLOSED** | `audit/verification/test_phase_8.js` | 2026-11-29 | Verified & Approved |
 | **Phase 09** | **Authorization, Roles & Permission Evaluation** | **CLOSED** | `audit/verification/test_phase_9.js` | 2026-11-29 | Verified & Approved |
-| **Phase 10** | **Shared Frontend Shell & Navigation** | **VERIFIED** | `audit/verification/test_phase_10.js` | 2026-11-30 | Ready for Approval |
-| **Phase 11** | **Design System, Themes & Accessibility** | *PLANNED (Next)* | `audit/verification/test_phase_11.js` | — | — |
-| **Phase 12** | **Observability, Audit Trail & Error Handling** | *PLANNED* | `audit/verification/test_phase_12.js` | — | — |
+| **Phase 10** | **Shared Frontend Shell & Navigation** | **CLOSED** | `audit/verification/test_phase_10.js` | 2026-11-30 | Verified & Approved |
+| **Phase 11** | **Design System, Themes & Accessibility** | **VERIFIED** | `audit/verification/test_phase_11.js` | 2026-12-01 | Ready for Approval |
+| **Phase 12** | **Observability, Audit Trail & Error Handling** | *PLANNED (Next)* | `audit/verification/test_phase_12.js` | — | — |
 | **Phase 13** | **Master Data & Reference-Data Foundation** | *PLANNED* | `audit/verification/test_phase_13.js` | — | — |
 | **Phase 14** | **Document & File Management Foundation** | *PLANNED* | `audit/verification/test_phase_14.js` | — | — |
 | **Phase 15** | **Configuration & Feature Registry** | *PLANNED* | `audit/verification/test_phase_15.js` | — | — |
@@ -183,9 +183,22 @@
 
 ---
 
-## 13. What Needs to Be Done Next (Entering Phase 11: Design System, Themes & Accessibility)
+## 13. Phase 11 Detailed Verification Checklist
 
-1. Expand `client/src/styles/tokens.css` and multi-theme registry (`ocean-blue`, `midnight-navy`, high-contrast, organization branding overrides) adhering strictly to custom CSS/CSS Modules (zero Tailwind).
-2. Build shared reusable design-system primitive components (inputs, selects, dialogs, drawers, data tables, filter bars, confirmation dialogs, metric cards) consuming design tokens and handling loading/disabled/permission states uniformly.
-3. Implement accessible motion/reduced-motion primitives per `docs/08-ANIMATION-MOTION.md` and keyboard focus management / WCAG AA contrast verification across components.
-4. Add unit/accessibility tests and `audit/verification/test_phase_11.js`, then verify full lint, build, test, and security gates.
+| Criterion | Status | Evidence / Artifact |
+| :--- | :---: | :--- |
+| Expanded Semantic, Typography, Shadow & Motion Tokens | Passed | `client/src/styles/tokens.css` (`4px`–`96px` spacing, display–overline typography scale, 10 themes, high contrast, `prefers-reduced-motion`) |
+| 10-Theme Registry, WCAG AA Validator & Precedence Engine | Passed | `client/src/themes/themeRegistry.js`, `client/src/contexts/ThemeContext.jsx`, `client/src/layouts/AppShell/TopBar.jsx` |
+| Accessible Button, Card, Tab & Form Input Library | Passed | `Button.jsx`, `Card.jsx`, `MetricCard`, `Tabs.jsx`, `FormControls.jsx` (`FormField`, `TextInput`, `SelectInput`, `TextArea`, `Checkbox`) |
+| Enterprise DataTable, FilterBar & Accessible Overlays | Passed | `FilterBar.jsx` / `SearchBar`, `DataTable.jsx` / `tableUtils.js`, `Modal.jsx` / `Drawer`, `ConfirmationDialog.jsx`, `DropdownMenu.jsx` |
+| Shared Primitive Reuse & Interactive Showcase | Passed | `/design-system` showcase, `PageTemplates.jsx`, `/organization`, `/settings`, `/settings/security` |
+| Theme/Table Unit Tests & Phase 11 Verification Gate | Passed | `tests/unit/client/themeRegistry.test.js`, `tests/unit/client/designSystemUtils.test.js`, `audit/verification/test_phase_11.js` |
+
+---
+
+## 14. What Needs to Be Done Next (Entering Phase 12: Observability, Audit Trail & Error Handling)
+
+1. Implement structured JSON logger & telemetry redaction safeguards (`server/src/logging/`, correlation/request ID propagation, error categorization without secret/PII leakage).
+2. Centralize immutable business audit log service and queryable organization audit-trail repository & `/api/v1/audit-logs` endpoints guarded by `audit.logs.view` / `audit.logs.export`.
+3. Distinguish operational diagnostic error events from immutable business change history (`before`/`after` diffs, actor, tenant, target, correlation ID, timestamp, outcome).
+4. Add unit/integration redaction & audit immutability tests plus `audit/verification/test_phase_12.js`, then verify full lint, build, test, and security gates.
