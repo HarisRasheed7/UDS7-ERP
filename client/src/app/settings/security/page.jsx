@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import shared from '@platform/shared';
 import {
-  ErrorRetryState,
-  LoadingState,
+  Button,
+  ConfirmationDialog,
+  DataTable,
+  FormField,
   RouteAccessGuard,
   StatusBadge,
+  TextInput,
   ValidationSummary
 } from '../../../components';
 import { useAuth } from '../../../hooks/useAuth';
@@ -31,6 +34,8 @@ function SecuritySettingsBody() {
   const [sessions, setSessions] = useState([]);
   const [loadingSessions, setLoadingSessions] = useState(true);
   const [sessionsError, setSessionsError] = useState(null);
+  const [sessionToRevoke, setSessionToRevoke] = useState(null);
+  const [revoking, setRevoking] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -60,13 +65,18 @@ function SecuritySettingsBody() {
     loadSessions();
   }, [loadSessions]);
 
-  async function handleRevokeSession(sessionId) {
+  async function confirmRevokeSession() {
+    if (!sessionToRevoke) return;
+    setRevoking(true);
     try {
-      await authService.revokeSessionById(sessionId);
+      await authService.revokeSessionById(sessionToRevoke.id);
       success('Session revoked', 'Token family and session cookie invalidated.');
+      setSessionToRevoke(null);
       await loadSessions();
     } catch (err) {
       notifyError('Unable to revoke session', err.message);
+    } finally {
+      setRevoking(false);
     }
   }
 
@@ -178,54 +188,53 @@ function SecuritySettingsBody() {
       onSelectSection={setActiveSection}
     >
       {activeSection === 'sessions' ? (
-        loadingSessions ? (
-          <LoadingState title="Loading Active Sessions" />
-        ) : sessionsError ? (
-          <ErrorRetryState
-            title="Failed to load sessions"
+        <div className={styles.fieldStack}>
+          <h2 className={styles.sectionHeading}>Authenticated Sessions ({sessions.length})</h2>
+          <DataTable
+            caption="Active authenticated user sessions"
+            loading={loadingSessions}
             error={sessionsError}
             onRetry={loadSessions}
+            rows={sessions}
+            enableColumnToggle={false}
+            columns={[
+              {
+                key: 'id',
+                label: 'Session ID',
+                render: (sess) => (
+                  <span className={styles.mono}>
+                    {sess.id.slice(0, 8)}{' '}
+                    {sess.isCurrent ? <StatusBadge label="Current" variant="info" /> : null}
+                  </span>
+                )
+              },
+              {
+                key: 'ipAddress',
+                label: 'IP / Client',
+                render: (sess) => sess.ipAddress || 'Local / API'
+              },
+              {
+                key: 'expiresAt',
+                label: 'Expires',
+                sortable: true,
+                render: (sess) => (
+                  <span className={styles.mono}>
+                    {sess.expiresAt ? new Date(sess.expiresAt).toLocaleString() : '—'}
+                  </span>
+                )
+              },
+              {
+                key: 'action',
+                label: 'Action',
+                render: (sess) => (
+                  <Button variant="danger" size="sm" onClick={() => setSessionToRevoke(sess)}>
+                    Revoke
+                  </Button>
+                )
+              }
+            ]}
           />
-        ) : (
-          <div className={styles.fieldStack}>
-            <h2 className={styles.sectionHeading}>Authenticated Sessions ({sessions.length})</h2>
-            <div className={styles.tableWrap}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th>Session ID</th>
-                    <th>IP / Client</th>
-                    <th>Expires</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sessions.map((sess) => (
-                    <tr key={sess.id}>
-                      <td className={styles.mono}>
-                        {sess.id.slice(0, 8)}{' '}
-                        {sess.isCurrent ? <StatusBadge label="Current" variant="info" /> : null}
-                      </td>
-                      <td>{sess.ipAddress || 'Local / API'}</td>
-                      <td className={styles.mono}>
-                        {sess.expiresAt ? new Date(sess.expiresAt).toLocaleString() : '—'}
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className={styles.dangerBtn}
-                          onClick={() => handleRevokeSession(sess.id)}
-                        >
-                          Revoke
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )
+        </div>
       ) : null}
 
       {activeSection === 'password' ? (
@@ -235,37 +244,29 @@ function SecuritySettingsBody() {
             <ValidationSummary message={passwordError.message} details={passwordError.details} />
           ) : null}
 
-          <div className={styles.fieldGroup}>
-            <label htmlFor="sec-current-pw" className={styles.label}>
-              Current Password
-            </label>
-            <input
-              id="sec-current-pw"
+          <FormField id="sec-current-pw" label="Current Password" required>
+            <TextInput
               type="password"
-              className={styles.input}
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               required
             />
-          </div>
+          </FormField>
 
-          <div className={styles.fieldGroup}>
-            <label htmlFor="sec-new-pw" className={styles.label}>
-              New Strong Password
-            </label>
-            <input
-              id="sec-new-pw"
+          <FormField id="sec-new-pw" label="New Strong Password" required>
+            <TextInput
               type="password"
-              className={styles.input}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               required
             />
-          </div>
+          </FormField>
 
-          <button type="submit" className={styles.primaryBtn} disabled={changingPassword}>
-            {changingPassword ? 'Updating...' : 'Update Password & Revoke Other Sessions'}
-          </button>
+          <div>
+            <Button type="submit" variant="primary" loading={changingPassword}>
+              {changingPassword ? 'Updating...' : 'Update Password & Revoke Other Sessions'}
+            </Button>
+          </div>
         </form>
       ) : null}
 
@@ -282,35 +283,25 @@ function SecuritySettingsBody() {
                 MFA is enabled on your account. Disabling requires your password and a valid TOTP or
                 recovery code.
               </p>
-              <div className={styles.fieldGroup}>
-                <label htmlFor="mfa-disable-pw" className={styles.label}>
-                  Current Password
-                </label>
-                <input
-                  id="mfa-disable-pw"
+
+              <FormField id="mfa-disable-pw" label="Current Password" required>
+                <TextInput
                   type="password"
-                  className={styles.input}
                   value={mfaDisablePassword}
                   onChange={(e) => setMfaDisablePassword(e.target.value)}
                   required
                 />
+              </FormField>
+
+              <FormField id="mfa-disable-code" label="6-Digit TOTP / Recovery Code" required>
+                <TextInput value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} required />
+              </FormField>
+
+              <div>
+                <Button type="submit" variant="dangerSolid" loading={mfaWorking}>
+                  {mfaWorking ? 'Disabling...' : 'Disable MFA'}
+                </Button>
               </div>
-              <div className={styles.fieldGroup}>
-                <label htmlFor="mfa-disable-code" className={styles.label}>
-                  6-Digit TOTP / Recovery Code
-                </label>
-                <input
-                  id="mfa-disable-code"
-                  type="text"
-                  className={styles.input}
-                  value={mfaCode}
-                  onChange={(e) => setMfaCode(e.target.value)}
-                  required
-                />
-              </div>
-              <button type="submit" className={styles.dangerBtn} disabled={mfaWorking}>
-                {mfaWorking ? 'Disabling...' : 'Disable MFA'}
-              </button>
             </form>
           ) : mfaSetupData ? (
             <form className={styles.fieldStack} onSubmit={handleEnableMfa} noValidate>
@@ -318,41 +309,50 @@ function SecuritySettingsBody() {
                 Add the secret below to your authenticator app, then verify with a generated code:
               </p>
               <code className={styles.codePill}>Secret: {mfaSetupData.secret}</code>
-              <div className={styles.fieldGroup}>
-                <label htmlFor="mfa-enable-code" className={styles.label}>
-                  Verification Code
-                </label>
-                <input
-                  id="mfa-enable-code"
-                  type="text"
-                  className={styles.input}
+
+              <FormField id="mfa-enable-code" label="Verification Code" required>
+                <TextInput
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value)}
                   placeholder="123456"
                   required
                 />
+              </FormField>
+
+              <div>
+                <Button type="submit" variant="primary" loading={mfaWorking}>
+                  {mfaWorking ? 'Verifying...' : 'Enable MFA'}
+                </Button>
               </div>
-              <button type="submit" className={styles.primaryBtn} disabled={mfaWorking}>
-                {mfaWorking ? 'Verifying...' : 'Enable MFA'}
-              </button>
             </form>
           ) : (
             <div>
               <p className={styles.mutedCopy} style={{ marginBottom: '12px' }}>
                 Protect privileged financial and tenant operations with an authenticator app.
               </p>
-              <button
-                type="button"
-                className={styles.primaryBtn}
-                onClick={handleBeginMfa}
-                disabled={mfaWorking}
-              >
+              <Button variant="primary" onClick={handleBeginMfa} loading={mfaWorking}>
                 {mfaWorking ? 'Preparing Setup...' : 'Begin TOTP Setup'}
-              </button>
+              </Button>
             </div>
           )}
         </div>
       ) : null}
+
+      <ConfirmationDialog
+        isOpen={Boolean(sessionToRevoke)}
+        onClose={() => setSessionToRevoke(null)}
+        onConfirm={confirmRevokeSession}
+        confirming={revoking}
+        destructive
+        title="Revoke Authenticated Session"
+        message="Confirm revoking this session token immediately?"
+        consequence={
+          sessionToRevoke?.isCurrent
+            ? 'Revoking your current session will immediately sign you out of this browser.'
+            : 'The target device or session will lose API access and require re-authentication.'
+        }
+        confirmLabel="Revoke Session"
+      />
     </SettingsWorkspaceTemplate>
   );
 }
