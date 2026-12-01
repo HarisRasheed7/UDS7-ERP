@@ -84,6 +84,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: []
   },
   {
+    path: '/design-system',
+    title: 'Design System & Themes',
+    section: 'Administration',
+    description:
+      'Interactive showcase of UI primitives, accessibility states, motion, and 10 themes.',
+    requiresAuth: false,
+    requiresOrg: false,
+    anyPermissions: []
+  },
+  {
     path: '/modules/finance',
     title: 'Finance & Accounting',
     section: 'Operations',

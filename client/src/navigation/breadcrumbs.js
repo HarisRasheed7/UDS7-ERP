@@ -8,6 +8,7 @@ const SEGMENT_LABELS = Object.freeze({
   'access-control': 'Roles & Access Control',
   settings: 'Organization Settings',
   security: 'Account Security',
+  'design-system': 'Design System & Themes',
   modules: 'Modules',
   finance: 'Finance & Accounting',
   inventory: 'Inventory & Stock',

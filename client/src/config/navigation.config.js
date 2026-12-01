@@ -110,6 +110,15 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         description: 'Password rotation, active sessions, and MFA authenticator setup',
         anyPermissions: [],
         requiresOrg: false
+      },
+      {
+        id: 'nav-design-system',
+        label: 'Design System & Themes',
+        href: '/design-system',
+        shortCode: 'DS',
+        description: 'Theme gallery, contrast modes, accessible UI primitives, and states',
+        anyPermissions: [],
+        requiresOrg: true
       }
     ]
   }
