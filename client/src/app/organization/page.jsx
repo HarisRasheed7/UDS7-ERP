@@ -4,10 +4,17 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import shared from '@platform/shared';
 import {
+  Button,
+  DataTable,
   EmptyState,
+  FilterBar,
+  FormField,
+  Modal,
   PermissionGate,
   RouteAccessGuard,
   StatusBadge,
+  Tabs,
+  TextInput,
   ValidationSummary
 } from '../../components';
 import { useNotifications } from '../../hooks/useNotifications';
@@ -32,7 +39,7 @@ export default function OrganizationHierarchyPage() {
 
   const [activeEntityTab, setActiveEntityTab] = useState('companies');
   const [searchQuery, setSearchQuery] = useState('');
-  const [showCreateCompany, setShowCreateCompany] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [companyCode, setCompanyCode] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [companyCurrency, setCompanyCurrency] = useState('USD');
@@ -92,7 +99,7 @@ export default function OrganizationHierarchyPage() {
       success('Company created', `${parsed.data.name} added to organization hierarchy.`);
       setCompanyCode('');
       setCompanyName('');
-      setShowCreateCompany(false);
+      setShowCreateModal(false);
       await refreshOrganization();
     } catch (err) {
       setFormError({
@@ -104,6 +111,61 @@ export default function OrganizationHierarchyPage() {
       setSubmitting(false);
     }
   }
+
+  const columns = [
+    {
+      key: 'code',
+      label: 'Code',
+      sortable: true,
+      render: (row) => <span className={styles.mono}>{row.code}</span>
+    },
+    {
+      key: 'name',
+      label: 'Name',
+      sortable: true,
+      render: (row) => <strong>{row.name}</strong>
+    },
+    {
+      key: 'metadata',
+      label: 'Type / Metadata',
+      render: (row) => (
+        <span className={styles.mutedCopy}>
+          {activeEntityTab === 'companies'
+            ? `${row.base_currency || 'USD'} · ${row.timezone || 'UTC'}`
+            : activeEntityTab === 'branches'
+              ? `${row.branch_type || 'BRANCH'}`
+              : activeEntityTab === 'locations'
+                ? `${row.location_type || 'LOCATION'}`
+                : activeEntityTab === 'fiscalYears'
+                  ? `${String(row.start_date || '').slice(0, 10)} → ${String(
+                      row.end_date || ''
+                    ).slice(0, 10)}`
+                  : 'Organizational Unit'}
+        </span>
+      )
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      sortable: true,
+      render: (row) => (
+        <StatusBadge
+          label={row.status || (row.is_default ? 'DEFAULT' : 'ACTIVE')}
+          variant="success"
+        />
+      )
+    },
+    {
+      key: 'action',
+      label: 'Action',
+      render: (row) =>
+        activeEntityTab === 'companies' ? (
+          <Link href={`/organization/companies/${row.id}`}>View Detail →</Link>
+        ) : (
+          <span className={styles.mono}>{row.id.slice(0, 8)}</span>
+        )
+    }
+  ];
 
   return (
     <RouteAccessGuard
@@ -125,58 +187,41 @@ export default function OrganizationHierarchyPage() {
         actions={
           <div className={styles.inlineRow}>
             <PermissionGate permission={PERMISSIONS.ORGANIZATION_COMPANIES_MANAGE}>
-              <button
-                type="button"
-                className={styles.primaryBtn}
-                onClick={() => setShowCreateCompany((prev) => !prev)}
-              >
-                {showCreateCompany ? 'Close Company Form' : '+ New Company'}
-              </button>
+              <Button variant="primary" onClick={() => setShowCreateModal(true)}>
+                + New Company
+              </Button>
             </PermissionGate>
-            <Link href="/organization/new" className={styles.secondaryBtn}>
+            <Button variant="secondary" href="/organization/new">
               + Provision New Tenant
-            </Link>
+            </Button>
           </div>
         }
         toolbar={
-          <>
-            <div className={styles.inlineRow} role="tablist" aria-label="Hierarchy Entity Types">
-              {[
-                { id: 'companies', label: `Companies (${companies.length})` },
-                { id: 'branches', label: `Branches (${branches.length})` },
-                { id: 'departments', label: `Departments (${departments.length})` },
-                { id: 'locations', label: `Locations (${locations.length})` },
-                { id: 'fiscalYears', label: `Fiscal Years (${fiscalYears.length})` }
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeEntityTab === tab.id}
-                  className={activeEntityTab === tab.id ? styles.primaryBtn : styles.secondaryBtn}
-                  onClick={() => setActiveEntityTab(tab.id)}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+          <div className={styles.fieldStack} style={{ width: '100%' }}>
+            <Tabs
+              label="Hierarchy Entity Types"
+              activeTabId={activeEntityTab}
+              onSelectTab={setActiveEntityTab}
+              tabs={[
+                { id: 'companies', label: 'Companies', count: companies.length },
+                { id: 'branches', label: 'Branches', count: branches.length },
+                { id: 'departments', label: 'Departments', count: departments.length },
+                { id: 'locations', label: 'Locations', count: locations.length },
+                { id: 'fiscalYears', label: 'Fiscal Years', count: fiscalYears.length }
+              ]}
+            />
 
-            <div className={styles.fieldGroup}>
-              <label htmlFor="org-hierarchy-search" className="srOnly">
-                Filter hierarchy entities
-              </label>
-              <input
-                id="org-hierarchy-search"
-                type="search"
-                className={styles.input}
-                placeholder="Filter by code or name..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-          </>
+            <FilterBar
+              searchId="org-hierarchy-search"
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Filter hierarchy records by code or name..."
+              hasActiveFilters={Boolean(searchQuery)}
+              onResetFilters={() => setSearchQuery('')}
+            />
+          </div>
         }
-        isEmpty={!showCreateCompany && filteredRecords.length === 0}
+        isEmpty={filteredRecords.length === 0}
         emptyState={
           <EmptyState
             eyebrow="Empty View"
@@ -184,144 +229,79 @@ export default function OrganizationHierarchyPage() {
             description="Adjust the search query or switch hierarchy entity tabs to view configured tenant units."
             primaryAction={
               searchQuery ? (
-                <button
-                  type="button"
-                  className={styles.secondaryBtn}
-                  onClick={() => setSearchQuery('')}
-                >
+                <Button variant="secondary" onClick={() => setSearchQuery('')}>
                   Clear Filter
-                </button>
+                </Button>
               ) : null
             }
           />
         }
       >
-        {showCreateCompany ? (
-          <form
-            className={styles.fieldStack}
-            style={{
-              marginBottom: '20px',
-              paddingBottom: '20px',
-              borderBottom: '1px solid var(--color-border-subtle)'
-            }}
-            onSubmit={handleCreateCompany}
-            noValidate
-          >
-            <h2 className={styles.sectionHeading}>Create Legal Company</h2>
-            {formError ? (
-              <ValidationSummary message={formError.message} details={formError.details} />
-            ) : null}
-
-            <div className={styles.formGrid}>
-              <div className={styles.fieldGroup}>
-                <label htmlFor="comp-code" className={styles.label}>
-                  Company Code
-                </label>
-                <input
-                  id="comp-code"
-                  type="text"
-                  className={styles.input}
-                  value={companyCode}
-                  onChange={(e) => setCompanyCode(e.target.value)}
-                  placeholder="SUB01"
-                  required
-                />
-              </div>
-              <div className={styles.fieldGroup}>
-                <label htmlFor="comp-name" className={styles.label}>
-                  Company Name
-                </label>
-                <input
-                  id="comp-name"
-                  type="text"
-                  className={styles.input}
-                  value={companyName}
-                  onChange={(e) => setCompanyName(e.target.value)}
-                  placeholder="North America Operations Ltd"
-                  required
-                />
-              </div>
-              <div className={styles.fieldGroup}>
-                <label htmlFor="comp-currency" className={styles.label}>
-                  Base Currency (ISO)
-                </label>
-                <input
-                  id="comp-currency"
-                  type="text"
-                  maxLength={3}
-                  className={styles.input}
-                  value={companyCurrency}
-                  onChange={(e) => setCompanyCurrency(e.target.value.toUpperCase())}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className={styles.inlineRow}>
-              <button type="submit" className={styles.primaryBtn} disabled={submitting}>
-                {submitting ? 'Creating...' : 'Save Company'}
-              </button>
-              <button
-                type="button"
-                className={styles.secondaryBtn}
-                onClick={() => setShowCreateCompany(false)}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        ) : null}
-
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Name</th>
-                <th>Type / Metadata</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredRecords.map((row) => (
-                <tr key={row.id}>
-                  <td className={styles.mono}>{row.code}</td>
-                  <td>
-                    <strong>{row.name}</strong>
-                  </td>
-                  <td className={styles.mutedCopy}>
-                    {activeEntityTab === 'companies'
-                      ? `${row.base_currency || 'USD'} · ${row.timezone || 'UTC'}`
-                      : activeEntityTab === 'branches'
-                        ? `${row.branch_type || 'BRANCH'}`
-                        : activeEntityTab === 'locations'
-                          ? `${row.location_type || 'LOCATION'}`
-                          : activeEntityTab === 'fiscalYears'
-                            ? `${String(row.start_date || '').slice(0, 10)} → ${String(
-                                row.end_date || ''
-                              ).slice(0, 10)}`
-                            : 'Organizational Unit'}
-                  </td>
-                  <td>
-                    <StatusBadge
-                      label={row.status || (row.is_default ? 'DEFAULT' : 'ACTIVE')}
-                      variant="success"
-                    />
-                  </td>
-                  <td>
-                    {activeEntityTab === 'companies' ? (
-                      <Link href={`/organization/companies/${row.id}`}>View Detail →</Link>
-                    ) : (
-                      <span className={styles.mono}>{row.id.slice(0, 8)}</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          caption="Organization hierarchy records"
+          columns={columns}
+          rows={filteredRecords}
+        />
       </ListWorkspaceTemplate>
+
+      <Modal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        title="Create Legal Company"
+        subtitle="Adds a subsidiary legal entity under the active organization tenant."
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setShowCreateModal(false)}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" form="create-company-form" variant="primary" loading={submitting}>
+              {submitting ? 'Creating...' : 'Save Company'}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="create-company-form"
+          className={styles.fieldStack}
+          onSubmit={handleCreateCompany}
+          noValidate
+        >
+          {formError ? (
+            <ValidationSummary message={formError.message} details={formError.details} />
+          ) : null}
+
+          <FormField id="comp-code" label="Company Code" required>
+            <TextInput
+              value={companyCode}
+              onChange={(e) => setCompanyCode(e.target.value)}
+              placeholder="SUB01"
+              required
+            />
+          </FormField>
+
+          <FormField id="comp-name" label="Company Name" required>
+            <TextInput
+              value={companyName}
+              onChange={(e) => setCompanyName(e.target.value)}
+              placeholder="North America Operations Ltd"
+              required
+            />
+          </FormField>
+
+          <FormField id="comp-currency" label="Base Currency (ISO)" required>
+            <TextInput
+              maxLength={3}
+              value={companyCurrency}
+              onChange={(e) => setCompanyCurrency(e.target.value.toUpperCase())}
+              required
+            />
+          </FormField>
+        </form>
+      </Modal>
     </RouteAccessGuard>
   );
 }
