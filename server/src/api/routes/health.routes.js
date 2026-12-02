@@ -11,7 +11,7 @@ const { sendSuccess, sendError } = require('../responses/envelope');
  * @param {{ config: object, checkDatabase?: () => Promise<{ connected: boolean, status: string }> }} options
  */
 async function registerHealthRoutes(fastify, options) {
-  const { config, checkDatabase } = options;
+  const { config, checkDatabase, telemetryTracker = null } = options;
 
   async function evaluateReadiness() {
     let databaseState = {
@@ -75,6 +75,7 @@ async function registerHealthRoutes(fastify, options) {
       status: 'ready',
       environment: config.NODE_ENV,
       database: databaseState,
+      ...(telemetryTracker ? { telemetry: telemetryTracker.getSummary() } : {}),
       timestamp: new Date().toISOString()
     });
   });
