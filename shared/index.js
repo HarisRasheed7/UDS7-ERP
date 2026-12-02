@@ -15,6 +15,7 @@ const authSchemas = require('./contracts/authSchemas');
 const organizationSchemas = require('./contracts/organizationSchemas');
 const permissions = require('./constants/permissions');
 const authorizationSchemas = require('./contracts/authorizationSchemas');
+const auditSchemas = require('./contracts/auditSchemas');
 
 module.exports = {
   HTTP_STATUS,
@@ -29,5 +30,6 @@ module.exports = {
   ...authSchemas,
   ...organizationSchemas,
   ...permissions,
-  ...authorizationSchemas
+  ...authorizationSchemas,
+  ...auditSchemas
 };
