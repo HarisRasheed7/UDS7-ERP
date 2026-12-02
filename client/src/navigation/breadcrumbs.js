@@ -6,6 +6,7 @@ const SEGMENT_LABELS = Object.freeze({
   branches: 'Branches',
   new: 'Provision Organization',
   'access-control': 'Roles & Access Control',
+  'audit-logs': 'Audit Trail & Retention',
   settings: 'Organization Settings',
   security: 'Account Security',
   'design-system': 'Design System & Themes',

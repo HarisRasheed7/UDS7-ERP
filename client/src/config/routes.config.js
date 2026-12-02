@@ -65,6 +65,15 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['users.roles.view', 'users.permissions.preview']
   },
   {
+    path: '/audit-logs',
+    title: 'Audit Trail & Retention',
+    section: 'Administration',
+    description: 'Inspect immutable business change history, correlation IDs, and retention.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['audit.logs.view']
+  },
+  {
     path: '/settings',
     title: 'Organization Settings',
     section: 'Administration',

@@ -94,6 +94,15 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-audit-logs',
+        label: 'Audit Trail',
+        href: '/audit-logs',
+        shortCode: 'AU',
+        description: 'Immutable business change history, redacted diffs, and exports',
+        anyPermissions: [PERMISSIONS.AUDIT_LOGS_VIEW],
+        requiresOrg: true
+      },
+      {
         id: 'nav-org-settings',
         label: 'Organization Settings',
         href: '/settings',
