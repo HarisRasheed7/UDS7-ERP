@@ -44,11 +44,15 @@ function getLogRedactionPaths() {
     '*.refreshToken',
     '*.mfaToken',
     '*.totpCode',
+    '*.totpSecret',
     '*.secret',
+    '*.sessionSecret',
     '*.apiKey',
     '*.creditCard',
     '*.cardNumber',
-    '*.cvv'
+    '*.cvv',
+    '*.databaseUrl',
+    '*.DATABASE_URL'
   ];
 }
 
