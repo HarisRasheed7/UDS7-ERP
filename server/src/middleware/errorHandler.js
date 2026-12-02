@@ -10,6 +10,7 @@ const {
 } = require('../utils/errors');
 const { sendError } = require('../api/responses/envelope');
 const { formatZodIssues } = require('./validation');
+const { categorizeError, redactSensitiveValue, sanitizeRequestPath } = require('../observability');
 
 /**
  * Converts unknown thrown errors into normalized, sanitized HTTP responses
@@ -103,24 +104,44 @@ function registerErrorHandling(app) {
   app.setErrorHandler((error, request, reply) => {
     const normalized = normalizeError(error);
     const isServerError = normalized.statusCode >= 500;
+    const category = categorizeError(normalized);
+    const sanitizedPath = sanitizeRequestPath(
+      (request.routeOptions && request.routeOptions.url) || request.url
+    );
+
+    if (request.telemetryTracker) {
+      request.telemetryTracker.recordErrorEvent({
+        category,
+        code: normalized.code,
+        statusCode: normalized.statusCode,
+        route: sanitizedPath,
+        method: request.method,
+        correlationId: request.correlationId,
+        requestId: request.id
+      });
+    }
 
     if (isServerError) {
       request.log.error(
         {
-          err: error,
+          err: redactSensitiveValue(error),
+          category,
+          code: normalized.code,
           correlationId: request.correlationId,
           requestId: request.id,
-          route: request.routeOptions && request.routeOptions.url
+          route: sanitizedPath
         },
         'Unhandled server request error'
       );
     } else {
       request.log.warn(
         {
+          category,
           code: normalized.code,
           statusCode: normalized.statusCode,
           correlationId: request.correlationId,
-          requestId: request.id
+          requestId: request.id,
+          route: sanitizedPath
         },
         'Handled client request error'
       );
