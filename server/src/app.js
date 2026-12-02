@@ -10,8 +10,10 @@ const { registerHealthRoutes } = require('./api/routes/health.routes');
 const { registerContractRoutes } = require('./api/routes/contracts.routes');
 const { registerAuthRoutes } = require('./api/routes/auth.routes');
 const { registerAuthorizationRoutes } = require('./api/routes/authorization.routes');
+const { registerAuditRoutes } = require('./api/routes/audit.routes');
 const { registerOrganizationRoutes } = require('./modules/organizations');
 const { TenantCache } = require('./tenancy');
+const { OperationalTelemetryTracker, registerResponseTelemetry } = require('./observability');
 const {
   sanitizeTraceId,
   getLogRedactionPaths,
@@ -38,6 +40,7 @@ const {
 function createServerApp(options = {}) {
   const config = options.config || loadServerConfig();
   const tenantCache = options.tenantCache || new TenantCache();
+  const telemetryTracker = options.telemetryTracker || new OperationalTelemetryTracker();
 
   const loggerOption =
     options.logger !== undefined
@@ -71,12 +74,17 @@ function createServerApp(options = {}) {
   });
 
   registerRequestContext(app);
+  registerResponseTelemetry(app, telemetryTracker);
   registerRateLimiting(app, config, options.rateLimit);
   registerErrorHandling(app);
 
   app.register(
     async (v1) => {
-      await registerHealthRoutes(v1, { config, checkDatabase: options.checkDatabase });
+      await registerHealthRoutes(v1, {
+        config,
+        checkDatabase: options.checkDatabase,
+        telemetryTracker
+      });
       await registerContractRoutes(v1);
       await registerAuthRoutes(v1, {
         config,
@@ -84,6 +92,11 @@ function createServerApp(options = {}) {
         onAuthTokenIssued: options.onAuthTokenIssued
       });
       await registerAuthorizationRoutes(v1, {
+        config,
+        pool: options.dbPool || null,
+        tenantCache
+      });
+      await registerAuditRoutes(v1, {
         config,
         pool: options.dbPool || null,
         tenantCache
