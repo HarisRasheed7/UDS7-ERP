@@ -21,9 +21,9 @@
 | **Phase 08** | **Organization Hierarchy & Tenant Context** | **CLOSED** | `audit/verification/test_phase_8.js` | 2026-11-29 | Verified & Approved |
 | **Phase 09** | **Authorization, Roles & Permission Evaluation** | **CLOSED** | `audit/verification/test_phase_9.js` | 2026-11-29 | Verified & Approved |
 | **Phase 10** | **Shared Frontend Shell & Navigation** | **CLOSED** | `audit/verification/test_phase_10.js` | 2026-11-30 | Verified & Approved |
-| **Phase 11** | **Design System, Themes & Accessibility** | **VERIFIED** | `audit/verification/test_phase_11.js` | 2026-12-01 | Ready for Approval |
-| **Phase 12** | **Observability, Audit Trail & Error Handling** | *PLANNED (Next)* | `audit/verification/test_phase_12.js` | — | — |
-| **Phase 13** | **Master Data & Reference-Data Foundation** | *PLANNED* | `audit/verification/test_phase_13.js` | — | — |
+| **Phase 11** | **Design System, Themes & Accessibility** | **CLOSED** | `audit/verification/test_phase_11.js` | 2026-12-01 | Verified & Approved |
+| **Phase 12** | **Observability, Audit Trail & Error Handling** | **VERIFIED** | `audit/verification/test_phase_12.js` | 2026-12-02 | Ready for Approval |
+| **Phase 13** | **Master Data & Reference-Data Foundation** | *PLANNED (Next)* | `audit/verification/test_phase_13.js` | — | — |
 | **Phase 14** | **Document & File Management Foundation** | *PLANNED* | `audit/verification/test_phase_14.js` | — | — |
 | **Phase 15** | **Configuration & Feature Registry** | *PLANNED* | `audit/verification/test_phase_15.js` | — | — |
 | **Phase 16** | **Custom Fields & Customization Engine** | *PLANNED* | `audit/verification/test_phase_16.js` | — | — |
@@ -196,9 +196,23 @@
 
 ---
 
-## 14. What Needs to Be Done Next (Entering Phase 12: Observability, Audit Trail & Error Handling)
+## 14. Phase 12 Detailed Verification Checklist
 
-1. Implement structured JSON logger & telemetry redaction safeguards (`server/src/logging/`, correlation/request ID propagation, error categorization without secret/PII leakage).
-2. Centralize immutable business audit log service and queryable organization audit-trail repository & `/api/v1/audit-logs` endpoints guarded by `audit.logs.view` / `audit.logs.export`.
-3. Distinguish operational diagnostic error events from immutable business change history (`before`/`after` diffs, actor, tenant, target, correlation ID, timestamp, outcome).
-4. Add unit/integration redaction & audit immutability tests plus `audit/verification/test_phase_12.js`, then verify full lint, build, test, and security gates.
+| Criterion | Status | Evidence / Artifact |
+| :--- | :---: | :--- |
+| Audit Immutability, Outcomes & Retention Schema (`0006`) | Passed | `database/migrations/0006_init_observability_and_audit.sql`, `.down.sql` (`outcome`, `module`, `summary`, `metadata`, correlation indexes, `audit_retention_policies` + `FORCE RLS`) |
+| Shared Audit Query, Export & Retention Contracts | Passed | `shared/contracts/auditSchemas.js`, `shared/index.js` |
+| Recursive PII/Secret Redaction & Operational Telemetry | Passed | `server/src/observability/redaction.js`, `telemetry.js`, `index.js`, `requestContext.js`, `errorHandler.js`, `health.routes.js` |
+| Centralized Redacting Audit Trail Service & Export APIs | Passed | `server/src/audit/repository.js`, `service.js`, `index.js`, `audit.routes.js`, `app.js`, `openapi.js` |
+| Shared Audit Adoption Across Server Modules | Passed | `organization.repository.js` & `authorization/repository.js` delegate cleanly to `recordAuditEvent` |
+| Permission-Guarded Frontend Audit History & Diff Viewer | Passed | `client/src/services/auditService.js`, `client/src/app/audit-logs/page.jsx`, `routes.config.js`, `navigation.config.js` |
+| Redaction Unit, Live DB Immutability/RLS Tests & Gate | Passed | `tests/unit/server/observabilityAndRedaction.test.js`, `tests/integration/audit/auditTrailObservability.test.js`, `audit/verification/test_phase_12.js` |
+
+---
+
+## 15. What Needs to Be Done Next (Entering Phase 13: Master Data & Reference-Data Foundation)
+
+1. Design SQL migration `0007` for shared master and reference entities (`currencies`, `tax_codes`, `payment_terms`, `units_of_measure`, `categories`, `products_services`, `customers`, `suppliers`, `contacts`) with `NUMERIC(20, 4)` decimal precision, `FORCE ROW LEVEL SECURITY`, and duplicate-safe tenant constraints.
+2. Implement canonical shared Zod validation contracts and server domain/application/repository services under `server/src/modules/master-data/` with duplicate detection, soft archiving, immutable audit logging, and dot-notation RBAC enforcement.
+3. Build reusable master-data UI workspaces (searchable list tables, creation/edit forms, related contacts/tax/UoM selectors) consuming Phase 11 shared primitives and API client services.
+4. Add unit tests, live PostgreSQL tenant/isolation/RBAC negative tests, and `audit/verification/test_phase_13.js`, then pass `verify:full` and `audit:deps`.
