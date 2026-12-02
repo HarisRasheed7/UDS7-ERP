@@ -5,6 +5,7 @@ const {
   DEFAULT_SOD_POLICIES,
   PERMISSION_SCOPES
 } = require('@platform/shared');
+const { recordAuditEvent } = require('../audit');
 
 async function listAllPlatformPermissions(db) {
   const res = await db.query(
@@ -311,26 +312,16 @@ async function recordAuthorizationAudit(
   tenantContext,
   { action, entityType, entityId = null, previousState = null, newState = null, ipAddress = null }
 ) {
-  await client.query(
-    `INSERT INTO audit_logs
-       (organization_id, actor_user_id, actor_type, action, entity_type, entity_id,
-        previous_state, new_state, request_id, correlation_id, ip_address)
-     VALUES
-       ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9, $10, $11)`,
-    [
-      tenantContext.organizationId,
-      tenantContext.userId,
-      tenantContext.actorType || 'USER',
-      action,
-      entityType,
-      entityId,
-      previousState ? JSON.stringify(previousState) : null,
-      newState ? JSON.stringify(newState) : null,
-      tenantContext.requestId,
-      tenantContext.correlationId,
-      ipAddress
-    ]
-  );
+  await recordAuditEvent(client, tenantContext, {
+    action,
+    entityType,
+    entityId,
+    outcome: 'SUCCESS',
+    module: 'authorization',
+    previousState,
+    newState,
+    ipAddress
+  });
 }
 
 module.exports = {
