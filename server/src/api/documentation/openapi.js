@@ -365,6 +365,43 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 201: { description: 'Role assigned' }, 403: { description: 'Forbidden' } }
         }
+      },
+      '/audit-logs': {
+        get: {
+          summary:
+            'Query immutable tenant-isolated business audit history (requires audit.logs.view)',
+          tags: ['Observability & Audit'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Paginated audit log entries' },
+            403: { description: 'Forbidden' }
+          }
+        }
+      },
+      '/audit-logs/export': {
+        get: {
+          summary: 'Export immutable business audit history as CSV or JSON (audited self-event)',
+          tags: ['Observability & Audit'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Exported audit logs' },
+            403: { description: 'Forbidden' }
+          }
+        }
+      },
+      '/audit-logs/retention': {
+        get: {
+          summary: 'Get active organization audit retention policy',
+          tags: ['Observability & Audit'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Retention policy' }, 403: { description: 'Forbidden' } }
+        },
+        put: {
+          summary: 'Configure organization audit retention & IP redaction settings',
+          tags: ['Observability & Audit'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Policy updated' }, 403: { description: 'Forbidden' } }
+        }
       }
     }
   };
