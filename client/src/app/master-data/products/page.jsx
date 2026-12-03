@@ -136,7 +136,11 @@ function ProductsCatalogBody() {
       setDetailProduct(res.product);
       setDetailEtag(res.etag || null);
     } catch (err) {
-      pushNotification({ title: 'Failed to inspect product', message: err.message, tone: 'danger' });
+      pushNotification({
+        title: 'Failed to inspect product',
+        message: err.message,
+        tone: 'danger'
+      });
     }
   }
 
@@ -248,7 +252,10 @@ function ProductsCatalogBody() {
     columns.push({
       key: 'standardCost',
       label: 'Standard Cost',
-      render: (r) => (r.costVisible && r.standardCost !== undefined ? `${r.currencyCode} ${r.standardCost}` : 'Restricted')
+      render: (r) =>
+        r.costVisible && r.standardCost !== undefined
+          ? `${r.currencyCode} ${r.standardCost}`
+          : 'Restricted'
     });
   }
 
@@ -260,7 +267,9 @@ function ProductsCatalogBody() {
       render: (r) => (
         <StatusBadge
           label={r.status}
-          variant={r.status === 'ACTIVE' ? 'success' : r.status === 'ARCHIVED' ? 'warning' : 'neutral'}
+          variant={
+            r.status === 'ACTIVE' ? 'success' : r.status === 'ARCHIVED' ? 'warning' : 'neutral'
+          }
         />
       )
     },
@@ -288,7 +297,9 @@ function ProductsCatalogBody() {
       subtitle="Single source of truth for SKUs, categories, variants, barcodes, UOMs, and permission-separated pricing vs cost."
       statusBadge={
         <StatusBadge
-          label={canViewCost ? `${products.length} Items (Cost Visible)` : `${products.length} Items`}
+          label={
+            canViewCost ? `${products.length} Items (Cost Visible)` : `${products.length} Items`
+          }
           variant="info"
           showDot
         />
@@ -357,7 +368,11 @@ function ProductsCatalogBody() {
         />
       }
     >
-      <DataTable caption="Shared organization product and service catalog" rows={products} columns={columns} />
+      <DataTable
+        caption="Shared organization product and service catalog"
+        rows={products}
+        columns={columns}
+      />
 
       <Modal
         isOpen={createOpen}
@@ -377,7 +392,9 @@ function ProductsCatalogBody() {
         }
       >
         <form id="product-create-form" className={styles.fieldStack} onSubmit={handleCreateProduct}>
-          {formError ? <ValidationSummary message={formError.message} details={formError.details} /> : null}
+          {formError ? (
+            <ValidationSummary message={formError.message} details={formError.details} />
+          ) : null}
 
           <section className={hubStyles.groupSection}>
             <h3 className={hubStyles.groupTitle}>Catalog Identity</h3>
@@ -539,20 +556,31 @@ function ProductsCatalogBody() {
               <StatusBadge label={detailProduct.trackingType} variant="neutral" />
             </div>
             <p className={styles.mutedCopy}>
-              Selling Price: <strong>{detailProduct.currencyCode} {detailProduct.sellingPrice}</strong> ·
-              Base UOM: {detailProduct.defaultUomCode} · Version: {detailProduct.version}
+              Selling Price:{' '}
+              <strong>
+                {detailProduct.currencyCode} {detailProduct.sellingPrice}
+              </strong>{' '}
+              · Base UOM: {detailProduct.defaultUomCode} · Version: {detailProduct.version}
             </p>
             {detailProduct.costVisible ? (
               <p className={styles.mutedCopy}>
-                Standard Cost: <strong>{detailProduct.currencyCode} {detailProduct.standardCost}</strong> ·
-                Unit Margin: <strong>{detailProduct.currencyCode} {detailProduct.unitMargin}</strong>
+                Standard Cost:{' '}
+                <strong>
+                  {detailProduct.currencyCode} {detailProduct.standardCost}
+                </strong>{' '}
+                · Unit Margin:{' '}
+                <strong>
+                  {detailProduct.currencyCode} {detailProduct.unitMargin}
+                </strong>
               </p>
             ) : (
               <p className={styles.mutedCopy}>
                 Cost &amp; margin fields withheld (`products.cost.view` not granted).
               </p>
             )}
-            <h3 className={hubStyles.groupTitle}>Barcodes ({detailProduct.barcodes?.length || 0})</h3>
+            <h3 className={hubStyles.groupTitle}>
+              Barcodes ({detailProduct.barcodes?.length || 0})
+            </h3>
             <ul className={styles.fieldStack}>
               {(detailProduct.barcodes || []).map((b) => (
                 <li key={b.id} className={styles.actionTile}>
@@ -561,7 +589,9 @@ function ProductsCatalogBody() {
                 </li>
               ))}
             </ul>
-            <h3 className={hubStyles.groupTitle}>Variants ({detailProduct.variants?.length || 0})</h3>
+            <h3 className={hubStyles.groupTitle}>
+              Variants ({detailProduct.variants?.length || 0})
+            </h3>
             <ul className={styles.fieldStack}>
               {(detailProduct.variants || []).map((v) => (
                 <li key={v.id} className={styles.actionTile}>
