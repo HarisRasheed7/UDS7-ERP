@@ -53,6 +53,16 @@ const SAFE_INLINE_PREVIEW_MIMES = new Set([
   'text/plain'
 ]);
 
+function hasControlCharacters(value) {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Sanitizes untrusted client filenames, blocking path traversal, directory separators,
  * control characters, and hidden/empty basenames.
@@ -69,7 +79,7 @@ function sanitizeUploadFilename(rawFilename) {
   if (!trimmed) {
     throw new ValidationError('Filename is required.');
   }
-  if (/[\x00-\x1f\x7f]/.test(trimmed)) {
+  if (hasControlCharacters(trimmed)) {
     throw new ValidationError('Filename contains disallowed control characters.');
   }
   if (trimmed.includes('/') || trimmed.includes('\\') || trimmed.includes('..')) {
