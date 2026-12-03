@@ -126,8 +126,7 @@ function resolveUploadLimitBytes(config = {}) {
 async function listFolders({ pool, tenantContext, query = {} }) {
   return withTenantTransaction(pool, tenantContext, async (client) => {
     const rows = await repo.listFolders(client, tenantContext.organizationId, {
-      parentFolderId:
-        query.parentFolderId === 'null' ? null : query.parentFolderId || undefined,
+      parentFolderId: query.parentFolderId === 'null' ? null : query.parentFolderId || undefined,
       status: query.status || undefined
     });
     return rows.map(domain.serializeFolder);
@@ -183,14 +182,7 @@ async function createFolder({ pool, tenantContext, tenantCache = null, payload, 
   });
 }
 
-async function updateFolder({
-  pool,
-  tenantContext,
-  folderId,
-  payload,
-  ifMatch,
-  context = {}
-}) {
+async function updateFolder({ pool, tenantContext, folderId, payload, ifMatch, context = {} }) {
   return withTenantTransaction(pool, tenantContext, async (client) => {
     const existing = await repo.findFolderById(client, tenantContext.organizationId, folderId);
     if (!existing) {
@@ -285,12 +277,7 @@ async function listDocuments({ pool, tenantContext, tenantCache = null, query = 
   });
 }
 
-async function getDocumentDetail({
-  pool,
-  tenantContext,
-  tenantCache = null,
-  documentId
-}) {
+async function getDocumentDetail({ pool, tenantContext, tenantCache = null, documentId }) {
   return withTenantTransaction(pool, tenantContext, async (client) => {
     const doc = await repo.findDocumentById(client, tenantContext.organizationId, documentId);
     if (!doc) {
@@ -305,10 +292,12 @@ async function getDocumentDetail({
       permissionCode: PERMISSIONS.DOCUMENTS_FILE_VIEW
     });
 
-    const [versions, links] = await Promise.all([
-      repo.findDocumentVersions(client, tenantContext.organizationId, documentId),
-      repo.findDocumentLinks(client, tenantContext.organizationId, documentId)
-    ]);
+    const versions = await repo.findDocumentVersions(
+      client,
+      tenantContext.organizationId,
+      documentId
+    );
+    const links = await repo.findDocumentLinks(client, tenantContext.organizationId, documentId);
 
     return {
       document: domain.serializeDocument(doc, { versions, links }),
@@ -1052,7 +1041,9 @@ async function downloadDocumentBinary({
       token: signedToken
     });
     if (claims.doc !== documentId || claims.org !== tenantContext.organizationId) {
-      throw new ForbiddenError('Signed download token does not match active organization or document.');
+      throw new ForbiddenError(
+        'Signed download token does not match active organization or document.'
+      );
     }
     if (claims.usr && tenantContext.userId && claims.usr !== tenantContext.userId) {
       throw new ForbiddenError('Signed download token belongs to a different user principal.');
@@ -1105,9 +1096,7 @@ async function downloadDocumentBinary({
     const buffer = await provider.getObject(tenantContext, versionRow.storage_key);
     const actualHash = crypto.createHash('sha256').update(buffer).digest('hex');
     if (actualHash !== versionRow.checksum_sha256) {
-      throw new BusinessRuleError(
-        'Stored file integrity verification failed (checksum mismatch).'
-      );
+      throw new BusinessRuleError('Stored file integrity verification failed (checksum mismatch).');
     }
 
     const headers = domain.buildSafeDownloadHeaders({
