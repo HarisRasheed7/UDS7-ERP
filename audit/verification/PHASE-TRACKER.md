@@ -23,9 +23,9 @@
 | **Phase 10** | **Shared Frontend Shell & Navigation** | **CLOSED** | `audit/PHASE-10-VERIFICATION-REPORT.md` | `audit/verification/test_phase_10.js` | 2026-11-30 | Verified & Approved |
 | **Phase 11** | **Design System, Themes & Accessibility** | **CLOSED** | `audit/PHASE-11-VERIFICATION-REPORT.md` | `audit/verification/test_phase_11.js` | 2026-12-01 | Verified & Approved |
 | **Phase 12** | **Observability, Audit Trail & Error Handling** | **CLOSED** | `audit/PHASE-12-VERIFICATION-REPORT.md` | `audit/verification/test_phase_12.js` | 2026-12-02 | Verified & Approved |
-| **Phase 13** | **Master Data & Reference-Data Foundation** | **VERIFIED** | `audit/PHASE-13-VERIFICATION-REPORT.md` | `audit/verification/test_phase_13.js` | 2026-12-03 | Ready for Approval |
-| **Phase 14** | **Document & File Management Foundation** | *PLANNED (Next)* | `audit/PHASE-14-VERIFICATION-REPORT.md` | `audit/verification/test_phase_14.js` | — | — |
-| **Phase 15** | **Configuration & Feature Registry** | *PLANNED* | `audit/PHASE-15-VERIFICATION-REPORT.md` | `audit/verification/test_phase_15.js` | — | — |
+| **Phase 13** | **Master Data & Reference-Data Foundation** | **CLOSED** | `audit/PHASE-13-VERIFICATION-REPORT.md` | `audit/verification/test_phase_13.js` | 2026-12-03 | Verified & Approved |
+| **Phase 14** | **Document & File Management Foundation** | **VERIFIED** | `audit/PHASE-14-VERIFICATION-REPORT.md` | `audit/verification/test_phase_14.js` | 2026-12-04 | Ready for Approval |
+| **Phase 15** | **Configuration & Feature Registry** | *PLANNED (Next)* | `audit/PHASE-15-VERIFICATION-REPORT.md` | `audit/verification/test_phase_15.js` | — | — |
 | **Phase 16** | **Custom Fields & Customization Engine** | *PLANNED* | `audit/PHASE-16-VERIFICATION-REPORT.md` | `audit/verification/test_phase_16.js` | — | — |
 | **Phase 17** | **Workflow & Approval Engine Foundation** | *PLANNED* | `audit/PHASE-17-VERIFICATION-REPORT.md` | `audit/verification/test_phase_17.js` | — | — |
 | **Phase 18** | **Notification Engine** | *PLANNED* | `audit/PHASE-18-VERIFICATION-REPORT.md` | `audit/verification/test_phase_18.js` | — | — |
@@ -223,9 +223,22 @@
 
 ---
 
-## 16. What Needs to Be Done Next (Entering Phase 14: Document & File Management Foundation)
+## 16. Phase 14 Detailed Verification Checklist
 
-1. Cross-check `docs/PHASES.md` Phase 14, Master PRD (`Document Management` & `File and Media Architecture`), `docs/13-DATA-MODEL.md`, `docs/09-AUTH-SECURITY.md`, and `audit/adr/ADR-008-infrastructure-jobs-cache-storage.md` before schema design.
-2. Create SQL migration `0008` for file/document metadata, versions, retention/archive state, and polymorphic `document_links` (linking cleanly to Phase 13 `attachment_refs`, products, customers, suppliers, and organizations) with `FORCE ROW LEVEL SECURITY` and private `TenantStorageAdapter` confinement.
-3. Implement server-enforced upload/download authorization, MIME/size/filename validation, malware-scan extension hooks, and prevent guessed-URL cross-tenant or cross-record access.
-4. Build reusable frontend attachment uploader/viewer components and routes, add unit/live PG negative security tests + `audit/verification/test_phase_14.js` + `audit/PHASE-14-VERIFICATION-REPORT.md`, and pass `verify:full` + `audit:deps`.
+| Criterion | Status | Evidence / Artifact |
+| :--- | :---: | :--- |
+| Architecture Decision & Shared Schemas (`ADR-012`) | Passed | `audit/adr/ADR-012-document-storage-security-and-versioning.md`, `shared/constants/permissions.js`, `shared/contracts/documentSchemas.js`, `shared/index.js` |
+| Document Metadata & Links Migration (`0008`) | Passed | `database/migrations/0008_init_document_management.sql`, `.down.sql` (`document_folders`, `documents`, `document_versions`, `document_links` with `FORCE RLS`, 7 permissions, zero `BYTEA`) |
+| Storage Isolation & Untrusted Upload Security | Passed | `server/src/modules/documents/adapters/storageProvider.js`, `domain/validation.js` (magic-byte checks, blocked executables/XSS, `EICAR`/hook malware scan, `nosniff` + `sandbox` headers, key redaction) |
+| Versioning, Retention, Signed URLs & Linking APIs | Passed | `documents.repository.js`, `documents.service.js`, `documents.routes.js`, `index.js`, `openapi.js`, `app.js` |
+| Document Library & Record Attachment Drawers | Passed | `apiRequestBlob`, `documentService.js`, `routes.config.js`, `navigation.config.js`, `breadcrumbs.js`, `/documents`, `RecordAttachmentsPanel` inside Products/Customers/Suppliers drawers |
+| Security Unit Tests, Live PG Suite, Gate & Report | Passed | `tests/unit/server/documentSecurity.test.js`, `tests/integration/documents/documentManagement.test.js`, `audit/verification/test_phase_14.js`, `audit/PHASE-14-VERIFICATION-REPORT.md` |
+
+---
+
+## 17. What Needs to Be Done Next (Entering Phase 15: Configuration & Feature Registry)
+
+1. Cross-check `docs/PHASES.md` Phase 15, `docs/PRD/Master_ERP_Web_Platform_PRD_100plus_pages.md` (`System Settings & Configuration`, `Feature Flags`, `Numbering Series`), `docs/13-DATA-MODEL.md`, and `docs/26-USER-ROLES-PERMISSIONS-SPECIFICATION.md` before designing Phase 15 schema and ADR-013.
+2. Create sequential SQL migration `0009` with `FORCE ROW LEVEL SECURITY` for module enablement/feature flags per organization/company/branch, numbering series/sequences (e.g., PO, SO, INV, DOC), localization overrides, and organization/company parameter overrides with audit history.
+3. Implement server configuration evaluation service, typed feature-toggle & sequence-generator helpers, RBAC permission guards (`settings.*` / `configuration.*`), and frontend Configuration & Feature Registry workspace + Settings subviews.
+4. Author comprehensive unit and live PostgreSQL integration tests (covering atomic sequence generation, tenant override precedence, unauthorized config changes, and audit trails), `audit/verification/test_phase_15.js`, and `audit/PHASE-15-VERIFICATION-REPORT.md`, then pass `verify:full` and `audit:deps`.
