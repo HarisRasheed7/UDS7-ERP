@@ -22,9 +22,9 @@
 | **Phase 09** | **Authorization, Roles & Permission Evaluation** | **CLOSED** | `audit/PHASE-09-VERIFICATION-REPORT.md` | `audit/verification/test_phase_9.js` | 2026-11-29 | Verified & Approved |
 | **Phase 10** | **Shared Frontend Shell & Navigation** | **CLOSED** | `audit/PHASE-10-VERIFICATION-REPORT.md` | `audit/verification/test_phase_10.js` | 2026-11-30 | Verified & Approved |
 | **Phase 11** | **Design System, Themes & Accessibility** | **CLOSED** | `audit/PHASE-11-VERIFICATION-REPORT.md` | `audit/verification/test_phase_11.js` | 2026-12-01 | Verified & Approved |
-| **Phase 12** | **Observability, Audit Trail & Error Handling** | **VERIFIED** | `audit/PHASE-12-VERIFICATION-REPORT.md` | `audit/verification/test_phase_12.js` | 2026-12-02 | Ready for Approval |
-| **Phase 13** | **Master Data & Reference-Data Foundation** | *PLANNED (Next)* | `audit/PHASE-13-VERIFICATION-REPORT.md` | `audit/verification/test_phase_13.js` | — | — |
-| **Phase 14** | **Document & File Management Foundation** | *PLANNED* | `audit/PHASE-14-VERIFICATION-REPORT.md` | `audit/verification/test_phase_14.js` | — | — |
+| **Phase 12** | **Observability, Audit Trail & Error Handling** | **CLOSED** | `audit/PHASE-12-VERIFICATION-REPORT.md` | `audit/verification/test_phase_12.js` | 2026-12-02 | Verified & Approved |
+| **Phase 13** | **Master Data & Reference-Data Foundation** | **VERIFIED** | `audit/PHASE-13-VERIFICATION-REPORT.md` | `audit/verification/test_phase_13.js` | 2026-12-03 | Ready for Approval |
+| **Phase 14** | **Document & File Management Foundation** | *PLANNED (Next)* | `audit/PHASE-14-VERIFICATION-REPORT.md` | `audit/verification/test_phase_14.js` | — | — |
 | **Phase 15** | **Configuration & Feature Registry** | *PLANNED* | `audit/PHASE-15-VERIFICATION-REPORT.md` | `audit/verification/test_phase_15.js` | — | — |
 | **Phase 16** | **Custom Fields & Customization Engine** | *PLANNED* | `audit/PHASE-16-VERIFICATION-REPORT.md` | `audit/verification/test_phase_16.js` | — | — |
 | **Phase 17** | **Workflow & Approval Engine Foundation** | *PLANNED* | `audit/PHASE-17-VERIFICATION-REPORT.md` | `audit/verification/test_phase_17.js` | — | — |
@@ -210,9 +210,22 @@
 
 ---
 
-## 15. What Needs to Be Done Next (Entering Phase 13: Master Data & Reference-Data Foundation)
+## 15. Phase 13 Detailed Verification Checklist
 
-1. Design SQL migration `0007` for shared master and reference entities (`currencies`, `tax_codes`, `payment_terms`, `units_of_measure`, `categories`, `products_services`, `customers`, `suppliers`, `contacts`) with `NUMERIC(20, 4)` decimal precision, `FORCE ROW LEVEL SECURITY`, and duplicate-safe tenant constraints.
-2. Implement canonical shared Zod validation contracts and server domain/application/repository services under `server/src/modules/master-data/` with duplicate detection, soft archiving, immutable audit logging, and dot-notation RBAC enforcement.
-3. Build reusable master-data UI workspaces (searchable list tables, creation/edit forms, related contacts/tax/UoM selectors) consuming Phase 11 shared primitives and API client services.
-4. Add unit tests, live PostgreSQL tenant/isolation/RBAC negative tests, and `audit/verification/test_phase_13.js`, then pass `verify:full` and `audit:deps`.
+| Criterion | Status | Evidence / Artifact |
+| :--- | :---: | :--- |
+| Governance ADR & Shared Permissions / Schemas | Passed | `audit/adr/ADR-011-master-data-governance-and-cost-security.md`, `shared/constants/permissions.js`, `shared/contracts/masterDataSchemas.js`, `shared/index.js` |
+| Master & Reference SQL Migration (`0007`) | Passed | `database/migrations/0007_init_master_data_foundation.sql`, `.down.sql` (16 `FORCE RLS` tables, 20 permissions seeded, `NUMERIC(20, 4)` & `NUMERIC(18, 6)`) |
+| Domain Validation, Cycle Guards & Cost Redaction | Passed | `server/src/modules/master-data/domain/validation.js` (`serializeProduct` omitting cost/margin fields unless `products.cost.view`, UOM conversion, cycle check) |
+| Tenant-Isolated Repo, Audited Service & REST APIs | Passed | `server/src/modules/master-data/infrastructure/repositories/masterData.repository.js`, `application/masterData.service.js`, `api/masterData.routes.js`, `index.js`, `openapi.js`, `app.js` |
+| Shared Reference, Catalog & Party Frontend UI | Passed | `client/src/services/masterDataService.js`, `MasterDataHubNav`, `PartyDirectoryWorkspace`, `/master-data`, `/master-data/products`, `/master-data/customers`, `/master-data/suppliers` |
+| Unit, Live PG Integration, Phase Suite & Report | Passed | `tests/unit/server/masterDataValidation.test.js`, `tests/integration/master-data/masterDataFoundation.test.js`, `audit/verification/test_phase_13.js`, `audit/PHASE-13-VERIFICATION-REPORT.md` |
+
+---
+
+## 16. What Needs to Be Done Next (Entering Phase 14: Document & File Management Foundation)
+
+1. Cross-check `docs/PHASES.md` Phase 14, Master PRD (`Document Management` & `File and Media Architecture`), `docs/13-DATA-MODEL.md`, `docs/09-AUTH-SECURITY.md`, and `audit/adr/ADR-008-infrastructure-jobs-cache-storage.md` before schema design.
+2. Create SQL migration `0008` for file/document metadata, versions, retention/archive state, and polymorphic `document_links` (linking cleanly to Phase 13 `attachment_refs`, products, customers, suppliers, and organizations) with `FORCE ROW LEVEL SECURITY` and private `TenantStorageAdapter` confinement.
+3. Implement server-enforced upload/download authorization, MIME/size/filename validation, malware-scan extension hooks, and prevent guessed-URL cross-tenant or cross-record access.
+4. Build reusable frontend attachment uploader/viewer components and routes, add unit/live PG negative security tests + `audit/verification/test_phase_14.js` + `audit/PHASE-14-VERIFICATION-REPORT.md`, and pass `verify:full` + `audit:deps`.
