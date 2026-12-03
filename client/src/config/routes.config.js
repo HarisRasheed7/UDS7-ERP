@@ -130,6 +130,49 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['purchase.order.view']
   },
   {
+    path: '/master-data',
+    title: 'Master & Reference Data',
+    section: 'Master Data',
+    description:
+      'Currencies, tax profiles, payment terms, units of measure, brands, and categories.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: [
+      'master_data.reference.view',
+      'products.catalog.view',
+      'customers.profile.view',
+      'suppliers.profile.view'
+    ]
+  },
+  {
+    path: '/master-data/products',
+    title: 'Products & Services Catalog',
+    section: 'Master Data',
+    description:
+      'Manage shared products, services, variants, barcodes, and pricing/cost permissions.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['products.catalog.view']
+  },
+  {
+    path: '/master-data/customers',
+    title: 'Customers Directory',
+    section: 'Master Data',
+    description: 'Customer master records, credit limits, contacts, and billing/shipping addresses.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['customers.profile.view']
+  },
+  {
+    path: '/master-data/suppliers',
+    title: 'Suppliers Directory',
+    section: 'Master Data',
+    description: 'Supplier master records, payment terms, lead times, contacts, and addresses.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['suppliers.profile.view']
+  },
+  {
     path: '/login',
     title: 'Sign In',
     section: 'Authentication',
