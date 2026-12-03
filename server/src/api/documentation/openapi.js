@@ -402,6 +402,134 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Policy updated' }, 403: { description: 'Forbidden' } }
         }
+      },
+      '/master-data/currencies': {
+        get: {
+          summary: 'List tenant currencies and exchange rates',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated currency definitions' } }
+        },
+        post: {
+          summary: 'Create organization currency configuration',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Currency created' }, 409: { description: 'Duplicate currency' } }
+        }
+      },
+      '/master-data/tax-profiles': {
+        get: {
+          summary: 'List tenant tax rates and profiles',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated tax profiles' } }
+        },
+        post: {
+          summary: 'Create tax profile',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Tax profile created' }, 409: { description: 'Duplicate tax code' } }
+        }
+      },
+      '/master-data/payment-terms': {
+        get: {
+          summary: 'List payment terms',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated payment terms' } }
+        },
+        post: {
+          summary: 'Create payment term',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Payment term created' } }
+        }
+      },
+      '/master-data/uoms': {
+        get: {
+          summary: 'List units of measure and conversion factors',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Units of measure and conversions' } }
+        },
+        post: {
+          summary: 'Create unit of measure',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'UOM created' } }
+        }
+      },
+      '/master-data/products': {
+        get: {
+          summary: 'List products & services (cost fields omitted unless products.cost.view granted)',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated product catalog' }, 403: { description: 'Forbidden' } }
+        },
+        post: {
+          summary: 'Create product or service with variants & barcodes (requires cost.edit if setting cost)',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Product created' }, 403: { description: 'Forbidden' }, 409: { description: 'Duplicate SKU or barcode' } }
+        }
+      },
+      '/master-data/products/{id}': {
+        get: {
+          summary: 'Get product detail with variants, barcodes, and ABAC/cost checks',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Product details' }, 403: { description: 'Forbidden' }, 404: { description: 'Not found' } }
+        },
+        patch: {
+          summary: 'Update product attributes, selling price, or cost (field-level RBAC + If-Match ETag)',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Product updated' }, 403: { description: 'Forbidden' }, 409: { description: 'Stale version' } }
+        }
+      },
+      '/master-data/customers': {
+        get: {
+          summary: 'List tenant customers with ABAC company/branch scope filtering',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated customer profiles' } }
+        },
+        post: {
+          summary: 'Create customer master profile with normalized reusable contacts & addresses',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Customer created' }, 409: { description: 'Duplicate customer code or tax number' } }
+        }
+      },
+      '/master-data/suppliers': {
+        get: {
+          summary: 'List tenant suppliers with ABAC company/branch scope filtering',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated supplier profiles' } }
+        },
+        post: {
+          summary: 'Create supplier master profile with normalized reusable contacts & addresses',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Supplier created' }, 409: { description: 'Duplicate supplier code or tax number' } }
+        }
+      },
+      '/master-data/duplicates/check': {
+        post: {
+          summary: 'Detect duplicate SKUs, barcodes, tax numbers, emails, or party codes before commit',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Duplicate detection matches' } }
+        }
+      },
+      '/master-data/imports': {
+        post: {
+          summary: 'Validate dry-run or commit atomic batch imports for master/reference data',
+          tags: ['Master & Reference Data'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Validation summary or atomic import commit' }, 422: { description: 'Row validation failure' } }
+        }
       }
     }
   };
