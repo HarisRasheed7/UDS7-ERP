@@ -17,7 +17,11 @@ const {
   toDecimal
 } = require('@platform/shared');
 const { withTenantTransaction } = require('../../../database');
-const { assertAuthorized, evaluateAuthorization, getEffectivePermissions } = require('../../../authorization');
+const {
+  assertAuthorized,
+  evaluateAuthorization,
+  getEffectivePermissions
+} = require('../../../authorization');
 const { recordAuditEvent } = require('../../../audit');
 const { TenantOutboxRunner } = require('../../../tenancy');
 const { assertOptimisticLock, formatEtag } = require('../../../utils/concurrency');
@@ -146,7 +150,12 @@ async function assertPermissionScoped({
   });
 }
 
-async function resolveVisibleAbacFilter({ pool, tenantContext, tenantCache = null, permissionCode }) {
+async function resolveVisibleAbacFilter({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  permissionCode
+}) {
   const effective = await getEffectivePermissions({
     pool,
     tenantContext,
@@ -155,10 +164,14 @@ async function resolveVisibleAbacFilter({ pool, tenantContext, tenantCache = nul
   const grants = effective.grantsByPermission?.[permissionCode] || [];
   const hasOrgScope = grants.some((g) => g.scopeType === PERMISSION_SCOPES.ORGANIZATION);
   const allowedCompanies = new Set(
-    grants.filter((g) => g.scopeType === PERMISSION_SCOPES.COMPANY && g.scopeId).map((g) => g.scopeId)
+    grants
+      .filter((g) => g.scopeType === PERMISSION_SCOPES.COMPANY && g.scopeId)
+      .map((g) => g.scopeId)
   );
   const allowedBranches = new Set(
-    grants.filter((g) => g.scopeType === PERMISSION_SCOPES.BRANCH && g.scopeId).map((g) => g.scopeId)
+    grants
+      .filter((g) => g.scopeType === PERMISSION_SCOPES.BRANCH && g.scopeId)
+      .map((g) => g.scopeId)
   );
 
   return function isRowVisible(row) {
@@ -193,7 +206,11 @@ async function listCurrencies({ pool, tenantContext, query = {} }) {
 
 async function createCurrency({ pool, tenantContext, input, context = {} }) {
   return withTenantTransaction(pool, tenantContext, async (client) => {
-    const existing = await repo.findCurrencyByCode(client, tenantContext.organizationId, input.code);
+    const existing = await repo.findCurrencyByCode(
+      client,
+      tenantContext.organizationId,
+      input.code
+    );
     if (existing) {
       throw new ConflictError(
         `Currency ${input.code} already exists in organization.`,
@@ -819,7 +836,11 @@ async function createProduct({ pool, tenantContext, tenantCache = null, input, c
     if (!uom) throw new NotFoundError('Default unit of measure not found in organization.');
 
     if (input.categoryId) {
-      const cat = await repo.findCategoryById(client, tenantContext.organizationId, input.categoryId);
+      const cat = await repo.findCategoryById(
+        client,
+        tenantContext.organizationId,
+        input.categoryId
+      );
       if (!cat) throw new NotFoundError('Referenced product category not found.');
     }
     if (input.brandId) {
@@ -827,7 +848,11 @@ async function createProduct({ pool, tenantContext, tenantCache = null, input, c
       if (!brand) throw new NotFoundError('Referenced brand not found.');
     }
     if (input.taxProfileId) {
-      const tax = await repo.findTaxProfileById(client, tenantContext.organizationId, input.taxProfileId);
+      const tax = await repo.findTaxProfileById(
+        client,
+        tenantContext.organizationId,
+        input.taxProfileId
+      );
       if (!tax) throw new NotFoundError('Referenced tax profile not found.');
     }
 
@@ -1054,7 +1079,8 @@ async function setProductArchiveState({
     );
     const hydrated = await repo.findProductById(client, tenantContext.organizationId, updated.id);
     await emitMasterEventAndAudit(client, tenantContext, {
-      action: targetStatus === MASTER_DATA_STATUSES.ARCHIVED ? 'PRODUCT_ARCHIVED' : 'PRODUCT_RESTORED',
+      action:
+        targetStatus === MASTER_DATA_STATUSES.ARCHIVED ? 'PRODUCT_ARCHIVED' : 'PRODUCT_RESTORED',
       entityType: 'product',
       entityId: hydrated.id,
       summary: `${targetStatus === MASTER_DATA_STATUSES.ARCHIVED ? 'Archived' : 'Restored'} product ${hydrated.sku}`,
@@ -1069,7 +1095,14 @@ async function setProductArchiveState({
   });
 }
 
-async function addProductVariant({ pool, tenantContext, tenantCache = null, productId, input, context = {} }) {
+async function addProductVariant({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  productId,
+  input,
+  context = {}
+}) {
   if (input.costOverride !== undefined && input.costOverride !== null) {
     await assertPermissionScoped({
       pool,
@@ -1694,7 +1727,13 @@ const IMPORT_CONFIG_MAP = Object.freeze({
   }
 });
 
-async function processImportBatch({ pool, tenantContext, tenantCache = null, input, context = {} }) {
+async function processImportBatch({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  input,
+  context = {}
+}) {
   const cfg = IMPORT_CONFIG_MAP[input.entityType];
   if (!cfg) {
     throw new ValidationError('Unsupported import entityType.');
@@ -1752,7 +1791,12 @@ async function processImportBatch({ pool, tenantContext, tenantCache = null, inp
       });
 
       const errors = batchDup
-        ? [{ field: cfg.codeField, message: `Duplicate identifier ${codeVal} within import batch.` }]
+        ? [
+            {
+              field: cfg.codeField,
+              message: `Duplicate identifier ${codeVal} within import batch.`
+            }
+          ]
         : [];
       const valid = !batchDup && dbDups.length === 0;
 
@@ -1795,7 +1839,11 @@ async function processImportBatch({ pool, tenantContext, tenantCache = null, inp
     const createdIds = [];
     for (const payload of parsedPayloads) {
       if (input.entityType === IMPORT_ENTITY_TYPES.PRODUCTS) {
-        const uom = await repo.findUomById(client, tenantContext.organizationId, payload.defaultUomId);
+        const uom = await repo.findUomById(
+          client,
+          tenantContext.organizationId,
+          payload.defaultUomId
+        );
         if (!uom) {
           throw new NotFoundError(`Import aborted: UOM ${payload.defaultUomId} not found.`);
         }
