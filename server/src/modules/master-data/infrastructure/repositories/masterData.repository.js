@@ -10,7 +10,11 @@ function buildOrderBy(sortItems = [], defaultOrderSql = 'created_at DESC') {
   return sortItems.map((s) => `${s.column} ${s.direction}`).join(', ');
 }
 
-function buildUpdateSet(allowedColumnMap, input, { updatedBy = null, versionIncrement = true } = {}) {
+function buildUpdateSet(
+  allowedColumnMap,
+  input,
+  { updatedBy = null, versionIncrement = true } = {}
+) {
   const assignments = [];
   const params = [];
 
@@ -39,7 +43,10 @@ async function runPaginatedQuery(
   client,
   { selectSql, fromSql, whereSql, params, orderBySql, limit, offset }
 ) {
-  const countRes = await client.query(`SELECT COUNT(*)::int AS total ${fromSql} ${whereSql}`, params);
+  const countRes = await client.query(
+    `SELECT COUNT(*)::int AS total ${fromSql} ${whereSql}`,
+    params
+  );
   const total = countRes.rows[0]?.total || 0;
 
   const listParams = [...params, limit, offset];
@@ -121,7 +128,11 @@ async function verifyHierarchyScopeExists(client, organizationId, companyId, bra
 // Reference Data Operations
 // ---------------------------------------------------------------------------
 
-async function listCurrencies(client, organizationId, { query = {}, limit = 25, offset = 0, sort }) {
+async function listCurrencies(
+  client,
+  organizationId,
+  { query = {}, limit = 25, offset = 0, sort }
+) {
   const { conditions, params } = buildCommonWhere({
     organizationId,
     query,
@@ -479,7 +490,11 @@ async function insertBrand(client, organizationId, userId, input) {
   return res.rows[0];
 }
 
-async function listCategories(client, organizationId, { query = {}, limit = 50, offset = 0, sort }) {
+async function listCategories(
+  client,
+  organizationId,
+  { query = {}, limit = 50, offset = 0, sort }
+) {
   const { conditions, params } = buildCommonWhere({
     organizationId,
     query,
@@ -518,7 +533,14 @@ async function insertCategory(client, organizationId, userId, input) {
        (organization_id, parent_id, code, name, description, created_by, updated_by)
      VALUES ($1, $2, $3, $4, $5, $6, $6)
      RETURNING *`,
-    [organizationId, input.parentId || null, input.code, input.name, input.description || null, userId]
+    [
+      organizationId,
+      input.parentId || null,
+      input.code,
+      input.name,
+      input.description || null,
+      userId
+    ]
   );
   return res.rows[0];
 }
@@ -1186,7 +1208,13 @@ async function findDuplicateCandidates(client, organizationId, input) {
         [organizationId, name, excludeId]
       );
       for (const r of res.rows) {
-        matches.push({ field: 'name', id: r.id, identifier: r.sku, name: r.name, status: r.status });
+        matches.push({
+          field: 'name',
+          id: r.id,
+          identifier: r.sku,
+          name: r.name,
+          status: r.status
+        });
       }
     }
   } else if (entityType === 'CUSTOMER' || entityType === 'SUPPLIER') {
@@ -1201,7 +1229,13 @@ async function findDuplicateCandidates(client, organizationId, input) {
         [organizationId, code, excludeId]
       );
       for (const r of res.rows) {
-        matches.push({ field: 'code', id: r.id, identifier: r.code, name: r.name, status: r.status });
+        matches.push({
+          field: 'code',
+          id: r.id,
+          identifier: r.code,
+          name: r.name,
+          status: r.status
+        });
       }
     }
     if (taxNumber) {
