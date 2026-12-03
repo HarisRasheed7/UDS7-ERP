@@ -48,7 +48,9 @@ function ReferenceHubBody() {
 
   const [dupInput, setDupInput] = useState({ entityType: 'PRODUCT', code: '', taxNumber: '' });
   const [dupResult, setDupResult] = useState(null);
-  const [importJson, setImportJson] = useState('[{"code":"PCS2","name":"Pieces","uomCategory":"COUNT"}]');
+  const [importJson, setImportJson] = useState(
+    '[{"code":"PCS2","name":"Pieces","uomCategory":"COUNT"}]'
+  );
   const [importType, setImportType] = useState('UOMS');
   const [importResult, setImportResult] = useState(null);
 
@@ -193,7 +195,11 @@ function ReferenceHubBody() {
               { id: 'currencies', label: 'Currencies', count: currencies.length },
               { id: 'taxes', label: 'Tax Profiles', count: taxProfiles.length },
               { id: 'terms', label: 'Payment Terms', count: paymentTerms.length },
-              { id: 'taxonomy', label: 'Categories & Brands', count: categories.length + brands.length },
+              {
+                id: 'taxonomy',
+                label: 'Categories & Brands',
+                count: categories.length + brands.length
+              },
               { id: 'tools', label: 'Duplicate & Import Tools' }
             ]}
           />
@@ -431,7 +437,9 @@ function ReferenceHubBody() {
         }
       >
         <form id="ref-create-form" className={styles.fieldStack} onSubmit={handleModalSubmit}>
-          {formError ? <ValidationSummary message={formError.message} details={formError.details} /> : null}
+          {formError ? (
+            <ValidationSummary message={formError.message} details={formError.details} />
+          ) : null}
           <FormField id="ref-code" label="Code" required>
             <TextInput
               value={formState.code || ''}
