@@ -185,7 +185,10 @@ function DocumentsWorkspaceBody() {
 
       const uploaded = res.data?.document;
       if (uploaded?.scanStatus === 'QUARANTINED') {
-        notify.warning('File Quarantined', `"${uploaded.title}" triggered malware policy and is blocked.`);
+        notify.warning(
+          'File Quarantined',
+          `"${uploaded.title}" triggered malware policy and is blocked.`
+        );
       } else {
         notify.success('Document uploaded', `"${uploaded?.title}" stored in private tenant vault.`);
       }
@@ -226,7 +229,10 @@ function DocumentsWorkspaceBody() {
       setFolderForm({ name: '', parentFolderId: '', description: '' });
       await loadWorkspace();
     } catch (err) {
-      setFolderError({ message: err.message || 'Could not create folder.', details: err.details || [] });
+      setFolderError({
+        message: err.message || 'Could not create folder.',
+        details: err.details || []
+      });
     } finally {
       setFolderSubmitting(false);
     }
@@ -253,7 +259,10 @@ function DocumentsWorkspaceBody() {
       setDetailEtag(res.etag || null);
       setVersionFile(null);
       setChangeNote('');
-      notify.success('Version published', `Document bumped to v${res.data?.document?.currentVersion}.`);
+      notify.success(
+        'Version published',
+        `Document bumped to v${res.data?.document?.currentVersion}.`
+      );
       await loadWorkspace();
     } catch (err) {
       notify.error('Version upload failed', err.message || 'Unable to upload new file version.');
@@ -297,7 +306,10 @@ function DocumentsWorkspaceBody() {
         ttlSeconds: 60
       });
       setSignedResult(res.data?.signedDownload || null);
-      notify.success('Signed access generated', 'Short-lived download token expires in 60 seconds.');
+      notify.success(
+        'Signed access generated',
+        'Short-lived download token expires in 60 seconds.'
+      );
     } catch (err) {
       notify.error('Signed URL denied', err.message || 'Could not generate download link.');
     }
@@ -547,11 +559,7 @@ function DocumentsWorkspaceBody() {
         />
       }
     >
-      <DataTable
-        caption="Organization document vault index"
-        rows={documents}
-        columns={columns}
-      />
+      <DataTable caption="Organization document vault index" rows={documents} columns={columns} />
 
       {/* Upload Document Modal */}
       <Modal
@@ -584,7 +592,11 @@ function DocumentsWorkspaceBody() {
           {uploadError ? (
             <ValidationSummary message={uploadError.message} details={uploadError.details} />
           ) : null}
-          <FormField id="doc-upload-file" label="Select File (.pdf, .png, .jpg, .webp, .txt, .csv, .json, .xlsx, .docx)" required>
+          <FormField
+            id="doc-upload-file"
+            label="Select File (.pdf, .png, .jpg, .webp, .txt, .csv, .json, .xlsx, .docx)"
+            required
+          >
             <input
               id="doc-upload-file"
               type="file"
@@ -634,9 +646,7 @@ function DocumentsWorkspaceBody() {
             <FormField id="doc-upload-visibility" label="Visibility Scope">
               <SelectInput
                 value={uploadForm.visibilityScope}
-                onChange={(e) =>
-                  setUploadForm({ ...uploadForm, visibilityScope: e.target.value })
-                }
+                onChange={(e) => setUploadForm({ ...uploadForm, visibilityScope: e.target.value })}
               >
                 <option value="ORGANIZATION">Organization Members</option>
                 <option value="RESTRICTED">Restricted (Admins &amp; Uploader)</option>
@@ -734,9 +744,7 @@ function DocumentsWorkspaceBody() {
         onClose={() => setDetailOpen(false)}
         title={detailDoc ? detailDoc.title : 'Document Detail'}
         subtitle={
-          detailDoc
-            ? `${detailDoc.originalFilename} · Version ${detailDoc.currentVersion}`
-            : ''
+          detailDoc ? `${detailDoc.originalFilename} · Version ${detailDoc.currentVersion}` : ''
         }
       >
         {detailDoc ? (
@@ -765,7 +773,9 @@ function DocumentsWorkspaceBody() {
                   ? `Retain ${detailDoc.retentionDays}d (until ${new Date(detailDoc.retentionUntil).toLocaleDateString()})`
                   : 'Standard Tenant Policy'}
               </p>
-              {detailDoc.description ? <p className={styles.mutedCopy}>{detailDoc.description}</p> : null}
+              {detailDoc.description ? (
+                <p className={styles.mutedCopy}>{detailDoc.description}</p>
+              ) : null}
             </div>
 
             <PermissionGate permission={PERMISSIONS.DOCUMENTS_FILE_DOWNLOAD}>
@@ -800,7 +810,8 @@ function DocumentsWorkspaceBody() {
             {signedResult ? (
               <div className={docStyles.detailBlock}>
                 <strong className={styles.mutedCopy}>
-                  Short-Lived Signed URL (Expires {new Date(signedResult.expiresAt).toLocaleTimeString()}):
+                  Short-Lived Signed URL (Expires{' '}
+                  {new Date(signedResult.expiresAt).toLocaleTimeString()}):
                 </strong>
                 <span className={styles.mono}>{signedResult.downloadPath}</span>
               </div>
