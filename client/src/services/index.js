@@ -4,3 +4,4 @@ export * as organizationService from './organizationService';
 export * as authorizationService from './authorizationService';
 export * as auditService from './auditService';
 export * as masterDataService from './masterDataService';
+export * as documentService from './documentService';
