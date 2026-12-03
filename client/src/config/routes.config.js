@@ -174,6 +174,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['suppliers.profile.view']
   },
   {
+    path: '/documents',
+    title: 'Documents & Attachments',
+    section: 'Operations',
+    description:
+      'Tenant-isolated document library with folders, versioning, malware quarantine, retention, and record linking.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['documents.file.view']
+  },
+  {
     path: '/login',
     title: 'Sign In',
     section: 'Authentication',
