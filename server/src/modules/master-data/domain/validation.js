@@ -1,11 +1,6 @@
 'use strict';
 
-const {
-  ERROR_CODES,
-  MASTER_DATA_STATUSES,
-  toDecimal,
-  formatMoney
-} = require('@platform/shared');
+const { ERROR_CODES, MASTER_DATA_STATUSES, toDecimal, formatMoney } = require('@platform/shared');
 const { BusinessRuleError } = require('../../../utils/errors');
 
 const MULTIPLIER_SCALE = 6;
@@ -160,7 +155,10 @@ function serializePaymentTerm(row) {
     code: row.code,
     name: row.name,
     dueDays: Number(row.due_days),
-    discountDays: row.discount_days !== null && row.discount_days !== undefined ? Number(row.discount_days) : null,
+    discountDays:
+      row.discount_days !== null && row.discount_days !== undefined
+        ? Number(row.discount_days)
+        : null,
     discountPercent:
       row.discount_percent !== null && row.discount_percent !== undefined
         ? formatMultiplier(row.discount_percent)
