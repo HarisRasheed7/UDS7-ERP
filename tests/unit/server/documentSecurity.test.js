@@ -9,7 +9,8 @@ describe('Phase 14 Document Security Validation, Malware Scan Hooks & Signed Dow
 
   beforeAll(async () => {
     domain = await import('../../../server/src/modules/documents/domain/validation.js');
-    storageModule = await import('../../../server/src/modules/documents/adapters/storageProvider.js');
+    storageModule =
+      await import('../../../server/src/modules/documents/adapters/storageProvider.js');
     shared = await import('../../../shared/index.js');
   });
 
@@ -35,7 +36,9 @@ describe('Phase 14 Document Security Validation, Malware Scan Hooks & Signed Dow
     });
     expect(decoded.safeExtension).toBe('.pdf');
     expect(decoded.byteSize).toBe(pdfPayload.length);
-    expect(decoded.checksumSha256).toBe(crypto.createHash('sha256').update(pdfPayload).digest('hex'));
+    expect(decoded.checksumSha256).toBe(
+      crypto.createHash('sha256').update(pdfPayload).digest('hex')
+    );
 
     // Spoofed MIME extension mismatch
     expect(() =>
@@ -144,7 +147,7 @@ describe('Phase 14 Document Security Validation, Malware Scan Hooks & Signed Dow
       disposition: 'inline'
     });
     expect(headers['X-Content-Type-Options']).toBe('nosniff');
-    expect(headers['Content-Security-Policy']).toContain("sandbox");
+    expect(headers['Content-Security-Policy']).toContain('sandbox');
     expect(headers['Cache-Control']).toContain('no-store');
     expect(headers['Content-Disposition']).not.toContain('..');
 
