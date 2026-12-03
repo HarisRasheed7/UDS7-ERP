@@ -14,12 +14,7 @@ const { assertAuthorized, evaluateAuthorization } = require('../../../authorizat
 const { recordAuditEvent } = require('../../../audit');
 const { TenantOutboxRunner } = require('../../../tenancy');
 const { assertOptimisticLock, formatEtag } = require('../../../utils/concurrency');
-const {
-  BusinessRuleError,
-  ForbiddenError,
-  NotFoundError,
-  ValidationError
-} = require('../../../utils/errors');
+const { BusinessRuleError, ForbiddenError, NotFoundError } = require('../../../utils/errors');
 const { createDocumentStorageProvider } = require('../adapters/storageProvider');
 const domain = require('../domain/validation');
 const repo = require('../infrastructure/repositories/documents.repository');
