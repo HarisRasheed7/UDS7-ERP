@@ -158,7 +158,8 @@ export const ROUTE_CATALOG = Object.freeze([
     path: '/master-data/customers',
     title: 'Customers Directory',
     section: 'Master Data',
-    description: 'Customer master records, credit limits, contacts, and billing/shipping addresses.',
+    description:
+      'Customer master records, credit limits, contacts, and billing/shipping addresses.',
     requiresAuth: true,
     requiresOrg: true,
     anyPermissions: ['customers.profile.view']
