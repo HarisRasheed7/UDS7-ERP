@@ -231,12 +231,13 @@ describe('Phase 13 Live PostgreSQL Master Data, Cost Security, Duplicates, RLS &
       { user: catalogEditorA, roleCode: 'CATALOG_EDITOR_NO_COST', scopeType: PERMISSION_SCOPES.ORGANIZATION, scopeId: null, perms: [PERMISSIONS.PRODUCTS_CATALOG_VIEW, PERMISSIONS.PRODUCTS_CATALOG_CREATE, PERMISSIONS.PRODUCTS_CATALOG_EDIT] },
       { user: company1RepA, roleCode: 'COMP1_CUST_VIEWER', scopeType: PERMISSION_SCOPES.COMPANY, scopeId: company1Id, perms: [PERMISSIONS.CUSTOMERS_PROFILE_VIEW] }
     ]) {
-      await app.inject({
+      const memRes = await app.inject({
         method: 'POST',
-        url: '/api/v1/organizations/current/memberships',
+        url: '/api/v1/organizations/current/members',
         headers: { authorization: `Bearer ${ownerA.accessToken}`, 'x-organization-id': orgAId },
-        payload: { email: member.user.email, status: 'ACTIVE' }
+        payload: { userId: member.user.userId, status: 'ACTIVE', isOwner: false }
       });
+      expect(memRes.statusCode).toBe(201);
 
       const roleRes = await app.inject({
         method: 'POST',
@@ -245,15 +246,22 @@ describe('Phase 13 Live PostgreSQL Master Data, Cost Security, Duplicates, RLS &
         payload: {
           code: member.roleCode,
           name: member.roleCode,
-          permissions: member.perms.map((p) => ({ permissionCode: p, effect: 'ALLOW' }))
+          grants: member.perms.map((p) => ({ code: p, effect: 'ALLOW' }))
         }
       });
-      await app.inject({
+      expect(roleRes.statusCode).toBe(201);
+
+      const assignRes = await app.inject({
         method: 'POST',
         url: `/api/v1/users/${member.user.userId}/roles`,
         headers: { authorization: `Bearer ${ownerA.accessToken}`, 'x-organization-id': orgAId },
-        payload: { roleId: roleRes.json().data.role.id, scopeType: member.scopeType, ...(member.scopeId ? { scopeId: member.scopeId } : {}) }
+        payload: {
+          roleId: roleRes.json().data.role.id,
+          scopeType: member.scopeType,
+          ...(member.scopeId ? { scopeId: member.scopeId } : {})
+        }
       });
+      expect(assignRes.statusCode).toBe(201);
     }
 
     // Cost visibility & edit separation check
