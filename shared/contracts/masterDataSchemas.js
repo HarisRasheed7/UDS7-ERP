@@ -104,40 +104,38 @@ function createDecimalStringSchema({
   allowZero = true,
   maxPercent = null
 } = {}) {
-  return z
-    .union([z.string().trim(), z.number().finite()])
-    .transform((raw, ctx) => {
-      const normalized = typeof raw === 'number' ? String(raw) : raw;
-      if (!DECIMAL_INPUT_RE.test(normalized)) {
+  return z.union([z.string().trim(), z.number().finite()]).transform((raw, ctx) => {
+    const normalized = typeof raw === 'number' ? String(raw) : raw;
+    if (!DECIMAL_INPUT_RE.test(normalized)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Must be a valid decimal value with up to ${scale} decimal places.`
+      });
+      return z.NEVER;
+    }
+    try {
+      const d = toDecimal(normalized);
+      if (!allowNegative && d.isNegative()) {
+        ctx.addIssue({ code: 'custom', message: 'Decimal value cannot be negative.' });
+        return z.NEVER;
+      }
+      if (!allowZero && d.isZero()) {
+        ctx.addIssue({ code: 'custom', message: 'Decimal value must be greater than zero.' });
+        return z.NEVER;
+      }
+      if (maxPercent !== null && d.greaterThan(maxPercent)) {
         ctx.addIssue({
           code: 'custom',
-          message: `Must be a valid decimal value with up to ${scale} decimal places.`
+          message: `Decimal percentage must not exceed ${maxPercent}.`
         });
         return z.NEVER;
       }
-      try {
-        const d = toDecimal(normalized);
-        if (!allowNegative && d.isNegative()) {
-          ctx.addIssue({ code: 'custom', message: 'Decimal value cannot be negative.' });
-          return z.NEVER;
-        }
-        if (!allowZero && d.isZero()) {
-          ctx.addIssue({ code: 'custom', message: 'Decimal value must be greater than zero.' });
-          return z.NEVER;
-        }
-        if (maxPercent !== null && d.greaterThan(maxPercent)) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `Decimal percentage must not exceed ${maxPercent}.`
-          });
-          return z.NEVER;
-        }
-        return d.toFixed(scale);
-      } catch (err) {
-        ctx.addIssue({ code: 'custom', message: err.message });
-        return z.NEVER;
-      }
-    });
+      return d.toFixed(scale);
+    } catch (err) {
+      ctx.addIssue({ code: 'custom', message: err.message });
+      return z.NEVER;
+    }
+  });
 }
 
 const moneyStringSchema = createDecimalStringSchema({ scale: 4, allowNegative: false });
@@ -309,7 +307,11 @@ const createAddressSchema = z.object({
   city: z.string().trim().min(1).max(120),
   stateProvince: z.string().trim().max(120).optional(),
   postalCode: z.string().trim().max(32).optional(),
-  countryCode: z.string().trim().toUpperCase().regex(COUNTRY_CODE_RE, 'Use 2-letter ISO country code.')
+  countryCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(COUNTRY_CODE_RE, 'Use 2-letter ISO country code.')
 });
 
 // ---------------------------------------------------------------------------
