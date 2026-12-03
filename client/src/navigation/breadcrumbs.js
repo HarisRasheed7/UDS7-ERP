@@ -11,6 +11,10 @@ const SEGMENT_LABELS = Object.freeze({
   security: 'Account Security',
   'design-system': 'Design System & Themes',
   modules: 'Modules',
+  'master-data': 'Master Data Hub',
+  products: 'Products & Catalog',
+  customers: 'Customers Directory',
+  suppliers: 'Suppliers Directory',
   finance: 'Finance & Accounting',
   inventory: 'Inventory & Stock',
   procurement: 'Purchasing & Orders'
