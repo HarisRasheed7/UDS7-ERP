@@ -75,11 +75,7 @@ async function registerDocumentRoutes(fastify, options = {}) {
   fastify.get(
     '/documents/folders',
     {
-      preHandler: [
-        requireAuth,
-        requireTenant,
-        requirePermission(PERMISSIONS.DOCUMENTS_FILE_VIEW)
-      ]
+      preHandler: [requireAuth, requireTenant, requirePermission(PERMISSIONS.DOCUMENTS_FILE_VIEW)]
     },
     async (request, reply) => {
       const folders = await documentsService.listFolders({
@@ -169,11 +165,7 @@ async function registerDocumentRoutes(fastify, options = {}) {
   fastify.get(
     '/documents',
     {
-      preHandler: [
-        requireAuth,
-        requireTenant,
-        requirePermission(PERMISSIONS.DOCUMENTS_FILE_VIEW)
-      ]
+      preHandler: [requireAuth, requireTenant, requirePermission(PERMISSIONS.DOCUMENTS_FILE_VIEW)]
     },
     async (request, reply) => {
       const result = await documentsService.listDocuments({
