@@ -267,4 +267,4 @@ CREATE POLICY tenant_isolation_document_links ON document_links
   USING (organization_id = app.current_organization_id())
   WITH CHECK (organization_id = app.current_organization_id());
 
-GRANT SELECT, INSERT, DELETE ON document_links TO erp_app_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON document_links TO erp_app_runtime;
