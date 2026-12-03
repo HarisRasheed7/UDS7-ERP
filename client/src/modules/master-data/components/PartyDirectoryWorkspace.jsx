@@ -152,7 +152,11 @@ function PartyDirectoryInner({ partyKind }) {
       setDetailParty(partyKind === 'CUSTOMER' ? res.customer : res.supplier);
       setDetailEtag(res.etag || null);
     } catch (err) {
-      pushNotification({ title: `Failed to load ${cfg.singular}`, message: err.message, tone: 'danger' });
+      pushNotification({
+        title: `Failed to load ${cfg.singular}`,
+        message: err.message,
+        tone: 'danger'
+      });
     }
   }
 
@@ -221,9 +225,10 @@ function PartyDirectoryInner({ partyKind }) {
     setConfirming(true);
     try {
       const isArchived = confirmTarget.status === 'ARCHIVED';
-      const versionTag = detailEtag && detailParty?.id === confirmTarget.id
-        ? detailEtag
-        : `"v${confirmTarget.version}"`;
+      const versionTag =
+        detailEtag && detailParty?.id === confirmTarget.id
+          ? detailEtag
+          : `"v${confirmTarget.version}"`;
       if (isArchived) {
         await cfg.restoreFn(ctx, confirmTarget.id, versionTag);
         pushNotification({ title: `${cfg.singular} restored`, tone: 'success' });
@@ -328,7 +333,13 @@ function PartyDirectoryInner({ partyKind }) {
             render: (r) => (
               <StatusBadge
                 label={r.status}
-                variant={r.status === 'ACTIVE' ? 'success' : r.status === 'ARCHIVED' ? 'warning' : 'neutral'}
+                variant={
+                  r.status === 'ACTIVE'
+                    ? 'success'
+                    : r.status === 'ARCHIVED'
+                      ? 'warning'
+                      : 'neutral'
+                }
               />
             )
           },
@@ -341,11 +352,7 @@ function PartyDirectoryInner({ partyKind }) {
                   Details
                 </Button>
                 <PermissionGate permission={cfg.archivePermission}>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setConfirmTarget(r)}
-                  >
+                  <Button size="sm" variant="secondary" onClick={() => setConfirmTarget(r)}>
                     {r.status === 'ARCHIVED' ? 'Restore' : 'Archive'}
                   </Button>
                 </PermissionGate>
@@ -372,8 +379,14 @@ function PartyDirectoryInner({ partyKind }) {
           </>
         }
       >
-        <form id="party-create-form" className={workspaceStyles.fieldStack} onSubmit={handleCreateSubmit}>
-          {formError ? <ValidationSummary message={formError.message} details={formError.details} /> : null}
+        <form
+          id="party-create-form"
+          className={workspaceStyles.fieldStack}
+          onSubmit={handleCreateSubmit}
+        >
+          {formError ? (
+            <ValidationSummary message={formError.message} details={formError.details} />
+          ) : null}
 
           <section className={hubStyles.groupSection}>
             <h3 className={hubStyles.groupTitle}>Identity &amp; Commercial Defaults</h3>
@@ -455,7 +468,9 @@ function PartyDirectoryInner({ partyKind }) {
                 <TextInput
                   type="email"
                   value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value, contactEmail: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, email: e.target.value, contactEmail: e.target.value })
+                  }
                 />
               </FormField>
               <FormField id="party-phone" label="Phone">
@@ -501,8 +516,8 @@ function PartyDirectoryInner({ partyKind }) {
               <StatusBadge label={detailParty[cfg.typeField]} variant="neutral" />
             </div>
             <p className={workspaceStyles.mutedCopy}>
-              Tax ID: {detailParty.taxNumber || '—'} · Currency: {detailParty.currencyCode} · Version:{' '}
-              {detailParty.version}
+              Tax ID: {detailParty.taxNumber || '—'} · Currency: {detailParty.currencyCode} ·
+              Version: {detailParty.version}
             </p>
             <h3 className={hubStyles.groupTitle}>
               Linked Reusable Contacts ({detailParty.contacts?.length || 0})
@@ -536,7 +551,11 @@ function PartyDirectoryInner({ partyKind }) {
         isOpen={Boolean(confirmTarget)}
         onClose={() => setConfirmTarget(null)}
         onConfirm={handleArchiveOrRestore}
-        title={confirmTarget?.status === 'ARCHIVED' ? `Restore ${cfg.singular}` : `Archive ${cfg.singular}`}
+        title={
+          confirmTarget?.status === 'ARCHIVED'
+            ? `Restore ${cfg.singular}`
+            : `Archive ${cfg.singular}`
+        }
         message={
           confirmTarget?.status === 'ARCHIVED'
             ? `Restore "${confirmTarget?.name}" back to active catalog use?`
