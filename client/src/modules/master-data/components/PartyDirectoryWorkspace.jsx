@@ -25,6 +25,7 @@ import { masterDataService } from '../../../services';
 import workspaceStyles from '../../../app/workspace.module.css';
 import hubStyles from './MasterDataHubNav.module.css';
 import { MasterDataHubNav } from './MasterDataHubNav';
+import { RecordAttachmentsPanel } from '../../documents/components/RecordAttachmentsPanel';
 
 const { PARTY_TYPES, PERMISSIONS } = shared;
 
@@ -543,6 +544,11 @@ function PartyDirectoryInner({ partyKind }) {
                 </li>
               ))}
             </ul>
+            <RecordAttachmentsPanel
+              entityType={partyKind}
+              entityId={detailParty.id}
+              entityLabel={detailParty.name}
+            />
           </div>
         ) : null}
       </Drawer>
