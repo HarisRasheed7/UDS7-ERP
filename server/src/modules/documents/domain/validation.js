@@ -78,7 +78,7 @@ function sanitizeUploadFilename(rawFilename) {
     );
   }
 
-  const sanitized = trimmed.replace(/[^A-Za-z0-9._ -]/g, '_').replace(/\s+/g, ' ');
+  const sanitized = trimmed.replace(/[^A-Za-z0-9._ ()-]/g, '_').replace(/\s+/g, ' ');
   const ext = path.extname(sanitized).toLowerCase();
 
   if (!ext || sanitized === ext || sanitized.startsWith('.')) {
@@ -132,7 +132,10 @@ function verifyMagicBytes(buffer, extension) {
     );
   }
 
-  const headSample = buffer.subarray(0, Math.min(buffer.length, 256)).toString('utf8').toLowerCase();
+  const headSample = buffer
+    .subarray(0, Math.min(buffer.length, 256))
+    .toString('utf8')
+    .toLowerCase();
   if (
     headSample.includes('<script') ||
     headSample.includes('<!doctype html') ||
@@ -148,7 +151,9 @@ function verifyMagicBytes(buffer, extension) {
     case '.pdf': {
       const sig = buffer.subarray(0, 5).toString('ascii');
       if (sig !== '%PDF-') {
-        throw new BusinessRuleError('Uploaded file bytes do not match PDF magic signature (%PDF-).');
+        throw new BusinessRuleError(
+          'Uploaded file bytes do not match PDF magic signature (%PDF-).'
+        );
       }
       break;
     }
@@ -161,12 +166,7 @@ function verifyMagicBytes(buffer, extension) {
     }
     case '.jpg':
     case '.jpeg': {
-      if (
-        buffer.length < 3 ||
-        buffer[0] !== 0xff ||
-        buffer[1] !== 0xd8 ||
-        buffer[2] !== 0xff
-      ) {
+      if (buffer.length < 3 || buffer[0] !== 0xff || buffer[1] !== 0xd8 || buffer[2] !== 0xff) {
         throw new BusinessRuleError('Uploaded file bytes do not match JPEG magic signature.');
       }
       break;
@@ -447,6 +447,7 @@ function buildSafeDownloadHeaders({
   disposition = 'attachment'
 }) {
   const safeName = String(filename || 'document')
+    .replace(/\.\./g, '_')
     .replace(/["\r\n\\/]/g, '_')
     .slice(0, 180);
   const canInline = disposition === 'inline' && SAFE_INLINE_PREVIEW_MIMES.has(mimeType);
