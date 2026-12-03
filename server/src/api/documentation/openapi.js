@@ -564,6 +564,108 @@ function buildOpenApiSpec() {
             422: { description: 'Row validation failure' }
           }
         }
+      },
+      '/documents/folders': {
+        get: {
+          summary: 'List hierarchical organization document folders',
+          tags: ['Document Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Active folder list' } }
+        },
+        post: {
+          summary: 'Create hierarchical document folder',
+          tags: ['Document Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Folder created' } }
+        }
+      },
+      '/documents': {
+        get: {
+          summary: 'List documents filtered by folder, category, tag, scan status, or linked entity',
+          tags: ['Document Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated document headers' } }
+        },
+        post: {
+          summary: 'Upload untrusted file with magic-byte validation, AV scan hook, and private storage',
+          tags: ['Document Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            201: { description: 'Document uploaded safely' },
+            413: { description: 'Payload too large' },
+            422: { description: 'MIME spoofing or executable header rejected' }
+          }
+        }
+      },
+      '/documents/{id}': {
+        get: {
+          summary: 'Retrieve document metadata, version history, and linked business records',
+          tags: ['Document Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Document detail envelope' } }
+        },
+        patch: {
+          summary: 'Update document metadata, tags, retention policy, folder, or visibility scope',
+          tags: ['Document Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Metadata updated' } }
+        },
+        delete: {
+          summary: 'Permanently purge an archived document and its binary objects',
+          tags: ['Document Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Document purged' },
+            422: { description: 'Document must be archived before purge' }
+          }
+        }
+      },
+      '/documents/{id}/versions': {
+        post: {
+          summary: 'Upload an immutable new document version with optimistic concurrency lock',
+          tags: ['Document Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Version uploaded' } }
+        }
+      },
+      '/documents/{id}/signed-url': {
+        post: {
+          summary: 'Issue a short-lived HMAC-SHA256 signed download token bound to tenant/user/version',
+          tags: ['Document Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Signed download URL and expiration' },
+            422: { description: 'Blocked for quarantined or archived documents' }
+          }
+        }
+      },
+      '/documents/{id}/download': {
+        get: {
+          summary: 'Authenticated or signed binary download with quarantine enforcement and nosniff headers',
+          tags: ['Document Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Binary payload stream' },
+            403: { description: 'Forbidden scope or mismatched signed principal' },
+            422: { description: 'Quarantined or archived document blocked' }
+          }
+        }
+      },
+      '/documents/links/{entityType}/{entityId}': {
+        get: {
+          summary: 'List active documents attached to a shared ERP business entity',
+          tags: ['Document Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Attached entity documents' } }
+        }
+      },
+      '/documents/{id}/links': {
+        post: {
+          summary: 'Link an existing document to a Product, Customer, Supplier, or ERP entity',
+          tags: ['Document Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Document linked to entity' } }
+        }
       }
     }
   };
