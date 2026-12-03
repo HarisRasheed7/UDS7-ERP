@@ -77,6 +77,43 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         description: 'Purchase orders and maker-checker approval queues',
         anyPermissions: [PERMISSIONS.PURCHASE_ORDER_VIEW],
         requiresOrg: true
+      },
+      {
+        id: 'nav-master-data',
+        label: 'Master Data Hub',
+        href: '/master-data',
+        shortCode: 'MD',
+        description: 'Reference currencies, taxes, payment terms, UOMs, categories, and imports',
+        anyPermissions: [
+          PERMISSIONS.MASTER_DATA_REFERENCE_VIEW,
+          PERMISSIONS.PRODUCTS_CATALOG_VIEW,
+          PERMISSIONS.CUSTOMERS_PROFILE_VIEW,
+          PERMISSIONS.SUPPLIERS_PROFILE_VIEW
+        ],
+        requiresOrg: true,
+        children: [
+          {
+            id: 'nav-master-products',
+            label: 'Products & Catalog',
+            href: '/master-data/products',
+            anyPermissions: [PERMISSIONS.PRODUCTS_CATALOG_VIEW],
+            requiresOrg: true
+          },
+          {
+            id: 'nav-master-customers',
+            label: 'Customers',
+            href: '/master-data/customers',
+            anyPermissions: [PERMISSIONS.CUSTOMERS_PROFILE_VIEW],
+            requiresOrg: true
+          },
+          {
+            id: 'nav-master-suppliers',
+            label: 'Suppliers',
+            href: '/master-data/suppliers',
+            anyPermissions: [PERMISSIONS.SUPPLIERS_PROFILE_VIEW],
+            requiresOrg: true
+          }
+        ]
       }
     ]
   },
