@@ -329,3 +329,93 @@ export async function apiRequest(
     status: response.status
   };
 }
+
+/**
+ * Downloads a binary file from the authenticated REST API carrying tenant headers,
+ * credentials, and automatic single-flight 401 refresh.
+ */
+export async function apiRequestBlob(
+  path,
+  {
+    query = undefined,
+    headers = {},
+    organizationId = null,
+    companyId = null,
+    branchId = null,
+    signal = undefined,
+    retryOnUnauthorized = true,
+    baseUrl = undefined,
+    fetchImpl = globalThis.fetch
+  } = {}
+) {
+  if (typeof fetchImpl !== 'function') {
+    throw new ApiClientError({
+      status: 0,
+      code: ERROR_CODES.SERVICE_UNAVAILABLE,
+      message: 'Browser fetch API is unavailable.',
+      isNetworkError: true
+    });
+  }
+
+  const resolvedBaseUrl = resolveApiBaseUrl(baseUrl);
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const url = `${resolvedBaseUrl}${normalizedPath}${buildQueryString(query)}`;
+
+  const requestHeaders = buildApiHeaders({
+    method: 'GET',
+    headers,
+    organizationId,
+    companyId,
+    branchId
+  });
+
+  const response = await fetchImpl(url, {
+    method: 'GET',
+    credentials: 'include',
+    headers: requestHeaders,
+    signal
+  });
+
+  if (response.status === 401 && retryOnUnauthorized) {
+    const refreshed = await performRefreshRequest(resolvedBaseUrl, fetchImpl);
+    if (refreshed) {
+      return apiRequestBlob(normalizedPath, {
+        query,
+        headers,
+        organizationId,
+        companyId,
+        branchId,
+        signal,
+        retryOnUnauthorized: false,
+        baseUrl: resolvedBaseUrl,
+        fetchImpl
+      });
+    }
+  }
+
+  if (!response.ok) {
+    const contentType = response.headers.get('content-type') || '';
+    const errPayload = contentType.includes('application/json')
+      ? await response.json().catch(() => null)
+      : null;
+    const errObj = errPayload?.error || {};
+    throw new ApiClientError({
+      status: response.status,
+      code: errObj.code || ERROR_CODES.INTERNAL_ERROR,
+      message: errObj.message || response.statusText || 'File download failed.',
+      details: errObj.details || [],
+      requestId: errPayload?.requestId || response.headers.get(API_HEADERS.REQUEST_ID)
+    });
+  }
+
+  const blob = await response.blob();
+  const contentDisposition = response.headers.get('content-disposition') || '';
+  const match = contentDisposition.match(/filename="?([^";\r\n]+)"?/i);
+
+  return {
+    blob,
+    filename: match ? match[1] : 'document',
+    mimeType: response.headers.get('content-type') || blob.type || 'application/octet-stream',
+    etag: response.headers.get(API_HEADERS.ETAG) || null
+  };
+}
