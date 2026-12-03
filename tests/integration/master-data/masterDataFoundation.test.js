@@ -228,8 +228,24 @@ describe('Phase 13 Live PostgreSQL Master Data, Cost Security, Duplicates, RLS &
 
     // 3. Invite & grant Catalog Editor (catalog.view + catalog.edit + catalog.create, NO cost_view/cost_edit/price_manage)
     for (const member of [
-      { user: catalogEditorA, roleCode: 'CATALOG_EDITOR_NO_COST', scopeType: PERMISSION_SCOPES.ORGANIZATION, scopeId: null, perms: [PERMISSIONS.PRODUCTS_CATALOG_VIEW, PERMISSIONS.PRODUCTS_CATALOG_CREATE, PERMISSIONS.PRODUCTS_CATALOG_EDIT] },
-      { user: company1RepA, roleCode: 'COMP1_CUST_VIEWER', scopeType: PERMISSION_SCOPES.COMPANY, scopeId: company1Id, perms: [PERMISSIONS.CUSTOMERS_PROFILE_VIEW] }
+      {
+        user: catalogEditorA,
+        roleCode: 'CATALOG_EDITOR_NO_COST',
+        scopeType: PERMISSION_SCOPES.ORGANIZATION,
+        scopeId: null,
+        perms: [
+          PERMISSIONS.PRODUCTS_CATALOG_VIEW,
+          PERMISSIONS.PRODUCTS_CATALOG_CREATE,
+          PERMISSIONS.PRODUCTS_CATALOG_EDIT
+        ]
+      },
+      {
+        user: company1RepA,
+        roleCode: 'COMP1_CUST_VIEWER',
+        scopeType: PERMISSION_SCOPES.COMPANY,
+        scopeId: company1Id,
+        perms: [PERMISSIONS.CUSTOMERS_PROFILE_VIEW]
+      }
     ]) {
       const memRes = await app.inject({
         method: 'POST',
@@ -268,7 +284,10 @@ describe('Phase 13 Live PostgreSQL Master Data, Cost Security, Duplicates, RLS &
     const noCostGet = await app.inject({
       method: 'GET',
       url: `/api/v1/master-data/products/${product.id}`,
-      headers: { authorization: `Bearer ${catalogEditorA.accessToken}`, 'x-organization-id': orgAId }
+      headers: {
+        authorization: `Bearer ${catalogEditorA.accessToken}`,
+        'x-organization-id': orgAId
+      }
     });
     expect(noCostGet.statusCode).toBe(200);
     const strippedProd = noCostGet.json().data.product;
@@ -372,7 +391,12 @@ describe('Phase 13 Live PostgreSQL Master Data, Cost Security, Duplicates, RLS &
         name: 'Company One Client',
         taxNumber: 'TAX-C1-99',
         primaryContact: { firstName: 'Alice', email: 'alice@client1.test' },
-        billingAddress: { addressType: 'BILLING', line1: '100 Main St', city: 'Austin', countryCode: 'US' }
+        billingAddress: {
+          addressType: 'BILLING',
+          line1: '100 Main St',
+          city: 'Austin',
+          countryCode: 'US'
+        }
       }
     });
     expect(cust1Res.statusCode).toBe(201);
