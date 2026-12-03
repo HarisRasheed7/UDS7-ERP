@@ -581,13 +581,15 @@ function buildOpenApiSpec() {
       },
       '/documents': {
         get: {
-          summary: 'List documents filtered by folder, category, tag, scan status, or linked entity',
+          summary:
+            'List documents filtered by folder, category, tag, scan status, or linked entity',
           tags: ['Document Management'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Paginated document headers' } }
         },
         post: {
-          summary: 'Upload untrusted file with magic-byte validation, AV scan hook, and private storage',
+          summary:
+            'Upload untrusted file with magic-byte validation, AV scan hook, and private storage',
           tags: ['Document Management'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: {
@@ -630,7 +632,8 @@ function buildOpenApiSpec() {
       },
       '/documents/{id}/signed-url': {
         post: {
-          summary: 'Issue a short-lived HMAC-SHA256 signed download token bound to tenant/user/version',
+          summary:
+            'Issue a short-lived HMAC-SHA256 signed download token bound to tenant/user/version',
           tags: ['Document Management'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: {
@@ -641,7 +644,8 @@ function buildOpenApiSpec() {
       },
       '/documents/{id}/download': {
         get: {
-          summary: 'Authenticated or signed binary download with quarantine enforcement and nosniff headers',
+          summary:
+            'Authenticated or signed binary download with quarantine enforcement and nosniff headers',
           tags: ['Document Management'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: {
