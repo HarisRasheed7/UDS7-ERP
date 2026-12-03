@@ -114,6 +114,16 @@ export const NAVIGATION_SECTIONS = Object.freeze([
             requiresOrg: true
           }
         ]
+      },
+      {
+        id: 'nav-documents',
+        label: 'Document Library',
+        href: '/documents',
+        shortCode: 'DC',
+        description:
+          'Folders, versioned uploads, security scans, retention controls, and record attachments',
+        anyPermissions: [PERMISSIONS.DOCUMENTS_FILE_VIEW],
+        requiresOrg: true
       }
     ]
   },
