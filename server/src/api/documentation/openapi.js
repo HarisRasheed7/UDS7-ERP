@@ -414,7 +414,10 @@ function buildOpenApiSpec() {
           summary: 'Create organization currency configuration',
           tags: ['Master & Reference Data'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
-          responses: { 201: { description: 'Currency created' }, 409: { description: 'Duplicate currency' } }
+          responses: {
+            201: { description: 'Currency created' },
+            409: { description: 'Duplicate currency' }
+          }
         }
       },
       '/master-data/tax-profiles': {
@@ -428,7 +431,10 @@ function buildOpenApiSpec() {
           summary: 'Create tax profile',
           tags: ['Master & Reference Data'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
-          responses: { 201: { description: 'Tax profile created' }, 409: { description: 'Duplicate tax code' } }
+          responses: {
+            201: { description: 'Tax profile created' },
+            409: { description: 'Duplicate tax code' }
+          }
         }
       },
       '/master-data/payment-terms': {
@@ -461,16 +467,25 @@ function buildOpenApiSpec() {
       },
       '/master-data/products': {
         get: {
-          summary: 'List products & services (cost fields omitted unless products.cost.view granted)',
+          summary:
+            'List products & services (cost fields omitted unless products.cost.view granted)',
           tags: ['Master & Reference Data'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
-          responses: { 200: { description: 'Paginated product catalog' }, 403: { description: 'Forbidden' } }
+          responses: {
+            200: { description: 'Paginated product catalog' },
+            403: { description: 'Forbidden' }
+          }
         },
         post: {
-          summary: 'Create product or service with variants & barcodes (requires cost.edit if setting cost)',
+          summary:
+            'Create product or service with variants & barcodes (requires cost.edit if setting cost)',
           tags: ['Master & Reference Data'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
-          responses: { 201: { description: 'Product created' }, 403: { description: 'Forbidden' }, 409: { description: 'Duplicate SKU or barcode' } }
+          responses: {
+            201: { description: 'Product created' },
+            403: { description: 'Forbidden' },
+            409: { description: 'Duplicate SKU or barcode' }
+          }
         }
       },
       '/master-data/products/{id}': {
@@ -478,13 +493,22 @@ function buildOpenApiSpec() {
           summary: 'Get product detail with variants, barcodes, and ABAC/cost checks',
           tags: ['Master & Reference Data'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
-          responses: { 200: { description: 'Product details' }, 403: { description: 'Forbidden' }, 404: { description: 'Not found' } }
+          responses: {
+            200: { description: 'Product details' },
+            403: { description: 'Forbidden' },
+            404: { description: 'Not found' }
+          }
         },
         patch: {
-          summary: 'Update product attributes, selling price, or cost (field-level RBAC + If-Match ETag)',
+          summary:
+            'Update product attributes, selling price, or cost (field-level RBAC + If-Match ETag)',
           tags: ['Master & Reference Data'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
-          responses: { 200: { description: 'Product updated' }, 403: { description: 'Forbidden' }, 409: { description: 'Stale version' } }
+          responses: {
+            200: { description: 'Product updated' },
+            403: { description: 'Forbidden' },
+            409: { description: 'Stale version' }
+          }
         }
       },
       '/master-data/customers': {
@@ -498,7 +522,10 @@ function buildOpenApiSpec() {
           summary: 'Create customer master profile with normalized reusable contacts & addresses',
           tags: ['Master & Reference Data'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
-          responses: { 201: { description: 'Customer created' }, 409: { description: 'Duplicate customer code or tax number' } }
+          responses: {
+            201: { description: 'Customer created' },
+            409: { description: 'Duplicate customer code or tax number' }
+          }
         }
       },
       '/master-data/suppliers': {
@@ -512,12 +539,16 @@ function buildOpenApiSpec() {
           summary: 'Create supplier master profile with normalized reusable contacts & addresses',
           tags: ['Master & Reference Data'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
-          responses: { 201: { description: 'Supplier created' }, 409: { description: 'Duplicate supplier code or tax number' } }
+          responses: {
+            201: { description: 'Supplier created' },
+            409: { description: 'Duplicate supplier code or tax number' }
+          }
         }
       },
       '/master-data/duplicates/check': {
         post: {
-          summary: 'Detect duplicate SKUs, barcodes, tax numbers, emails, or party codes before commit',
+          summary:
+            'Detect duplicate SKUs, barcodes, tax numbers, emails, or party codes before commit',
           tags: ['Master & Reference Data'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Duplicate detection matches' } }
@@ -528,7 +559,10 @@ function buildOpenApiSpec() {
           summary: 'Validate dry-run or commit atomic batch imports for master/reference data',
           tags: ['Master & Reference Data'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
-          responses: { 200: { description: 'Validation summary or atomic import commit' }, 422: { description: 'Row validation failure' } }
+          responses: {
+            200: { description: 'Validation summary or atomic import commit' },
+            422: { description: 'Row validation failure' }
+          }
         }
       }
     }
