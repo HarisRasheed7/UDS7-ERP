@@ -198,9 +198,7 @@ async function listDocuments(client, organizationId, filters = {}) {
 
   if (!filters.canManageRestricted && filters.viewerUserId) {
     params.push(filters.viewerUserId);
-    conditions.push(
-      `(d.visibility_scope = 'ORGANIZATION' OR d.uploaded_by = $${params.length})`
-    );
+    conditions.push(`(d.visibility_scope = 'ORGANIZATION' OR d.uploaded_by = $${params.length})`);
   } else if (!filters.canManageRestricted) {
     conditions.push(`d.visibility_scope = 'ORGANIZATION'`);
   }
@@ -408,7 +406,13 @@ async function insertDocumentVersion(client, payload) {
   return res.rows[0];
 }
 
-async function advanceDocumentCurrentVersion(client, organizationId, documentId, fields, expectedVersion) {
+async function advanceDocumentCurrentVersion(
+  client,
+  organizationId,
+  documentId,
+  fields,
+  expectedVersion
+) {
   const params = [
     organizationId,
     documentId,
