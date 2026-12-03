@@ -13,6 +13,7 @@ const { registerAuthorizationRoutes } = require('./api/routes/authorization.rout
 const { registerAuditRoutes } = require('./api/routes/audit.routes');
 const { registerOrganizationRoutes } = require('./modules/organizations');
 const { registerMasterDataRoutes } = require('./modules/master-data');
+const { registerDocumentRoutes } = require('./modules/documents');
 const { TenantCache } = require('./tenancy');
 const { OperationalTelemetryTracker, registerResponseTelemetry } = require('./observability');
 const {
@@ -111,6 +112,13 @@ function createServerApp(options = {}) {
         config,
         pool: options.dbPool || null,
         tenantCache
+      });
+      await registerDocumentRoutes(v1, {
+        config,
+        pool: options.dbPool || null,
+        tenantCache,
+        storageProvider: options.documentStorageProvider || null,
+        malwareScanner: options.malwareScanner || null
       });
 
       if (typeof options.registerV1Routes === 'function') {
