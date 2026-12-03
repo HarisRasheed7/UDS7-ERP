@@ -103,13 +103,11 @@ async function emitMasterEventAndAudit(
   });
 
   if (outboxEventType) {
-    const outbox = new TenantOutboxRunner(tenantContext);
-    await outbox.enqueue(client, {
+    await TenantOutboxRunner.enqueue(client, tenantContext, {
       eventType: outboxEventType,
       aggregateType: entityType,
       aggregateId: entityId,
-      payload: outboxPayload,
-      correlationId: context.correlationId || null
+      payload: outboxPayload
     });
   }
 }
