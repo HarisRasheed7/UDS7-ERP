@@ -323,8 +323,7 @@ describe('Phase 13 Live PostgreSQL Master Data, Cost Security, Duplicates, RLS &
       headers: { authorization: `Bearer ${ownerA.accessToken}`, 'x-organization-id': orgAId },
       payload: { sku: 'lap-1000', name: 'Duplicate Case SKU', defaultUomId: pcsId }
     });
-    expect(dupProdRes.statusCode).toBe(409);
-    assertErrorContract(dupProdRes.json(), ERROR_CODES.DUPLICATE_RESOURCE);
+    assertErrorContract(dupProdRes, 409, ERROR_CODES.DUPLICATE_RESOURCE);
 
     const dupCheckRes = await app.inject({
       method: 'POST',
