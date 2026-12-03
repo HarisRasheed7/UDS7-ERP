@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import shared from '@platform/shared';
-import { Button, PermissionGate, SelectInput, StatusBadge, ValidationSummary } from '../../../components';
+import {
+  Button,
+  PermissionGate,
+  SelectInput,
+  StatusBadge,
+  ValidationSummary
+} from '../../../components';
 import { useNotifications } from '../../../hooks/useNotifications';
 import { usePermissions } from '../../../hooks/usePermissions';
 import { documentService } from '../../../services';
@@ -76,7 +82,10 @@ export function RecordAttachmentsPanel({ entityType, entityId, entityLabel = 're
       setInputKey((k) => k + 1);
       await loadAttachments();
     } catch (err) {
-      setFormError({ message: err.message || 'Attachment upload rejected.', details: err.details || [] });
+      setFormError({
+        message: err.message || 'Attachment upload rejected.',
+        details: err.details || []
+      });
     } finally {
       setUploading(false);
     }
