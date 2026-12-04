@@ -108,7 +108,9 @@ export function CustomFieldsPanel({
 
       {fields.length === 0 ? (
         <p className={panelStyles.subcopy}>
-          {loading ? 'Loading custom fields...' : `No active custom fields defined for ${entityType}.`}
+          {loading
+            ? 'Loading custom fields...'
+            : `No active custom fields defined for ${entityType}.`}
         </p>
       ) : (
         <form className={panelStyles.panel} onSubmit={handleSaveCustomValues}>
