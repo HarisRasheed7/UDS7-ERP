@@ -768,13 +768,15 @@ function buildOpenApiSpec() {
       },
       '/customization/fields': {
         get: {
-          summary: 'List tenant custom field definitions filtered by caller view permissions and scopes',
+          summary:
+            'List tenant custom field definitions filtered by caller view permissions and scopes',
           tags: ['Customization & Metadata Forms'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Authorized custom field definitions' } }
         },
         post: {
-          summary: 'Define typed custom field with validation rules, visibility permissions, and sandboxed formula checks',
+          summary:
+            'Define typed custom field with validation rules, visibility permissions, and sandboxed formula checks',
           tags: ['Customization & Metadata Forms'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: {
@@ -810,7 +812,8 @@ function buildOpenApiSpec() {
       },
       '/customization/values/{entityType}/{entityId}': {
         get: {
-          summary: 'Retrieve permission-filtered custom field values and evaluated formula fields for a record',
+          summary:
+            'Retrieve permission-filtered custom field values and evaluated formula fields for a record',
           tags: ['Customization & Metadata Forms'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Visible custom values and layout metadata' } }
@@ -832,7 +835,8 @@ function buildOpenApiSpec() {
       },
       '/customization/export': {
         get: {
-          summary: 'Export permission-filtered and CSV-injection-sanitized custom field datasets (JSON/CSV)',
+          summary:
+            'Export permission-filtered and CSV-injection-sanitized custom field datasets (JSON/CSV)',
           tags: ['Customization & Metadata Forms'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Authorized custom field export' } }
