@@ -36,7 +36,11 @@ export function restoreCustomField(fieldId, { ifMatch, ...options } = {}) {
 }
 
 export function previewSafeFormula(payload, options = {}) {
-  return apiRequest('/customization/formulas/preview', { method: 'POST', body: payload, ...options });
+  return apiRequest('/customization/formulas/preview', {
+    method: 'POST',
+    body: payload,
+    ...options
+  });
 }
 
 export function listFormLayouts(query = {}, options = {}) {
