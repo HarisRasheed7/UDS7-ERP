@@ -200,7 +200,12 @@ async function listRevisionsForEntry(client, organizationId, entryId) {
   return res.rows;
 }
 
-async function findRevision(client, organizationId, entryId, { targetRevisionId, targetVersionNumber }) {
+async function findRevision(
+  client,
+  organizationId,
+  entryId,
+  { targetRevisionId, targetVersionNumber }
+) {
   if (targetRevisionId) {
     const res = await client.query(
       `SELECT * FROM configuration_revisions
@@ -263,10 +268,9 @@ async function insertConfigRevision(client, payload) {
 }
 
 async function listOrganizationModules(client, organizationId) {
-  const res = await client.query(
-    `SELECT * FROM organization_modules WHERE organization_id = $1`,
-    [organizationId]
-  );
+  const res = await client.query(`SELECT * FROM organization_modules WHERE organization_id = $1`, [
+    organizationId
+  ]);
   return res.rows;
 }
 
@@ -286,14 +290,7 @@ async function upsertOrganizationModule(
        updated_by = EXCLUDED.updated_by,
        version = organization_modules.version + 1
      RETURNING *`,
-    [
-      organizationId,
-      moduleKey,
-      status,
-      disabledAt || null,
-      changeReason || null,
-      updatedBy || null
-    ]
+    [organizationId, moduleKey, status, disabledAt || null, changeReason || null, updatedBy || null]
   );
   return res.rows[0];
 }
@@ -423,7 +420,13 @@ async function listNumberingCounters(client, organizationId, seriesId = null) {
   return res.rows;
 }
 
-async function findNumberingSeriesByScope(client, organizationId, documentType, scopeType, scopeId) {
+async function findNumberingSeriesByScope(
+  client,
+  organizationId,
+  documentType,
+  scopeType,
+  scopeId
+) {
   const res = await client.query(
     `SELECT * FROM numbering_series
      WHERE organization_id = $1
@@ -522,7 +525,13 @@ async function upsertNumberingSeries(client, payload) {
   return { row: res.rows[0], created: true };
 }
 
-async function initializeCounterBaseline(client, organizationId, seriesId, periodKey, nextSequence) {
+async function initializeCounterBaseline(
+  client,
+  organizationId,
+  seriesId,
+  periodKey,
+  nextSequence
+) {
   const baseline = Math.max(0, Number(nextSequence) - 1);
   await client.query(
     `INSERT INTO numbering_counters (organization_id, series_id, period_key, last_sequence)
