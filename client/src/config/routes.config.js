@@ -194,6 +194,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['system.settings.view']
   },
   {
+    path: '/customization',
+    title: 'Custom Fields & Forms',
+    section: 'Security & Administration',
+    description:
+      'Define typed custom fields, sandboxed formulas, metadata form layouts, visibility permissions, and schema evolution.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['customization.fields.view']
+  },
+  {
     path: '/login',
     title: 'Sign In',
     section: 'Authentication',
