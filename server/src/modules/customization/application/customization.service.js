@@ -122,14 +122,7 @@ async function createCustomField({ pool, tenantContext, payload, context = {} })
   });
 }
 
-async function updateCustomField({
-  pool,
-  tenantContext,
-  fieldId,
-  payload,
-  ifMatch,
-  context = {}
-}) {
+async function updateCustomField({ pool, tenantContext, fieldId, payload, ifMatch, context = {} }) {
   return withTenantTransaction(pool, tenantContext, async (client) => {
     const existing = await repo.findFieldDefinitionById(
       client,
@@ -538,12 +531,7 @@ async function upsertEntityCustomFields({
   });
 }
 
-async function searchEntityCustomFields({
-  pool,
-  tenantContext,
-  tenantCache = null,
-  query = {}
-}) {
+async function searchEntityCustomFields({ pool, tenantContext, tenantCache = null, query = {} }) {
   const permissionSet = await resolveCallerPermissionSet({ pool, tenantContext, tenantCache });
 
   return withTenantTransaction(pool, tenantContext, async (client) => {
