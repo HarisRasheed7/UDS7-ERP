@@ -159,6 +159,16 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-configuration',
+        label: 'Configuration & Registry',
+        href: '/configuration',
+        shortCode: 'CF',
+        description:
+          'Scoped parameters, precedence inspector, module dependencies, flags, and numbering series',
+        anyPermissions: [PERMISSIONS.SYSTEM_SETTINGS_VIEW],
+        requiresOrg: true
+      },
+      {
         id: 'nav-account-security',
         label: 'Account Security',
         href: '/settings/security',
