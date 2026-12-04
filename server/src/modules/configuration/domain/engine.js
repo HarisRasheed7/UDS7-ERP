@@ -45,13 +45,17 @@ function validateConfigAssignment({ definition, scopeType, value }) {
   switch (definition.value_type) {
     case 'BOOLEAN':
       if (typeof value !== 'boolean') {
-        throw new ValidationError(`Configuration "${definition.config_key}" requires a boolean value.`);
+        throw new ValidationError(
+          `Configuration "${definition.config_key}" requires a boolean value.`
+        );
       }
       break;
     case 'INTEGER': {
       const num = typeof value === 'number' ? value : Number(value);
       if (!Number.isInteger(num)) {
-        throw new ValidationError(`Configuration "${definition.config_key}" requires an integer value.`);
+        throw new ValidationError(
+          `Configuration "${definition.config_key}" requires an integer value.`
+        );
       }
       if (rules.min !== undefined && num < Number(rules.min)) {
         throw new ValidationError(
@@ -90,7 +94,9 @@ function validateConfigAssignment({ definition, scopeType, value }) {
     }
     case 'STRING':
       if (typeof value !== 'string') {
-        throw new ValidationError(`Configuration "${definition.config_key}" requires a string value.`);
+        throw new ValidationError(
+          `Configuration "${definition.config_key}" requires a string value.`
+        );
       }
       if (rules.pattern && !new RegExp(rules.pattern).test(value)) {
         throw new ValidationError(
@@ -110,7 +116,9 @@ function validateConfigAssignment({ definition, scopeType, value }) {
     }
     case 'JSON':
       if (value === null || typeof value !== 'object') {
-        throw new ValidationError(`Configuration "${definition.config_key}" requires a JSON object or array.`);
+        throw new ValidationError(
+          `Configuration "${definition.config_key}" requires a JSON object or array.`
+        );
       }
       break;
     default:
@@ -124,17 +132,8 @@ function validateConfigAssignment({ definition, scopeType, value }) {
  * Deterministic scope inheritance resolution:
  * USER -> ROLE -> BRANCH -> COMPANY -> ORGANIZATION -> PLATFORM default.
  */
-function resolveScopedConfiguration({
-  definition,
-  entries = [],
-  context = {}
-}) {
-  const {
-    companyId = null,
-    branchId = null,
-    roleIds = [],
-    userId = null
-  } = context;
+function resolveScopedConfiguration({ definition, entries = [], context = {} }) {
+  const { companyId = null, branchId = null, roleIds = [], userId = null } = context;
 
   const normalizedRoleSet = new Set(Array.isArray(roleIds) ? roleIds.map(String) : []);
   const byScope = new Map();
@@ -243,9 +242,7 @@ function validateModuleStateTransition({
 
   if (!targetEnabled) {
     if (targetDef.is_core) {
-      throw new BusinessRuleError(
-        `Core foundation module "${moduleKey}" cannot be disabled.`
-      );
+      throw new BusinessRuleError(`Core foundation module "${moduleKey}" cannot be disabled.`);
     }
 
     const activeDependents = [];
@@ -302,12 +299,9 @@ function validateModuleStateTransition({
 /**
  * Evaluates a scoped feature flag cleanly without replacing authorization permissions.
  */
-function evaluateFeatureFlagState({
-  flagRow,
-  overrides = [],
-  context = {}
-}) {
-  if (!flagRow) return { flagKey: null, enabled: false, resolvedFromScope: 'DEFAULT', bucket: null };
+function evaluateFeatureFlagState({ flagRow, overrides = [], context = {} }) {
+  if (!flagRow)
+    return { flagKey: null, enabled: false, resolvedFromScope: 'DEFAULT', bucket: null };
 
   const {
     companyId = null,
@@ -346,7 +340,9 @@ function evaluateFeatureFlagState({
     }
   }
 
-  const baseEnabled = selectedOverride ? Boolean(selectedOverride.is_enabled) : Boolean(flagRow.is_enabled);
+  const baseEnabled = selectedOverride
+    ? Boolean(selectedOverride.is_enabled)
+    : Boolean(flagRow.is_enabled);
   const rolloutPercent = selectedOverride
     ? Number(selectedOverride.rollout_percent)
     : Number(flagRow.rollout_percent);
