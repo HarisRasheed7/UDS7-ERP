@@ -670,6 +670,98 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 201: { description: 'Document linked to entity' } }
         }
+      },
+      '/configuration/inspect': {
+        get: {
+          summary:
+            'Inspect effective scoped configuration values resolved across Platform -> Org -> Company -> Branch -> Role -> User',
+          tags: ['Configuration & Registry'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Resolved configuration items with inheritance chain' } }
+        }
+      },
+      '/configuration/entries': {
+        post: {
+          summary:
+            'Dry-run validate or save scoped configuration value enforcing type rules, lock state, and security invariants',
+          tags: ['Configuration & Registry'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            201: { description: 'Configuration override created' },
+            422: { description: 'Security invariant or lock violation' }
+          }
+        }
+      },
+      '/configuration/entries/{id}/revisions': {
+        get: {
+          summary: 'List immutable configuration version history for rollback and audit review',
+          tags: ['Configuration & Registry'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Revision timeline' } }
+        }
+      },
+      '/configuration/entries/{id}/rollback': {
+        post: {
+          summary: 'Roll back configuration entry cleanly to an earlier immutable revision',
+          tags: ['Configuration & Registry'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Configuration rolled back cleanly' } }
+        }
+      },
+      '/configuration/modules': {
+        get: {
+          summary: 'List platform module catalog with organization activation state and dependency graph',
+          tags: ['Configuration & Registry'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Module registry catalog' } }
+        }
+      },
+      '/configuration/modules/{moduleKey}': {
+        put: {
+          summary: 'Enable or disable an organization module with DAG prerequisite/dependent enforcement',
+          tags: ['Configuration & Registry'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Module status updated' },
+            422: { description: 'Unmet prerequisite or active dependent blocks change' }
+          }
+        }
+      },
+      '/configuration/feature-flags': {
+        get: {
+          summary: 'List scoped feature flags, overrides, and active evaluation status',
+          tags: ['Configuration & Registry'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Feature flag catalog' } }
+        },
+        post: {
+          summary: 'Create or update organization/company/branch/role/user feature flag override',
+          tags: ['Configuration & Registry'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Feature flag saved' } }
+        }
+      },
+      '/configuration/numbering': {
+        get: {
+          summary: 'List scoped document numbering series and current period counters',
+          tags: ['Configuration & Registry'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Numbering series list' } }
+        },
+        post: {
+          summary: 'Configure prefix, suffix, padding, fiscal year inclusion, and reset policy',
+          tags: ['Configuration & Registry'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Numbering series saved' } }
+        }
+      },
+      '/configuration/numbering/allocate': {
+        post: {
+          summary: 'Atomically allocate collision-free next sequence number for document type and scope',
+          tags: ['Configuration & Registry'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Next formatted document number allocated' } }
+        }
       }
     }
   };
