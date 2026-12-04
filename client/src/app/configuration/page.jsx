@@ -176,7 +176,10 @@ function ConfigurationWorkspaceBody() {
       );
 
       if (validateOnly) {
-        notify.success('Validation passed', `"${inspectItem.configKey}" candidate is schema-valid.`);
+        notify.success(
+          'Validation passed',
+          `"${inspectItem.configKey}" candidate is schema-valid.`
+        );
         return;
       }
 
@@ -257,7 +260,10 @@ function ConfigurationWorkspaceBody() {
       });
       await loadAll();
     } catch (err) {
-      setFlagError({ message: err.message || 'Failed to save feature flag.', details: err.details || [] });
+      setFlagError({
+        message: err.message || 'Failed to save feature flag.',
+        details: err.details || []
+      });
     } finally {
       setFlagSubmitting(false);
     }
@@ -283,7 +289,10 @@ function ConfigurationWorkspaceBody() {
       setNumOpen(false);
       await loadAll();
     } catch (err) {
-      setNumError({ message: err.message || 'Failed to save numbering series.', details: err.details || [] });
+      setNumError({
+        message: err.message || 'Failed to save numbering series.',
+        details: err.details || []
+      });
     } finally {
       setNumSubmitting(false);
     }
@@ -296,7 +305,10 @@ function ConfigurationWorkspaceBody() {
         companyId: series.scopeType === 'COMPANY' ? series.scopeId : null,
         branchId: series.scopeType === 'BRANCH' ? series.scopeId : null
       });
-      notify.success('Number Allocated', `Next ${series.documentType}: ${res.data?.allocation?.formattedNumber}`);
+      notify.success(
+        'Number Allocated',
+        `Next ${series.documentType}: ${res.data?.allocation?.formattedNumber}`
+      );
       await loadAll();
     } catch (err) {
       notify.error('Allocation failed', err.message || 'Unable to allocate sequence.');
@@ -347,7 +359,9 @@ function ConfigurationWorkspaceBody() {
       render: (row) => (
         <div className={styles.inlineRow}>
           <StatusBadge label={row.resolvedFromScope} variant="info" />
-          {row.isSecurityCritical ? <StatusBadge label="Security Invariant" variant="danger" /> : null}
+          {row.isSecurityCritical ? (
+            <StatusBadge label="Security Invariant" variant="danger" />
+          ) : null}
           {row.isLocked ? <StatusBadge label="Locked" variant="warning" /> : null}
         </div>
       )
@@ -581,16 +595,28 @@ function ConfigurationWorkspaceBody() {
       }
     >
       {activeTab === 'inspector' ? (
-        <DataTable caption="Scoped configuration inspector" rows={filteredConfigs} columns={configColumns} />
+        <DataTable
+          caption="Scoped configuration inspector"
+          rows={filteredConfigs}
+          columns={configColumns}
+        />
       ) : null}
       {activeTab === 'modules' ? (
-        <DataTable caption="ERP module dependency registry" rows={filteredModules} columns={moduleColumns} />
+        <DataTable
+          caption="ERP module dependency registry"
+          rows={filteredModules}
+          columns={moduleColumns}
+        />
       ) : null}
       {activeTab === 'flags' ? (
         <DataTable caption="Scoped feature flags" rows={featureFlags} columns={flagColumns} />
       ) : null}
       {activeTab === 'numbering' ? (
-        <DataTable caption="Scoped numbering series" rows={numberingSeries} columns={numberingColumns} />
+        <DataTable
+          caption="Scoped numbering series"
+          rows={numberingSeries}
+          columns={numberingColumns}
+        />
       ) : null}
 
       {/* Inspector & Override Drawer */}
@@ -609,7 +635,9 @@ function ConfigurationWorkspaceBody() {
                   <li key={`${step.scopeType}-${idx}`} className={cfgStyles.chainItem}>
                     <StatusBadge
                       label={step.scopeType}
-                      variant={step.scopeType === inspectItem.resolvedFromScope ? 'success' : 'neutral'}
+                      variant={
+                        step.scopeType === inspectItem.resolvedFromScope ? 'success' : 'neutral'
+                      }
                     />
                     <span className={styles.mono}>{formatConfigDisplay(step.value)}</span>
                   </li>
@@ -729,7 +757,11 @@ function ConfigurationWorkspaceBody() {
         subtitle="Feature flags support org/company/branch/role/user rollout without bypassing permissions."
         footer={
           <>
-            <Button variant="secondary" onClick={() => setFlagOpen(false)} disabled={flagSubmitting}>
+            <Button
+              variant="secondary"
+              onClick={() => setFlagOpen(false)}
+              disabled={flagSubmitting}
+            >
               Cancel
             </Button>
             <Button type="submit" form="cfg-flag-form" variant="primary" loading={flagSubmitting}>
@@ -739,7 +771,9 @@ function ConfigurationWorkspaceBody() {
         }
       >
         <form id="cfg-flag-form" className={styles.fieldStack} onSubmit={handleSaveFlag}>
-          {flagError ? <ValidationSummary message={flagError.message} details={flagError.details} /> : null}
+          {flagError ? (
+            <ValidationSummary message={flagError.message} details={flagError.details} />
+          ) : null}
           <FormField id="flag-key" label="Flag Key" required>
             <TextInput
               placeholder="e.g. inventory.cycle_count_v2"
@@ -816,7 +850,9 @@ function ConfigurationWorkspaceBody() {
         }
       >
         <form id="cfg-num-form" className={styles.fieldStack} onSubmit={handleSaveNumbering}>
-          {numError ? <ValidationSummary message={numError.message} details={numError.details} /> : null}
+          {numError ? (
+            <ValidationSummary message={numError.message} details={numError.details} />
+          ) : null}
           <div className={styles.formGrid}>
             <FormField id="num-doctype" label="Document Type" required>
               <TextInput
