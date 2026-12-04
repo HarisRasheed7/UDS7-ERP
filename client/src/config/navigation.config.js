@@ -169,6 +169,16 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-customization',
+        label: 'Custom Fields & Forms',
+        href: '/customization',
+        shortCode: 'CU',
+        description:
+          'Typed custom fields, metadata form sections, permission visibility, and sandboxed formulas',
+        anyPermissions: [PERMISSIONS.CUSTOMIZATION_FIELDS_VIEW],
+        requiresOrg: true
+      },
+      {
         id: 'nav-account-security',
         label: 'Account Security',
         href: '/settings/security',
