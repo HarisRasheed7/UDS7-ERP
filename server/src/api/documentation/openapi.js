@@ -710,7 +710,8 @@ function buildOpenApiSpec() {
       },
       '/configuration/modules': {
         get: {
-          summary: 'List platform module catalog with organization activation state and dependency graph',
+          summary:
+            'List platform module catalog with organization activation state and dependency graph',
           tags: ['Configuration & Registry'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Module registry catalog' } }
@@ -718,7 +719,8 @@ function buildOpenApiSpec() {
       },
       '/configuration/modules/{moduleKey}': {
         put: {
-          summary: 'Enable or disable an organization module with DAG prerequisite/dependent enforcement',
+          summary:
+            'Enable or disable an organization module with DAG prerequisite/dependent enforcement',
           tags: ['Configuration & Registry'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: {
@@ -757,7 +759,8 @@ function buildOpenApiSpec() {
       },
       '/configuration/numbering/allocate': {
         post: {
-          summary: 'Atomically allocate collision-free next sequence number for document type and scope',
+          summary:
+            'Atomically allocate collision-free next sequence number for document type and scope',
           tags: ['Configuration & Registry'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 201: { description: 'Next formatted document number allocated' } }
