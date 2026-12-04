@@ -27,6 +27,7 @@ import { masterDataService } from '../../../services';
 import hubStyles from '../../../modules/master-data/components/MasterDataHubNav.module.css';
 import { MasterDataHubNav } from '../../../modules/master-data/components/MasterDataHubNav';
 import { RecordAttachmentsPanel } from '../../../modules/documents/components/RecordAttachmentsPanel';
+import { CustomFieldsPanel } from '../../../modules/customization/components/CustomFieldsPanel';
 import styles from '../../workspace.module.css';
 
 const { PERMISSIONS, PRODUCT_TYPES, TRACKING_TYPES } = shared;
@@ -604,6 +605,12 @@ function ProductsCatalogBody() {
             <RecordAttachmentsPanel
               entityType="PRODUCT"
               entityId={detailProduct.id}
+              entityLabel={detailProduct.name}
+            />
+            <CustomFieldsPanel
+              entityType="PRODUCT"
+              entityId={detailProduct.id}
+              entityStatus={detailProduct.status}
               entityLabel={detailProduct.name}
             />
           </div>
