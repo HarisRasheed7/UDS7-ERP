@@ -32,6 +32,7 @@ const {
   NotFoundError,
   ValidationError
 } = require('../../../utils/errors');
+const { customizationService } = require('../../customization');
 const domain = require('../domain/validation');
 const repo = require('../infrastructure/repositories/masterData.repository');
 
@@ -763,16 +764,28 @@ async function listProducts({ pool, tenantContext, tenantCache = null, query = {
 }
 
 async function getProduct({ pool, tenantContext, tenantCache = null, id }) {
-  const costAllowed = await canViewProductCost({ pool, tenantContext, tenantCache });
+  const [costAllowed, permissionSet] = await Promise.all([
+    canViewProductCost({ pool, tenantContext, tenantCache }),
+    customizationService.resolveCallerPermissionSet({ pool, tenantContext, tenantCache })
+  ]);
 
   const row = await withTenantTransaction(pool, tenantContext, async (client) => {
     const product = await repo.findProductById(client, tenantContext.organizationId, id);
     if (!product) throw new NotFoundError('Product not found.');
-    const [variants, barcodes] = await Promise.all([
-      repo.listProductVariants(client, tenantContext.organizationId, product.id),
-      repo.listProductBarcodes(client, tenantContext.organizationId, product.id)
-    ]);
-    return { product, variants, barcodes };
+    const variants = await repo.listProductVariants(client, tenantContext.organizationId, product.id);
+    const barcodes = await repo.listProductBarcodes(client, tenantContext.organizationId, product.id);
+    const custom = await customizationService.getEntityCustomFieldsInTx(client, tenantContext, {
+      entityType: 'PRODUCT',
+      entityId: product.id,
+      permissionSet,
+      companyId: product.company_id,
+      branchId: product.branch_id,
+      entityContextFields: {
+        sellingPrice: Number(product.selling_price || 0),
+        ...(costAllowed ? { standardCost: Number(product.standard_cost || 0) } : {})
+      }
+    });
+    return { product, variants, barcodes, custom };
   });
 
   if (row.product.company_id || row.product.branch_id) {
@@ -787,11 +800,14 @@ async function getProduct({ pool, tenantContext, tenantCache = null, id }) {
   }
 
   return {
-    product: domain.serializeProduct(row.product, {
-      canViewCost: costAllowed,
-      variants: row.variants,
-      barcodes: row.barcodes
-    }),
+    product: {
+      ...domain.serializeProduct(row.product, {
+        canViewCost: costAllowed,
+        variants: row.variants,
+        barcodes: row.barcodes
+      }),
+      customFields: row.custom.values
+    },
     etag: formatEtag(row.product.version)
   };
 }
@@ -822,7 +838,10 @@ async function createProduct({ pool, tenantContext, tenantCache = null, input, c
     });
   }
 
-  const costAllowed = await canViewProductCost({ pool, tenantContext, tenantCache });
+  const [costAllowed, permissionSet] = await Promise.all([
+    canViewProductCost({ pool, tenantContext, tenantCache }),
+    customizationService.resolveCallerPermissionSet({ pool, tenantContext, tenantCache })
+  ]);
 
   return withTenantTransaction(pool, tenantContext, async (client) => {
     await repo.verifyHierarchyScopeExists(
@@ -903,6 +922,21 @@ async function createProduct({ pool, tenantContext, tenantCache = null, input, c
     }
 
     const hydrated = await repo.findProductById(client, tenantContext.organizationId, created.id);
+    const customResult = await customizationService.persistRecordCustomFieldsInTx(
+      client,
+      tenantContext,
+      {
+        entityType: 'PRODUCT',
+        entityId: created.id,
+        submittedValues: input.customFields,
+        entityStatus: hydrated.status,
+        validateRequired: true,
+        permissionSet,
+        companyId: input.companyId,
+        branchId: input.branchId,
+        context
+      }
+    );
     await emitMasterEventAndAudit(client, tenantContext, {
       action: 'PRODUCT_CREATED',
       entityType: 'product',
@@ -915,7 +949,10 @@ async function createProduct({ pool, tenantContext, tenantCache = null, input, c
     });
 
     return {
-      product: domain.serializeProduct(hydrated, { canViewCost: costAllowed, variants, barcodes }),
+      product: {
+        ...domain.serializeProduct(hydrated, { canViewCost: costAllowed, variants, barcodes }),
+        customFields: customResult.values
+      },
       etag: formatEtag(hydrated.version)
     };
   });
@@ -980,7 +1017,10 @@ async function updateProduct({
     });
   }
 
-  const costAllowed = await canViewProductCost({ pool, tenantContext, tenantCache });
+  const [costAllowed, permissionSet] = await Promise.all([
+    canViewProductCost({ pool, tenantContext, tenantCache }),
+    customizationService.resolveCallerPermissionSet({ pool, tenantContext, tenantCache })
+  ]);
 
   return withTenantTransaction(pool, tenantContext, async (client) => {
     const existing = await repo.findProductById(client, tenantContext.organizationId, id);
@@ -1022,6 +1062,21 @@ async function updateProduct({
       input
     );
     const hydrated = await repo.findProductById(client, tenantContext.organizationId, updated.id);
+    const customResult = await customizationService.persistRecordCustomFieldsInTx(
+      client,
+      tenantContext,
+      {
+        entityType: 'PRODUCT',
+        entityId: updated.id,
+        submittedValues: input.customFields,
+        entityStatus: hydrated.status,
+        validateRequired: input.customFields !== undefined,
+        permissionSet,
+        companyId: hydrated.company_id,
+        branchId: hydrated.branch_id,
+        context
+      }
+    );
     const prevSer = domain.serializeProduct(existing, { canViewCost: true });
     const auditNextSer = domain.serializeProduct(hydrated, { canViewCost: true });
 
@@ -1038,7 +1093,10 @@ async function updateProduct({
     });
 
     return {
-      product: domain.serializeProduct(hydrated, { canViewCost: costAllowed }),
+      product: {
+        ...domain.serializeProduct(hydrated, { canViewCost: costAllowed }),
+        customFields: customResult.values
+      },
       etag: formatEtag(hydrated.version)
     };
   });
@@ -1252,6 +1310,11 @@ async function listCustomers({ pool, tenantContext, tenantCache = null, query = 
 }
 
 async function getCustomer({ pool, tenantContext, tenantCache = null, id }) {
+  const permissionSet = await customizationService.resolveCallerPermissionSet({
+    pool,
+    tenantContext,
+    tenantCache
+  });
   const details = await withTenantTransaction(pool, tenantContext, async (client) => {
     const customer = await repo.findCustomerById(client, tenantContext.organizationId, id);
     if (!customer) throw new NotFoundError('Customer not found.');
@@ -1261,7 +1324,15 @@ async function getCustomer({ pool, tenantContext, tenantCache = null, id }) {
       'CUSTOMER',
       customer.id
     );
-    return { customer, ...links };
+    const custom = await customizationService.getEntityCustomFieldsInTx(client, tenantContext, {
+      entityType: 'CUSTOMER',
+      entityId: customer.id,
+      permissionSet,
+      companyId: customer.company_id,
+      branchId: customer.branch_id,
+      entityContextFields: { creditLimit: Number(customer.credit_limit || 0) }
+    });
+    return { customer, ...links, custom };
   });
 
   if (details.customer.company_id || details.customer.branch_id) {
@@ -1276,10 +1347,13 @@ async function getCustomer({ pool, tenantContext, tenantCache = null, id }) {
   }
 
   return {
-    customer: domain.serializeCustomer(details.customer, {
-      contacts: details.contacts,
-      addresses: details.addresses
-    }),
+    customer: {
+      ...domain.serializeCustomer(details.customer, {
+        contacts: details.contacts,
+        addresses: details.addresses
+      }),
+      customFields: details.custom.values
+    },
     etag: formatEtag(details.customer.version)
   };
 }
@@ -1295,6 +1369,11 @@ async function createCustomer({ pool, tenantContext, tenantCache = null, input, 
       branchId: input.branchId
     });
   }
+  const permissionSet = await customizationService.resolveCallerPermissionSet({
+    pool,
+    tenantContext,
+    tenantCache
+  });
 
   return withTenantTransaction(pool, tenantContext, async (client) => {
     await repo.verifyHierarchyScopeExists(
@@ -1342,6 +1421,21 @@ async function createCustomer({ pool, tenantContext, tenantCache = null, input, 
       'CUSTOMER',
       created.id
     );
+    const customResult = await customizationService.persistRecordCustomFieldsInTx(
+      client,
+      tenantContext,
+      {
+        entityType: 'CUSTOMER',
+        entityId: created.id,
+        submittedValues: input.customFields,
+        entityStatus: created.status,
+        validateRequired: true,
+        permissionSet,
+        companyId: input.companyId,
+        branchId: input.branchId,
+        context
+      }
+    );
     const serialized = domain.serializeCustomer(created, links);
     await emitMasterEventAndAudit(client, tenantContext, {
       action: 'CUSTOMER_CREATED',
@@ -1353,7 +1447,10 @@ async function createCustomer({ pool, tenantContext, tenantCache = null, input, 
       outboxPayload: { customerId: created.id, customerCode: created.customer_code },
       context
     });
-    return { customer: serialized, etag: formatEtag(created.version) };
+    return {
+      customer: { ...serialized, customFields: customResult.values },
+      etag: formatEtag(created.version)
+    };
   });
 }
 
@@ -1478,6 +1575,11 @@ async function listSuppliers({ pool, tenantContext, tenantCache = null, query = 
 }
 
 async function getSupplier({ pool, tenantContext, tenantCache = null, id }) {
+  const permissionSet = await customizationService.resolveCallerPermissionSet({
+    pool,
+    tenantContext,
+    tenantCache
+  });
   const details = await withTenantTransaction(pool, tenantContext, async (client) => {
     const supplier = await repo.findSupplierById(client, tenantContext.organizationId, id);
     if (!supplier) throw new NotFoundError('Supplier not found.');
@@ -1487,7 +1589,15 @@ async function getSupplier({ pool, tenantContext, tenantCache = null, id }) {
       'SUPPLIER',
       supplier.id
     );
-    return { supplier, ...links };
+    const custom = await customizationService.getEntityCustomFieldsInTx(client, tenantContext, {
+      entityType: 'SUPPLIER',
+      entityId: supplier.id,
+      permissionSet,
+      companyId: supplier.company_id,
+      branchId: supplier.branch_id,
+      entityContextFields: { leadTimeDays: Number(supplier.lead_time_days || 0) }
+    });
+    return { supplier, ...links, custom };
   });
 
   if (details.supplier.company_id || details.supplier.branch_id) {
@@ -1502,10 +1612,13 @@ async function getSupplier({ pool, tenantContext, tenantCache = null, id }) {
   }
 
   return {
-    supplier: domain.serializeSupplier(details.supplier, {
-      contacts: details.contacts,
-      addresses: details.addresses
-    }),
+    supplier: {
+      ...domain.serializeSupplier(details.supplier, {
+        contacts: details.contacts,
+        addresses: details.addresses
+      }),
+      customFields: details.custom.values
+    },
     etag: formatEtag(details.supplier.version)
   };
 }
@@ -1521,6 +1634,11 @@ async function createSupplier({ pool, tenantContext, tenantCache = null, input, 
       branchId: input.branchId
     });
   }
+  const permissionSet = await customizationService.resolveCallerPermissionSet({
+    pool,
+    tenantContext,
+    tenantCache
+  });
 
   return withTenantTransaction(pool, tenantContext, async (client) => {
     await repo.verifyHierarchyScopeExists(
@@ -1568,6 +1686,21 @@ async function createSupplier({ pool, tenantContext, tenantCache = null, input, 
       'SUPPLIER',
       created.id
     );
+    const customResult = await customizationService.persistRecordCustomFieldsInTx(
+      client,
+      tenantContext,
+      {
+        entityType: 'SUPPLIER',
+        entityId: created.id,
+        submittedValues: input.customFields,
+        entityStatus: created.status,
+        validateRequired: true,
+        permissionSet,
+        companyId: input.companyId,
+        branchId: input.branchId,
+        context
+      }
+    );
     const serialized = domain.serializeSupplier(created, links);
     await emitMasterEventAndAudit(client, tenantContext, {
       action: 'SUPPLIER_CREATED',
@@ -1579,7 +1712,10 @@ async function createSupplier({ pool, tenantContext, tenantCache = null, input, 
       outboxPayload: { supplierId: created.id, supplierCode: created.supplier_code },
       context
     });
-    return { supplier: serialized, etag: formatEtag(created.version) };
+    return {
+      supplier: { ...serialized, customFields: customResult.values },
+      etag: formatEtag(created.version)
+    };
   });
 }
 
