@@ -48,7 +48,9 @@ function requestMeta(request) {
 function ensurePool(pool, request) {
   const activePool = pool ?? request?.serverDbPool;
   if (!activePool) {
-    throw new ServiceUnavailableError('Database pool is not configured for configuration registry.');
+    throw new ServiceUnavailableError(
+      'Database pool is not configured for configuration registry.'
+    );
   }
   return activePool;
 }
@@ -63,11 +65,7 @@ async function registerConfigurationRoutes(fastify, options = {}) {
   fastify.get(
     '/configuration/inspect',
     {
-      preHandler: [
-        requireAuth,
-        requireTenant,
-        requirePermission(PERMISSIONS.SYSTEM_SETTINGS_VIEW)
-      ]
+      preHandler: [requireAuth, requireTenant, requirePermission(PERMISSIONS.SYSTEM_SETTINGS_VIEW)]
     },
     async (request, reply) => {
       const data = await configService.inspectConfiguration({
@@ -165,11 +163,7 @@ async function registerConfigurationRoutes(fastify, options = {}) {
   fastify.get(
     '/configuration/modules',
     {
-      preHandler: [
-        requireAuth,
-        requireTenant,
-        requirePermission(PERMISSIONS.SYSTEM_SETTINGS_VIEW)
-      ]
+      preHandler: [requireAuth, requireTenant, requirePermission(PERMISSIONS.SYSTEM_SETTINGS_VIEW)]
     },
     async (request, reply) => {
       const modules = await configService.listModules({
@@ -207,11 +201,7 @@ async function registerConfigurationRoutes(fastify, options = {}) {
   fastify.get(
     '/configuration/feature-flags',
     {
-      preHandler: [
-        requireAuth,
-        requireTenant,
-        requirePermission(PERMISSIONS.SYSTEM_SETTINGS_VIEW)
-      ]
+      preHandler: [requireAuth, requireTenant, requirePermission(PERMISSIONS.SYSTEM_SETTINGS_VIEW)]
     },
     async (request, reply) => {
       const featureFlags = await configService.listFeatureFlags({
@@ -274,11 +264,7 @@ async function registerConfigurationRoutes(fastify, options = {}) {
   fastify.get(
     '/configuration/numbering',
     {
-      preHandler: [
-        requireAuth,
-        requireTenant,
-        requirePermission(PERMISSIONS.SYSTEM_SETTINGS_VIEW)
-      ]
+      preHandler: [requireAuth, requireTenant, requirePermission(PERMISSIONS.SYSTEM_SETTINGS_VIEW)]
     },
     async (request, reply) => {
       const series = await configService.listNumberingSeries({
