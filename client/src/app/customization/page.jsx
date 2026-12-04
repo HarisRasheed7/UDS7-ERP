@@ -133,7 +133,10 @@ function CustomizationStudioBody() {
       setFieldError(null);
     } catch (err) {
       setFormulaPreviewResult(null);
-      setFieldError({ message: err.message || 'Unsafe or invalid formula expression.', details: [] });
+      setFieldError({
+        message: err.message || 'Unsafe or invalid formula expression.',
+        details: []
+      });
     }
   }
 
@@ -260,7 +263,10 @@ function CustomizationStudioBody() {
         await customizationService.archiveCustomField(confirmTarget.id, {
           ifMatch: `"v${confirmTarget.version}"`
         });
-        notify.success('Field archived', `"${confirmTarget.label}" archived cleanly with data preserved.`);
+        notify.success(
+          'Field archived',
+          `"${confirmTarget.label}" archived cleanly with data preserved.`
+        );
       }
       setConfirmTarget(null);
       await loadStudio();
@@ -315,8 +321,12 @@ function CustomizationStudioBody() {
             variant={row.status === 'ACTIVE' ? 'success' : 'neutral'}
             showDot
           />
-          {row.viewPermission ? <StatusBadge label={`View: ${row.viewPermission}`} variant="warning" /> : null}
-          {row.editPermission ? <StatusBadge label={`Edit: ${row.editPermission}`} variant="warning" /> : null}
+          {row.viewPermission ? (
+            <StatusBadge label={`View: ${row.viewPermission}`} variant="warning" />
+          ) : null}
+          {row.editPermission ? (
+            <StatusBadge label={`Edit: ${row.editPermission}`} variant="warning" />
+          ) : null}
         </div>
       )
     },
@@ -512,13 +522,21 @@ function CustomizationStudioBody() {
       }
     >
       {activeTab === 'fields' ? (
-        <DataTable caption="Custom field definitions" rows={filteredFields} columns={fieldColumns} />
+        <DataTable
+          caption="Custom field definitions"
+          rows={filteredFields}
+          columns={fieldColumns}
+        />
       ) : null}
       {activeTab === 'forms' ? (
         <DataTable caption="Metadata form layouts" rows={forms} columns={formColumns} />
       ) : null}
       {activeTab === 'search' ? (
-        <DataTable caption="Custom field search matches" rows={searchMatches} columns={matchColumns} />
+        <DataTable
+          caption="Custom field search matches"
+          rows={searchMatches}
+          columns={matchColumns}
+        />
       ) : null}
 
       {/* Add Custom Field Modal */}
@@ -548,7 +566,11 @@ function CustomizationStudioBody() {
           </>
         }
       >
-        <form id="cust-field-create-form" className={styles.fieldStack} onSubmit={handleCreateField}>
+        <form
+          id="cust-field-create-form"
+          className={styles.fieldStack}
+          onSubmit={handleCreateField}
+        >
           {fieldError ? (
             <ValidationSummary message={fieldError.message} details={fieldError.details} />
           ) : null}
@@ -625,7 +647,11 @@ function CustomizationStudioBody() {
           </div>
 
           {fieldForm.fieldType === 'SELECT' || fieldForm.fieldType === 'MULTI_SELECT' ? (
-            <FormField id="cf-opts" label="Allowed Options (comma-separated, e.g. LOW:Low Risk, HIGH:High Risk)" required>
+            <FormField
+              id="cf-opts"
+              label="Allowed Options (comma-separated, e.g. LOW:Low Risk, HIGH:High Risk)"
+              required
+            >
               <TextInput
                 value={fieldForm.optionsCsv}
                 onChange={(e) => setFieldForm({ ...fieldForm, optionsCsv: e.target.value })}
@@ -757,7 +783,9 @@ function CustomizationStudioBody() {
         isOpen={Boolean(confirmTarget)}
         onClose={() => setConfirmTarget(null)}
         onConfirm={handleArchiveOrRestore}
-        title={confirmTarget?.status === 'ARCHIVED' ? 'Restore Custom Field' : 'Archive Custom Field'}
+        title={
+          confirmTarget?.status === 'ARCHIVED' ? 'Restore Custom Field' : 'Archive Custom Field'
+        }
         message={
           confirmTarget?.status === 'ARCHIVED'
             ? `Restore "${confirmTarget?.label}" (${confirmTarget?.fieldKey}) back to active status?`
