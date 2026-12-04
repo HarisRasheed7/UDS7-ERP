@@ -194,7 +194,7 @@ describe('Phase 16 Live PostgreSQL Custom Fields, Form Layouts, Formula Sandbox,
     });
     expect(hazardRes.statusCode).toBe(201);
     const hazardFieldId = hazardRes.json().data.field.id;
-    let hazardEtag = hazardRes.headers.etag;
+    const hazardEtag = hazardRes.headers.etag;
 
     const warrantyRes = await app.inject({
       method: 'POST',
