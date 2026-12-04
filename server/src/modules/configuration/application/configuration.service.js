@@ -1,10 +1,6 @@
 'use strict';
 
-const {
-  AUDIT_OUTCOMES,
-  MODULE_STATUSES,
-  PERMISSIONS
-} = require('@platform/shared');
+const { AUDIT_OUTCOMES, MODULE_STATUSES, PERMISSIONS } = require('@platform/shared');
 const { withTenantTransaction } = require('../../../database');
 const { assertAuthorized } = require('../../../authorization');
 const { recordAuditEvent } = require('../../../audit');
@@ -55,10 +51,8 @@ async function emitConfigAuditAndOutbox(
 
 function buildScopeGuard(scopeType, scopeId, tenantContext) {
   return {
-    companyId:
-      scopeType === 'COMPANY' ? scopeId : tenantContext.companyId || undefined,
-    branchId:
-      scopeType === 'BRANCH' ? scopeId : tenantContext.branchId || undefined
+    companyId: scopeType === 'COMPANY' ? scopeId : tenantContext.companyId || undefined,
+    branchId: scopeType === 'BRANCH' ? scopeId : tenantContext.branchId || undefined
   };
 }
 
@@ -66,11 +60,7 @@ function buildScopeGuard(scopeType, scopeId, tenantContext) {
  * Inspects effective configuration values resolved strictly through:
  * USER -> ROLE -> BRANCH -> COMPANY -> ORGANIZATION -> PLATFORM default.
  */
-async function inspectConfiguration({
-  pool,
-  tenantContext,
-  query = {}
-}) {
+async function inspectConfiguration({ pool, tenantContext, query = {} }) {
   return withTenantTransaction(pool, tenantContext, async (client) => {
     const definitions = await repo.listConfigDefinitions(client, {
       category: query.category || undefined
@@ -80,10 +70,9 @@ async function inspectConfiguration({
     });
 
     const targetUserId = query.userId || tenantContext.userId || null;
-    const roleIds =
-      query.roleId
-        ? [query.roleId]
-        : await repo.getUserRoleIdsInOrg(client, tenantContext.organizationId, targetUserId);
+    const roleIds = query.roleId
+      ? [query.roleId]
+      : await repo.getUserRoleIdsInOrg(client, tenantContext.organizationId, targetUserId);
 
     const resolveContext = {
       companyId: query.companyId || tenantContext.companyId || null,
@@ -112,11 +101,7 @@ async function inspectConfiguration({
   });
 }
 
-async function listConfigurationRevisions({
-  pool,
-  tenantContext,
-  entryId
-}) {
+async function listConfigurationRevisions({ pool, tenantContext, entryId }) {
   return withTenantTransaction(pool, tenantContext, async (client) => {
     const entry = await repo.findConfigEntryById(client, tenantContext.organizationId, entryId);
     if (!entry) {
@@ -378,8 +363,7 @@ async function rollbackConfigurationEntry({
       previousValue: existing.value_json,
       newValue: updated.value_json,
       revisionStatus: 'ACTIVE',
-      changeReason:
-        payload.changeReason || `Rolled back to revision v${targetRev.version_number}`,
+      changeReason: payload.changeReason || `Rolled back to revision v${targetRev.version_number}`,
       actorUserId: tenantContext.userId || null
     });
 
@@ -658,12 +642,7 @@ async function upsertFeatureFlag({
   });
 }
 
-async function evaluateFeatureFlag({
-  pool,
-  tenantContext,
-  flagKey,
-  context = {}
-}) {
+async function evaluateFeatureFlag({ pool, tenantContext, flagKey, context = {} }) {
   return withTenantTransaction(pool, tenantContext, async (client) => {
     const flagRow = await repo.findFeatureFlagByKey(client, tenantContext.organizationId, flagKey);
     if (!flagRow) {
@@ -758,11 +737,7 @@ async function upsertNumberingSeries({
       );
     }
 
-    const counters = await repo.listNumberingCounters(
-      client,
-      tenantContext.organizationId,
-      row.id
-    );
+    const counters = await repo.listNumberingCounters(client, tenantContext.organizationId, row.id);
 
     await emitConfigAuditAndOutbox(client, tenantContext, {
       action: created ? 'NUMBERING_SERIES_CREATED' : 'NUMBERING_SERIES_UPDATED',
