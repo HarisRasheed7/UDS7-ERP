@@ -24,7 +24,11 @@ function validateFieldDefinitionInput(payload, { isUpdate = false } = {}) {
       );
     }
   }
-  if (isUpdate && payload.options !== undefined && (fieldType === 'SELECT' || fieldType === 'MULTI_SELECT')) {
+  if (
+    isUpdate &&
+    payload.options !== undefined &&
+    (fieldType === 'SELECT' || fieldType === 'MULTI_SELECT')
+  ) {
     if (!Array.isArray(payload.options) || payload.options.length === 0) {
       throw new ValidationError(
         `Custom field type "${fieldType}" requires at least one allowed option.`
@@ -83,7 +87,9 @@ function validateAndNormalizeFieldValue(fieldDef, rawValue) {
 
   if (isEmptyCustomValue(rawValue)) {
     if (fieldDef.is_required) {
-      throw new ValidationError(`Custom field "${fieldDef.label}" (${fieldDef.field_key}) is required.`);
+      throw new ValidationError(
+        `Custom field "${fieldDef.label}" (${fieldDef.field_key}) is required.`
+      );
     }
     return null;
   }
@@ -99,10 +105,14 @@ function validateAndNormalizeFieldValue(fieldDef, rawValue) {
       }
       const val = rawValue.trim();
       if (rules.minLength !== undefined && val.length < Number(rules.minLength)) {
-        throw new ValidationError(`"${fieldDef.label}" must be at least ${rules.minLength} characters.`);
+        throw new ValidationError(
+          `"${fieldDef.label}" must be at least ${rules.minLength} characters.`
+        );
       }
       if (rules.maxLength !== undefined && val.length > Number(rules.maxLength)) {
-        throw new ValidationError(`"${fieldDef.label}" must be at most ${rules.maxLength} characters.`);
+        throw new ValidationError(
+          `"${fieldDef.label}" must be at most ${rules.maxLength} characters.`
+        );
       }
       if (rules.pattern && !new RegExp(rules.pattern).test(val)) {
         throw new ValidationError(`"${fieldDef.label}" does not match the required pattern.`);
@@ -197,7 +207,9 @@ function validateAndNormalizeFieldValue(fieldDef, rawValue) {
       }
       const validValues = new Set((fieldDef.options || []).map((o) => o.value));
       if (!validValues.has(rawValue)) {
-        throw new ValidationError(`"${rawValue}" is not an allowed option for "${fieldDef.label}".`);
+        throw new ValidationError(
+          `"${rawValue}" is not an allowed option for "${fieldDef.label}".`
+        );
       }
       return rawValue;
     }
@@ -209,9 +221,7 @@ function validateAndNormalizeFieldValue(fieldDef, rawValue) {
       const deduped = Array.from(new Set(rawValue));
       for (const item of deduped) {
         if (typeof item !== 'string' || !validValues.has(item)) {
-          throw new ValidationError(
-            `"${item}" is not an allowed option for "${fieldDef.label}".`
-          );
+          throw new ValidationError(`"${item}" is not an allowed option for "${fieldDef.label}".`);
         }
       }
       return deduped;
