@@ -26,6 +26,7 @@ import workspaceStyles from '../../../app/workspace.module.css';
 import hubStyles from './MasterDataHubNav.module.css';
 import { MasterDataHubNav } from './MasterDataHubNav';
 import { RecordAttachmentsPanel } from '../../documents/components/RecordAttachmentsPanel';
+import { CustomFieldsPanel } from '../../customization/components/CustomFieldsPanel';
 
 const { PARTY_TYPES, PERMISSIONS } = shared;
 
@@ -547,6 +548,12 @@ function PartyDirectoryInner({ partyKind }) {
             <RecordAttachmentsPanel
               entityType={partyKind}
               entityId={detailParty.id}
+              entityLabel={detailParty.name}
+            />
+            <CustomFieldsPanel
+              entityType={partyKind}
+              entityId={detailParty.id}
+              entityStatus={detailParty.status}
               entityLabel={detailParty.name}
             />
           </div>
