@@ -24,9 +24,9 @@
 | **Phase 11** | **Design System, Themes & Accessibility** | **CLOSED** | `audit/PHASE-11-VERIFICATION-REPORT.md` | `audit/verification/test_phase_11.js` | 2026-12-01 | Verified & Approved |
 | **Phase 12** | **Observability, Audit Trail & Error Handling** | **CLOSED** | `audit/PHASE-12-VERIFICATION-REPORT.md` | `audit/verification/test_phase_12.js` | 2026-12-02 | Verified & Approved |
 | **Phase 13** | **Master Data & Reference-Data Foundation** | **CLOSED** | `audit/PHASE-13-VERIFICATION-REPORT.md` | `audit/verification/test_phase_13.js` | 2026-12-03 | Verified & Approved |
-| **Phase 14** | **Document & File Management Foundation** | **VERIFIED** | `audit/PHASE-14-VERIFICATION-REPORT.md` | `audit/verification/test_phase_14.js` | 2026-12-04 | Ready for Approval |
-| **Phase 15** | **Configuration & Feature Registry** | *PLANNED (Next)* | `audit/PHASE-15-VERIFICATION-REPORT.md` | `audit/verification/test_phase_15.js` | — | — |
-| **Phase 16** | **Custom Fields & Customization Engine** | *PLANNED* | `audit/PHASE-16-VERIFICATION-REPORT.md` | `audit/verification/test_phase_16.js` | — | — |
+| **Phase 14** | **Document & File Management Foundation** | **CLOSED** | `audit/PHASE-14-VERIFICATION-REPORT.md` | `audit/verification/test_phase_14.js` | 2026-12-04 | Verified & Approved |
+| **Phase 15** | **Configuration & Feature Registry** | **VERIFIED** | `audit/PHASE-15-VERIFICATION-REPORT.md` | `audit/verification/test_phase_15.js` | 2026-12-04 | Ready for Approval |
+| **Phase 16** | **Custom Fields & Customization Engine** | *PLANNED (Next)* | `audit/PHASE-16-VERIFICATION-REPORT.md` | `audit/verification/test_phase_16.js` | — | — |
 | **Phase 17** | **Workflow & Approval Engine Foundation** | *PLANNED* | `audit/PHASE-17-VERIFICATION-REPORT.md` | `audit/verification/test_phase_17.js` | — | — |
 | **Phase 18** | **Notification Engine** | *PLANNED* | `audit/PHASE-18-VERIFICATION-REPORT.md` | `audit/verification/test_phase_18.js` | — | — |
 | **Phase 19** | **Background Jobs & Asynchronous Work** | *PLANNED* | `audit/PHASE-19-VERIFICATION-REPORT.md` | `audit/verification/test_phase_19.js` | — | — |
@@ -236,9 +236,22 @@
 
 ---
 
-## 17. What Needs to Be Done Next (Entering Phase 15: Configuration & Feature Registry)
+## 17. Phase 15 Detailed Verification Checklist
 
-1. Cross-check `docs/PHASES.md` Phase 15, `docs/PRD/Master_ERP_Web_Platform_PRD_100plus_pages.md` (`System Settings & Configuration`, `Feature Flags`, `Numbering Series`), `docs/13-DATA-MODEL.md`, and `docs/26-USER-ROLES-PERMISSIONS-SPECIFICATION.md` before designing Phase 15 schema and ADR-013.
-2. Create sequential SQL migration `0009` with `FORCE ROW LEVEL SECURITY` for module enablement/feature flags per organization/company/branch, numbering series/sequences (e.g., PO, SO, INV, DOC), localization overrides, and organization/company parameter overrides with audit history.
-3. Implement server configuration evaluation service, typed feature-toggle & sequence-generator helpers, RBAC permission guards (`settings.*` / `configuration.*`), and frontend Configuration & Feature Registry workspace + Settings subviews.
-4. Author comprehensive unit and live PostgreSQL integration tests (covering atomic sequence generation, tenant override precedence, unauthorized config changes, and audit trails), `audit/verification/test_phase_15.js`, and `audit/PHASE-15-VERIFICATION-REPORT.md`, then pass `verify:full` and `audit:deps`.
+| Criterion | Status | Evidence / Artifact |
+| :--- | :---: | :--- |
+| Architecture Decision & Shared Contracts (`ADR-013`) | Passed | `audit/adr/ADR-013-configuration-registry-and-module-dependencies.md`, `shared/constants/permissions.js`, `shared/contracts/configurationSchemas.js`, `shared/index.js` |
+| Configuration, Modules, Flags & Numbering Migration (`0009`) | Passed | `database/migrations/0009_init_configuration_and_modules.sql`, `.down.sql` (7 `FORCE RLS` tenant tables, 2 platform catalogs, 6 permissions seeded) |
+| Precedence Engine, Security Invariants & Module DAG | Passed | `server/src/modules/configuration/domain/engine.js` (`USER -> ROLE -> BRANCH -> COMPANY -> ORGANIZATION -> PLATFORM`, security lock & DAG checks) |
+| Audited Repository, Rollback Service, Concurrent Numbering & APIs | Passed | `configuration.repository.js`, `configuration.service.js`, `configuration.routes.js`, `index.js`, `openapi.js`, `app.js` |
+| Configuration Inspector, Modules, Flags & Numbering UI | Passed | `client/src/services/configurationService.js`, `routes.config.js`, `navigation.config.js`, `breadcrumbs.js`, `/configuration` workspace |
+| Unit Tests, Live PG Concurrency/Security Suite, Gate & Report | Passed | `tests/unit/server/configurationEngine.test.js`, `tests/integration/configuration/configurationRegistry.test.js`, `audit/verification/test_phase_15.js`, `audit/PHASE-15-VERIFICATION-REPORT.md` |
+
+---
+
+## 18. What Needs to Be Done Next (Entering Phase 16: Custom Fields, Forms & Metadata-Driven Customization)
+
+1. Cross-check `docs/PHASES.md` Phase 16 (`Dependencies: Phases 13 and 15`), `docs/11-CUSTOMIZATION-ENGINE.md` (custom field types, visibility, validation, sections/forms, formula safety), `docs/13-DATA-MODEL.md`, `docs/modules/23-MODULES-SPECIFICATION.md`, and `docs/PRD/Master_ERP_Web_Platform_PRD_100plus_pages.md` before designing Phase 16 schema and ADR-014.
+2. Create sequential SQL migration `0010` with `FORCE ROW LEVEL SECURITY` for custom field definitions (`field_type`, validation constraints, visibility/permission requirements, target entities such as `PRODUCT`, `CUSTOMER`, `SUPPLIER`, `DOCUMENT`), metadata-driven form layouts/sections, and safe tenant custom-field value storage (`custom_field_values`) without allowing code execution or bypassing RBAC.
+3. Implement backend validation/serialization hooks integrating cleanly with existing Phase 13 Master Data & Phase 14 Documents, filterable/searchable metadata queries, export compatibility, and schema-evolution/retention safeguards.
+4. Build reusable metadata-driven dynamic custom field renderer & admin Custom Fields Designer UI, add unit and live PostgreSQL integration tests, `audit/verification/test_phase_16.js`, and `audit/PHASE-16-VERIFICATION-REPORT.md`, then pass `verify:full` and `audit:deps`.
