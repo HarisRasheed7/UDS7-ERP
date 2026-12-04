@@ -17,6 +17,7 @@ const SEGMENT_LABELS = Object.freeze({
   suppliers: 'Suppliers Directory',
   documents: 'Document Library',
   configuration: 'Configuration & Registry',
+  customization: 'Custom Fields & Forms',
   finance: 'Finance & Accounting',
   inventory: 'Inventory & Stock',
   procurement: 'Purchasing & Orders'
