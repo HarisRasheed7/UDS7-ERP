@@ -772,8 +772,16 @@ async function getProduct({ pool, tenantContext, tenantCache = null, id }) {
   const row = await withTenantTransaction(pool, tenantContext, async (client) => {
     const product = await repo.findProductById(client, tenantContext.organizationId, id);
     if (!product) throw new NotFoundError('Product not found.');
-    const variants = await repo.listProductVariants(client, tenantContext.organizationId, product.id);
-    const barcodes = await repo.listProductBarcodes(client, tenantContext.organizationId, product.id);
+    const variants = await repo.listProductVariants(
+      client,
+      tenantContext.organizationId,
+      product.id
+    );
+    const barcodes = await repo.listProductBarcodes(
+      client,
+      tenantContext.organizationId,
+      product.id
+    );
     const custom = await customizationService.getEntityCustomFieldsInTx(client, tenantContext, {
       entityType: 'PRODUCT',
       entityId: product.id,
