@@ -11,13 +11,7 @@ const CONFIG_SCOPES = Object.freeze([
   'USER'
 ]);
 
-const WRITABLE_CONFIG_SCOPES = Object.freeze([
-  'ORGANIZATION',
-  'COMPANY',
-  'BRANCH',
-  'ROLE',
-  'USER'
-]);
+const WRITABLE_CONFIG_SCOPES = Object.freeze(['ORGANIZATION', 'COMPANY', 'BRANCH', 'ROLE', 'USER']);
 
 const CONFIG_VALUE_TYPES = Object.freeze([
   'BOOLEAN',
@@ -30,7 +24,10 @@ const CONFIG_VALUE_TYPES = Object.freeze([
 
 const CONFIG_REVISION_STATUSES = Object.freeze(['ACTIVE', 'SUPERSEDED', 'ROLLED_BACK']);
 
-const MODULE_STATUSES = Object.freeze(['ENABLED', 'DISABLED']);
+const MODULE_STATUSES = Object.freeze({
+  ENABLED: 'ENABLED',
+  DISABLED: 'DISABLED'
+});
 
 const NUMBERING_RESET_POLICIES = Object.freeze(['NONE', 'YEARLY', 'MONTHLY']);
 
