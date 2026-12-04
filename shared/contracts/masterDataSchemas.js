@@ -353,7 +353,8 @@ const createProductSchema = z.object({
   inventoryConfig: z.record(z.string(), z.unknown()).default({}),
   attachmentRefs: z.array(attachmentRefSchema).max(25).default([]),
   variants: z.array(createProductVariantInputSchema).max(100).default([]),
-  barcodes: z.array(createProductBarcodeInputSchema).max(20).default([])
+  barcodes: z.array(createProductBarcodeInputSchema).max(20).default([]),
+  customFields: z.record(z.string(), z.unknown()).optional()
 });
 
 const updateProductSchema = z
@@ -375,7 +376,8 @@ const updateProductSchema = z
     pricingConfig: z.record(z.string(), z.unknown()).optional(),
     inventoryConfig: z.record(z.string(), z.unknown()).optional(),
     attachmentRefs: z.array(attachmentRefSchema).max(25).optional(),
-    status: statusEnumSchema.optional()
+    status: statusEnumSchema.optional(),
+    customFields: z.record(z.string(), z.unknown()).optional()
   })
   .refine((val) => Object.keys(val).length > 0, {
     message: 'At least one field must be provided.'
@@ -405,7 +407,8 @@ const createCustomerSchema = z.object({
   billingAddress: createAddressSchema.optional(),
   shippingAddress: createAddressSchema.optional(),
   attachmentRefs: z.array(attachmentRefSchema).max(25).default([]),
-  metadata: z.record(z.string(), z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({}),
+  customFields: z.record(z.string(), z.unknown()).optional()
 });
 
 const updateCustomerSchema = z
@@ -426,7 +429,8 @@ const updateCustomerSchema = z
     shippingAddressId: uuidSchema.nullable().optional(),
     attachmentRefs: z.array(attachmentRefSchema).max(25).optional(),
     metadata: z.record(z.string(), z.unknown()).optional(),
-    status: statusEnumSchema.optional()
+    status: statusEnumSchema.optional(),
+    customFields: z.record(z.string(), z.unknown()).optional()
   })
   .refine((val) => Object.keys(val).length > 0, {
     message: 'At least one field must be provided.'
@@ -453,7 +457,8 @@ const createSupplierSchema = z.object({
   billingAddress: createAddressSchema.optional(),
   shippingAddress: createAddressSchema.optional(),
   attachmentRefs: z.array(attachmentRefSchema).max(25).default([]),
-  metadata: z.record(z.string(), z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({}),
+  customFields: z.record(z.string(), z.unknown()).optional()
 });
 
 const updateSupplierSchema = z
@@ -475,7 +480,8 @@ const updateSupplierSchema = z
     shippingAddressId: uuidSchema.nullable().optional(),
     attachmentRefs: z.array(attachmentRefSchema).max(25).optional(),
     metadata: z.record(z.string(), z.unknown()).optional(),
-    status: statusEnumSchema.optional()
+    status: statusEnumSchema.optional(),
+    customFields: z.record(z.string(), z.unknown()).optional()
   })
   .refine((val) => Object.keys(val).length > 0, {
     message: 'At least one field must be provided.'
