@@ -279,7 +279,9 @@ function evalAstNode(node, scope) {
         case 'COALESCE':
           return evaluatedArgs.find((v) => v !== null && v !== undefined && v !== '') ?? null;
         case 'CONCAT':
-          return evaluatedArgs.map((v) => (v === null || v === undefined ? '' : String(v))).join('');
+          return evaluatedArgs
+            .map((v) => (v === null || v === undefined ? '' : String(v)))
+            .join('');
         default:
           return null;
       }
