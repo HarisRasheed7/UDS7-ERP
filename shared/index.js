@@ -19,6 +19,7 @@ const auditSchemas = require('./contracts/auditSchemas');
 const masterDataSchemas = require('./contracts/masterDataSchemas');
 const documentSchemas = require('./contracts/documentSchemas');
 const configurationSchemas = require('./contracts/configurationSchemas');
+const customizationSchemas = require('./contracts/customizationSchemas');
 
 module.exports = {
   HTTP_STATUS,
@@ -37,5 +38,6 @@ module.exports = {
   ...auditSchemas,
   ...masterDataSchemas,
   ...documentSchemas,
-  ...configurationSchemas
+  ...configurationSchemas,
+  ...customizationSchemas
 };
