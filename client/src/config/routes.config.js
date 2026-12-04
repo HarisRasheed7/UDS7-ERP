@@ -184,6 +184,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['documents.file.view']
   },
   {
+    path: '/configuration',
+    title: 'Configuration & Registry',
+    section: 'Security & Administration',
+    description:
+      'Scoped settings precedence inspector, module enablement DAG, feature flags, and atomic numbering series.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['system.settings.view']
+  },
+  {
     path: '/login',
     title: 'Sign In',
     section: 'Authentication',
