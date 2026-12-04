@@ -25,9 +25,9 @@
 | **Phase 12** | **Observability, Audit Trail & Error Handling** | **CLOSED** | `audit/PHASE-12-VERIFICATION-REPORT.md` | `audit/verification/test_phase_12.js` | 2026-12-02 | Verified & Approved |
 | **Phase 13** | **Master Data & Reference-Data Foundation** | **CLOSED** | `audit/PHASE-13-VERIFICATION-REPORT.md` | `audit/verification/test_phase_13.js` | 2026-12-03 | Verified & Approved |
 | **Phase 14** | **Document & File Management Foundation** | **CLOSED** | `audit/PHASE-14-VERIFICATION-REPORT.md` | `audit/verification/test_phase_14.js` | 2026-12-04 | Verified & Approved |
-| **Phase 15** | **Configuration & Feature Registry** | **VERIFIED** | `audit/PHASE-15-VERIFICATION-REPORT.md` | `audit/verification/test_phase_15.js` | 2026-12-04 | Ready for Approval |
-| **Phase 16** | **Custom Fields & Customization Engine** | *PLANNED (Next)* | `audit/PHASE-16-VERIFICATION-REPORT.md` | `audit/verification/test_phase_16.js` | — | — |
-| **Phase 17** | **Workflow & Approval Engine Foundation** | *PLANNED* | `audit/PHASE-17-VERIFICATION-REPORT.md` | `audit/verification/test_phase_17.js` | — | — |
+| **Phase 15** | **Configuration & Feature Registry** | **CLOSED** | `audit/PHASE-15-VERIFICATION-REPORT.md` | `audit/verification/test_phase_15.js` | 2026-12-04 | Verified & Approved |
+| **Phase 16** | **Custom Fields & Customization Engine** | **VERIFIED** | `audit/PHASE-16-VERIFICATION-REPORT.md` | `audit/verification/test_phase_16.js` | 2026-12-05 | Ready for Approval |
+| **Phase 17** | **Workflow & Approval Engine Foundation** | *PLANNED (Next)* | `audit/PHASE-17-VERIFICATION-REPORT.md` | `audit/verification/test_phase_17.js` | — | — |
 | **Phase 18** | **Notification Engine** | *PLANNED* | `audit/PHASE-18-VERIFICATION-REPORT.md` | `audit/verification/test_phase_18.js` | — | — |
 | **Phase 19** | **Background Jobs & Asynchronous Work** | *PLANNED* | `audit/PHASE-19-VERIFICATION-REPORT.md` | `audit/verification/test_phase_19.js` | — | — |
 | **Phase 20+** | **Core Financials, Inventory, Sales, HR, Verticals** | *PLANNED* | — | — | — | — |
@@ -249,9 +249,23 @@
 
 ---
 
-## 18. What Needs to Be Done Next (Entering Phase 16: Custom Fields, Forms & Metadata-Driven Customization)
+## 18. Phase 16 Detailed Verification Checklist
 
-1. Cross-check `docs/PHASES.md` Phase 16 (`Dependencies: Phases 13 and 15`), `docs/11-CUSTOMIZATION-ENGINE.md` (custom field types, visibility, validation, sections/forms, formula safety), `docs/13-DATA-MODEL.md`, `docs/modules/23-MODULES-SPECIFICATION.md`, and `docs/PRD/Master_ERP_Web_Platform_PRD_100plus_pages.md` before designing Phase 16 schema and ADR-014.
-2. Create sequential SQL migration `0010` with `FORCE ROW LEVEL SECURITY` for custom field definitions (`field_type`, validation constraints, visibility/permission requirements, target entities such as `PRODUCT`, `CUSTOMER`, `SUPPLIER`, `DOCUMENT`), metadata-driven form layouts/sections, and safe tenant custom-field value storage (`custom_field_values`) without allowing code execution or bypassing RBAC.
-3. Implement backend validation/serialization hooks integrating cleanly with existing Phase 13 Master Data & Phase 14 Documents, filterable/searchable metadata queries, export compatibility, and schema-evolution/retention safeguards.
-4. Build reusable metadata-driven dynamic custom field renderer & admin Custom Fields Designer UI, add unit and live PostgreSQL integration tests, `audit/verification/test_phase_16.js`, and `audit/PHASE-16-VERIFICATION-REPORT.md`, then pass `verify:full` and `audit:deps`.
+| Deliverable | Status | Location |
+|---|---|---|
+| Architecture Decision Record (`ADR-014`) | Passed | `audit/adr/ADR-014-custom-fields-forms-and-metadata-customization.md` |
+| Database Schema Migration (`0010` + Down + `FORCE RLS`) | Passed | `database/migrations/0010_init_custom_fields_and_forms.sql`, `.down.sql` |
+| Shared Customization & Master Data Contracts + Permissions | Passed | `shared/constants/permissions.js`, `shared/contracts/customizationSchemas.js`, `shared/contracts/masterDataSchemas.js`, `shared/index.js` |
+| Zero-`eval` AST Formula Sandbox & 16 Typed Field Validators | Passed | `server/src/modules/customization/domain/sandbox.js`, `domain/validation.js` |
+| RLS Repository, Service, Routes, OpenAPI 3.1 & Master Data Hooks | Passed | `customization.repository.js`, `customization.service.js`, `customization.routes.js`, `index.js`, `masterData.service.js`, `openapi.js`, `app.js` |
+| Customization Studio, `CustomFieldsPanel` & Drawer Integration | Passed | `client/src/services/customizationService.js`, `CustomFieldsPanel.*`, `/customization` workspace, Products & Party drawers |
+| Unit Tests, Live PG Customization/RLS Suite, Gate & Report | Passed | `tests/unit/server/customizationEngine.test.js`, `customFieldsAndForms.test.js`, `audit/verification/test_phase_16.js`, `audit/PHASE-16-VERIFICATION-REPORT.md` |
+
+---
+
+## 19. What Needs to Be Done Next (Entering Phase 17: Workflow and Approval Engine Foundation)
+
+1. Review `docs/PHASES.md` Phase 17, `docs/modules/23-MODULES-SPECIFICATION.md`, `docs/11-CUSTOMIZATION-ENGINE.md`, `docs/13-DATA-MODEL.md`, `docs/26-USER-ROLES-PERMISSIONS-SPECIFICATION.md`, and `docs/PRD/Master_ERP_Web_Platform_PRD_100plus_pages.md` before drafting ADR-015 and Phase 17 database schema.
+2. Design sequential SQL migration `0011` with `FORCE ROW LEVEL SECURITY` for workflow definitions, state transitions, approval rules/steps, workflow instances, approval tasks, delegations, and immutable workflow history/audit linkage.
+3. Implement backend workflow state-machine evaluation, multi-step/role/amount-threshold approval routing, self-approval/sod guards, escalation/delegation handling, domain events, and OpenAPI 3.1 APIs.
+4. Build workflow management UI, add unit and live PostgreSQL integration tests plus `audit/verification/test_phase_17.js` and `audit/PHASE-17-VERIFICATION-REPORT.md`, then verify cleanly via `verify:full` and `audit:deps`.
