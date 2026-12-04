@@ -765,6 +765,78 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 201: { description: 'Next formatted document number allocated' } }
         }
+      },
+      '/customization/fields': {
+        get: {
+          summary: 'List tenant custom field definitions filtered by caller view permissions and scopes',
+          tags: ['Customization & Metadata Forms'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Authorized custom field definitions' } }
+        },
+        post: {
+          summary: 'Define typed custom field with validation rules, visibility permissions, and sandboxed formula checks',
+          tags: ['Customization & Metadata Forms'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            201: { description: 'Custom field defined' },
+            422: { description: 'Unsafe formula or schema validation failure' }
+          }
+        }
+      },
+      '/customization/fields/{id}': {
+        patch: {
+          summary: 'Update custom field metadata enforcing non-destructive schema evolution',
+          tags: ['Customization & Metadata Forms'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Custom field updated' },
+            422: { description: 'Incompatible type conversion rejected while saved data exists' }
+          }
+        }
+      },
+      '/customization/forms': {
+        get: {
+          summary: 'List metadata-driven form layouts and version snapshots',
+          tags: ['Customization & Metadata Forms'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Metadata form definitions' } }
+        },
+        post: {
+          summary: 'Create or publish new metadata form layout version referencing tenant fields',
+          tags: ['Customization & Metadata Forms'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Form version published' } }
+        }
+      },
+      '/customization/values/{entityType}/{entityId}': {
+        get: {
+          summary: 'Retrieve permission-filtered custom field values and evaluated formula fields for a record',
+          tags: ['Customization & Metadata Forms'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Visible custom values and layout metadata' } }
+        },
+        put: {
+          summary: 'Validate and save custom field values for an ERP entity record',
+          tags: ['Customization & Metadata Forms'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Custom field values persisted' } }
+        }
+      },
+      '/customization/search': {
+        get: {
+          summary: 'Search records by searchable, permission-authorized custom field values',
+          tags: ['Customization & Metadata Forms'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Matching entity IDs and field matches' } }
+        }
+      },
+      '/customization/export': {
+        get: {
+          summary: 'Export permission-filtered and CSV-injection-sanitized custom field datasets (JSON/CSV)',
+          tags: ['Customization & Metadata Forms'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Authorized custom field export' } }
+        }
       }
     }
   };
