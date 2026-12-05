@@ -283,3 +283,5 @@
 2. Design sequential SQL migration `0012` with `FORCE ROW LEVEL SECURITY` for notifications, recipients, notification templates, user channel preferences, delivery attempts/retries, and deduplication keys (`tenant_outbox_events` consumer linkage).
 3. Implement backend in-app notification inbox APIs, event subscription handlers, template rendering, channel adapters (when configured), deduplication, retry/failure tracking, and strict record-level authorization checks preventing cross-tenant or unauthorized leakage.
 4. Build notification preferences & in-app Notification Center UI, add unit and live PostgreSQL integration tests plus `audit/verification/test_phase_18.js` and `audit/PHASE-18-VERIFICATION-REPORT.md`, then pass `verify:full` and `audit:deps`.
+
+> **Phase 20 Milestone Reminder:** Keep pushing cleanly to `main` through Phases 18 and 19. Right before starting **Phase 20**, pause to remind and ask the user whether to adopt feature **branches, GitHub Pull Requests, and merges** going forward (and optionally check on `gh` CLI installation / repo rename if ready).
