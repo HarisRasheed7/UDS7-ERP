@@ -1,13 +1,18 @@
 'use strict';
 
-const { AUDIT_OUTCOMES, ERROR_CODES, PERMISSIONS } = require('@platform/shared');
+const { AUDIT_OUTCOMES, ERROR_CODES, HTTP_STATUS, PERMISSIONS } = require('@platform/shared');
 const { withTenantTransaction } = require('../../../database');
 const { getEffectivePermissions } = require('../../../authorization');
 const { recordAuditEvent } = require('../../../audit');
 const { TenantOutboxRunner } = require('../../../tenancy');
 const { executeIdempotent } = require('../../../middleware');
 const { assertOptimisticLock, formatEtag } = require('../../../utils/concurrency');
-const { BusinessRuleError, ForbiddenError, NotFoundError } = require('../../../utils/errors');
+const {
+  AppError,
+  BusinessRuleError,
+  ForbiddenError,
+  NotFoundError
+} = require('../../../utils/errors');
 const { evaluateConditionTree, validateWorkflowVersionSpec } = require('../domain/conditionEngine');
 const engine = require('../domain/engine');
 const repo = require('../infrastructure/repositories/workflow.repository');
@@ -1165,10 +1170,11 @@ async function decideApproval({
         pinnedVersion?.enforce_maker_checker !== false &&
         eligibleDel.delegator_user_id === instance.initiator_user_id
       ) {
-        throw new ForbiddenError(
-          'Delegation cannot bypass maker-checker: delegator initiated this workflow.',
-          ERROR_CODES.SOD_VIOLATION
-        );
+        throw new AppError({
+          statusCode: HTTP_STATUS.FORBIDDEN,
+          code: ERROR_CODES.SOD_VIOLATION,
+          message: 'Delegation cannot bypass maker-checker: delegator initiated this workflow.'
+        });
       }
       usedDelegation = eligibleDel;
     }
@@ -1429,10 +1435,12 @@ async function delegateApprovalRequest({ pool, tenantContext, requestId, payload
     );
 
     if (payload.delegateUserId === instance.initiator_user_id) {
-      throw new ForbiddenError(
-        'Cannot delegate an approval request back to the workflow initiator (maker-checker violation).',
-        ERROR_CODES.SOD_VIOLATION
-      );
+      throw new AppError({
+        statusCode: HTTP_STATUS.FORBIDDEN,
+        code: ERROR_CODES.SOD_VIOLATION,
+        message:
+          'Cannot delegate an approval request back to the workflow initiator (maker-checker violation).'
+      });
     }
 
     const updated = await repo.updateApprovalRequest(
