@@ -101,7 +101,7 @@ describe('Phase 12 Observability, Redaction, Categorization & Alerting', () => {
       category: ERROR_CATEGORIES.INTERNAL_FAULT,
       code: ERROR_CODES.INTERNAL_ERROR,
       statusCode: 500,
-      route: '/api/v1/failing?secret=123',
+      route: '/api/v1/failing?secret=SuperSecretTokenXYZ',
       method: 'POST',
       correlationId: 'corr_1',
       requestId: 'req_1'
@@ -121,6 +121,6 @@ describe('Phase 12 Observability, Redaction, Categorization & Alerting', () => {
     expect(summary.statusBuckets).toEqual({ '2xx': 1, '3xx': 0, '4xx': 1, '5xx': 1 });
     expect(summary.errorsByCategory[ERROR_CATEGORIES.INTERNAL_FAULT]).toBe(2);
     expect(summary.activeAlerts.some((a) => a.code === 'HIGH_INTERNAL_ERROR_RATE')).toBe(true);
-    expect(JSON.stringify(tracker.recentEvents)).not.toContain('123');
+    expect(JSON.stringify(tracker.recentEvents)).not.toContain('SuperSecretTokenXYZ');
   });
 });
