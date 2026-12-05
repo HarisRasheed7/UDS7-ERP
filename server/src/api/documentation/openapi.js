@@ -841,6 +841,160 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Authorized custom field export' } }
         }
+      },
+      '/workflows/definitions': {
+        get: {
+          summary: 'List tenant workflow definitions and published versions',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Workflow definitions list' } }
+        },
+        post: {
+          summary:
+            'Create workflow definition and initial version validating declarative condition ASTs and transition graph',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Workflow definition created' } }
+        }
+      },
+      '/workflows/definitions/{id}/versions/{versionId}/publish': {
+        post: {
+          summary:
+            'Publish workflow version for new instances while keeping in-progress instances pinned to their start version',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Workflow version published' } }
+        }
+      },
+      '/workflows/limits': {
+        get: {
+          summary: 'List role and user monetary approval authority limits',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Approval authority limits' } }
+        },
+        post: {
+          summary: 'Configure monetary approval authority threshold by role or user',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Approval limit configured' } }
+        }
+      },
+      '/workflows/delegations': {
+        get: {
+          summary: 'List time-bounded approval delegations',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Delegation list' } }
+        },
+        post: {
+          summary: 'Create time-bounded approval delegation without privilege escalation',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Delegation created' } }
+        }
+      },
+      '/workflows/instances': {
+        get: {
+          summary: 'List tenant workflow instances and current states',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Workflow instances' } }
+        },
+        post: {
+          summary: 'Start version-pinned workflow instance for a business record',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Workflow instance started' } }
+        }
+      },
+      '/workflows/instances/{id}/transition': {
+        post: {
+          summary:
+            'Execute guarded workflow state transition with optional Idempotency-Key and If-Match',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Transition executed or approval checkpoint initialized' },
+            422: { description: 'Condition or state transition rule blocked transition' }
+          }
+        }
+      },
+      '/workflows/instances/{id}/cancel': {
+        post: {
+          summary:
+            'Cancel or withdraw active workflow instance while preserving immutable audit history',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Workflow cancelled or withdrawn' } }
+        }
+      },
+      '/workflows/instances/{id}/migrate': {
+        post: {
+          summary: 'Explicitly migrate running workflow instance to a compatible published version',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Workflow instance migrated' } }
+        }
+      },
+      '/workflows/instances/{id}/override': {
+        post: {
+          summary:
+            'Restricted emergency administrative workflow override requiring elevated permission and reason',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Override applied and audited' } }
+        }
+      },
+      '/workflows/approvals': {
+        get: {
+          summary:
+            'Retrieve caller approval inbox including direct, role-based, and active delegated items',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Approval inbox requests' } }
+        }
+      },
+      '/workflows/approvals/{id}/decide': {
+        post: {
+          summary:
+            'Approve, reject, or return an approval request enforcing maker-checker, SoD, quorum, limits, and idempotency',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Approval decision recorded cleanly' },
+            403: { description: 'Maker-checker self-approval or authority limit violation' }
+          }
+        }
+      },
+      '/workflows/approvals/{id}/delegate': {
+        post: {
+          summary: 'Delegate pending approval checkpoint to an authorized active member',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Approval request delegated' } }
+        }
+      },
+      '/workflows/escalations/process': {
+        post: {
+          summary:
+            'Evaluate overdue pending SLA checkpoints and trigger configured escalation or timeout actions',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Escalation sweep summary' } }
+        }
+      },
+      '/workflows/gate/verify': {
+        post: {
+          summary:
+            'Fail-closed check confirming a record satisfies required workflow approval before protected mutation',
+          tags: ['Workflow & Approvals'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Workflow approval gate satisfied' },
+            422: { description: 'WORKFLOW_REQUIRED: approval gate blocked direct bypass' }
+          }
+        }
       }
     }
   };
