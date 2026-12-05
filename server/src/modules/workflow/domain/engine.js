@@ -1,7 +1,7 @@
 'use strict';
 
-const { ERROR_CODES } = require('@platform/shared');
-const { BusinessRuleError, ForbiddenError } = require('../../../utils/errors');
+const { ERROR_CODES, HTTP_STATUS } = require('@platform/shared');
+const { AppError, BusinessRuleError, ForbiddenError } = require('../../../utils/errors');
 const { evaluateConditionTree, resolveSafeFieldPath } = require('./conditionEngine');
 
 const OPEN_INSTANCE_STATUSES = new Set(['ACTIVE', 'PENDING_APPROVAL', 'RETURNED']);
@@ -262,10 +262,12 @@ function assertMakerCheckerAndNoDuplicate({
     );
 
     if (makerIds.has(actorUserId)) {
-      throw new ForbiddenError(
-        'Self-approval denied: maker-checker segregation forbids the creator or requester from approving their own workflow.',
-        ERROR_CODES.SOD_VIOLATION
-      );
+      throw new AppError({
+        statusCode: HTTP_STATUS.FORBIDDEN,
+        code: ERROR_CODES.SOD_VIOLATION,
+        message:
+          'Self-approval denied: maker-checker segregation forbids the creator or requester from approving their own workflow.'
+      });
     }
   }
 
@@ -282,10 +284,12 @@ function assertMakerCheckerAndNoDuplicate({
     );
 
     if (alreadyDecidedByActor) {
-      throw new ForbiddenError(
-        'Duplicate approval prevented: the same user cannot satisfy multiple independent approval steps in the same cycle.',
-        ERROR_CODES.SOD_VIOLATION
-      );
+      throw new AppError({
+        statusCode: HTTP_STATUS.FORBIDDEN,
+        code: ERROR_CODES.SOD_VIOLATION,
+        message:
+          'Duplicate approval prevented: the same user cannot satisfy multiple independent approval steps in the same cycle.'
+      });
     }
   }
 }
@@ -578,20 +582,22 @@ function assertRecordWorkflowGate({
   actionName = 'FINALIZE'
 }) {
   if (!instance) {
-    throw new BusinessRuleError(
-      `Direct action "${actionName}" blocked: no workflow approval record exists for this entity.`,
-      ERROR_CODES.WORKFLOW_REQUIRED
-    );
+    throw new AppError({
+      statusCode: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+      code: ERROR_CODES.WORKFLOW_REQUIRED,
+      message: `Direct action "${actionName}" blocked: no workflow approval record exists for this entity.`
+    });
   }
 
   const allowedStates = new Set((requiredStates || []).map((s) => String(s).toUpperCase()));
   const currentState = String(instance.current_state || '').toUpperCase();
 
   if (!allowedStates.has(currentState)) {
-    throw new BusinessRuleError(
-      `Direct action "${actionName}" blocked: record workflow is in state "${currentState}" (requires ${Array.from(allowedStates).join(', ')}).`,
-      ERROR_CODES.WORKFLOW_REQUIRED
-    );
+    throw new AppError({
+      statusCode: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+      code: ERROR_CODES.WORKFLOW_REQUIRED,
+      message: `Direct action "${actionName}" blocked: record workflow is in state "${currentState}" (requires ${Array.from(allowedStates).join(', ')}).`
+    });
   }
 
   const currentCycleOpen = (requests || []).filter(
@@ -605,10 +611,11 @@ function assertRecordWorkflowGate({
     instance.status === 'PENDING_APPROVAL' ||
     instance.status === 'REJECTED'
   ) {
-    throw new BusinessRuleError(
-      `Direct action "${actionName}" blocked: required workflow approvals are unsatisfied or rejected.`,
-      ERROR_CODES.WORKFLOW_REQUIRED
-    );
+    throw new AppError({
+      statusCode: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+      code: ERROR_CODES.WORKFLOW_REQUIRED,
+      message: `Direct action "${actionName}" blocked: required workflow approvals are unsatisfied or rejected.`
+    });
   }
 
   return true;
