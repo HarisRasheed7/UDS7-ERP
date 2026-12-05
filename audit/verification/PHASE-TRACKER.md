@@ -26,9 +26,9 @@
 | **Phase 13** | **Master Data & Reference-Data Foundation** | **CLOSED** | `audit/PHASE-13-VERIFICATION-REPORT.md` | `audit/verification/test_phase_13.js` | 2026-12-03 | Verified & Approved |
 | **Phase 14** | **Document & File Management Foundation** | **CLOSED** | `audit/PHASE-14-VERIFICATION-REPORT.md` | `audit/verification/test_phase_14.js` | 2026-12-04 | Verified & Approved |
 | **Phase 15** | **Configuration & Feature Registry** | **CLOSED** | `audit/PHASE-15-VERIFICATION-REPORT.md` | `audit/verification/test_phase_15.js` | 2026-12-04 | Verified & Approved |
-| **Phase 16** | **Custom Fields & Customization Engine** | **VERIFIED** | `audit/PHASE-16-VERIFICATION-REPORT.md` | `audit/verification/test_phase_16.js` | 2026-12-05 | Ready for Approval |
-| **Phase 17** | **Workflow & Approval Engine Foundation** | *PLANNED (Next)* | `audit/PHASE-17-VERIFICATION-REPORT.md` | `audit/verification/test_phase_17.js` | — | — |
-| **Phase 18** | **Notification Engine** | *PLANNED* | `audit/PHASE-18-VERIFICATION-REPORT.md` | `audit/verification/test_phase_18.js` | — | — |
+| **Phase 16** | **Custom Fields & Customization Engine** | **CLOSED** | `audit/PHASE-16-VERIFICATION-REPORT.md` | `audit/verification/test_phase_16.js` | 2026-12-05 | Verified & Approved |
+| **Phase 17** | **Workflow & Approval Engine Foundation** | **VERIFIED** | `audit/PHASE-17-VERIFICATION-REPORT.md` | `audit/verification/test_phase_17.js` | 2026-12-06 | Ready for Approval |
+| **Phase 18** | **Notification Engine** | *PLANNED (Next)* | `audit/PHASE-18-VERIFICATION-REPORT.md` | `audit/verification/test_phase_18.js` | — | — |
 | **Phase 19** | **Background Jobs & Asynchronous Work** | *PLANNED* | `audit/PHASE-19-VERIFICATION-REPORT.md` | `audit/verification/test_phase_19.js` | — | — |
 | **Phase 20+** | **Core Financials, Inventory, Sales, HR, Verticals** | *PLANNED* | — | — | — | — |
 
@@ -263,9 +263,23 @@
 
 ---
 
-## 19. What Needs to Be Done Next (Entering Phase 17: Workflow and Approval Engine Foundation)
+## 19. Phase 17 Detailed Verification Checklist
 
-1. Review `docs/PHASES.md` Phase 17, `docs/modules/23-MODULES-SPECIFICATION.md`, `docs/11-CUSTOMIZATION-ENGINE.md`, `docs/13-DATA-MODEL.md`, `docs/26-USER-ROLES-PERMISSIONS-SPECIFICATION.md`, and `docs/PRD/Master_ERP_Web_Platform_PRD_100plus_pages.md` before drafting ADR-015 and Phase 17 database schema.
-2. Design sequential SQL migration `0011` with `FORCE ROW LEVEL SECURITY` for workflow definitions, state transitions, approval rules/steps, workflow instances, approval tasks, delegations, and immutable workflow history/audit linkage.
-3. Implement backend workflow state-machine evaluation, multi-step/role/amount-threshold approval routing, self-approval/sod guards, escalation/delegation handling, domain events, and OpenAPI 3.1 APIs.
-4. Build workflow management UI, add unit and live PostgreSQL integration tests plus `audit/verification/test_phase_17.js` and `audit/PHASE-17-VERIFICATION-REPORT.md`, then verify cleanly via `verify:full` and `audit:deps`.
+| Deliverable | Status | Location |
+|---|---|---|
+| Architecture Decision Record (`ADR-015`) | Passed | `audit/adr/ADR-015-workflow-and-approval-engine-foundation.md` |
+| Database Schema Migration (`0011` + Down + `FORCE RLS` + Append-Only History) | Passed | `database/migrations/0011_init_workflow_and_approvals.sql`, `.down.sql` |
+| Shared Workflow & Approval Permissions + Zod Contracts | Passed | `shared/constants/permissions.js`, `shared/contracts/workflowSchemas.js`, `shared/index.js` |
+| Zero-`eval` Condition Engine, Quorum, Maker-Checker, Delegation, Limit & Gate Engine | Passed | `server/src/modules/workflow/domain/conditionEngine.js`, `domain/engine.js` |
+| Row-Locked RLS Repository, Service, Routes, OpenAPI 3.1 & Public Facade | Passed | `workflow.repository.js`, `workflow.service.js`, `workflow.routes.js`, `index.js`, `openapi.js`, `app.js` |
+| Workflow & Approvals Studio UI (`/workflows`, Inbox, Timeline Drawer, Delegations & Limits) | Passed | `client/src/services/workflowService.js`, `client/src/app/workflows/*`, navigation & route config |
+| Unit Tests, Live PG Non-Bypass/Concurrency/RLS Suite, Gate & Report | Passed | `tests/unit/server/workflowEngine.test.js`, `tests/integration/workflow/workflowEngine.test.js`, `audit/verification/test_phase_17.js`, `audit/PHASE-17-VERIFICATION-REPORT.md` |
+
+---
+
+## 20. What Needs to Be Done Next (Entering Phase 18: Notification Engine)
+
+1. Review `docs/PHASES.md` Phase 18, `docs/13-DATA-MODEL.md` (`82. NOTIFICATION MODEL`), `docs/12-WORKFLOW-APPROVAL-ENGINE.md` (`99–100`), `docs/26-USER-ROLES-PERMISSIONS-SPECIFICATION.md`, and `docs/PRD/Master_ERP_Web_Platform_PRD_100plus_pages.md` before drafting ADR-016 and Phase 18 database schema.
+2. Design sequential SQL migration `0012` with `FORCE ROW LEVEL SECURITY` for notifications, recipients, notification templates, user channel preferences, delivery attempts/retries, and deduplication keys (`tenant_outbox_events` consumer linkage).
+3. Implement backend in-app notification inbox APIs, event subscription handlers, template rendering, channel adapters (when configured), deduplication, retry/failure tracking, and strict record-level authorization checks preventing cross-tenant or unauthorized leakage.
+4. Build notification preferences & in-app Notification Center UI, add unit and live PostgreSQL integration tests plus `audit/verification/test_phase_18.js` and `audit/PHASE-18-VERIFICATION-REPORT.md`, then pass `verify:full` and `audit:deps`.
