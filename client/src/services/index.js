@@ -7,3 +7,4 @@ export * as masterDataService from './masterDataService';
 export * as documentService from './documentService';
 export * as configurationService from './configurationService';
 export * as customizationService from './customizationService';
+export * as workflowService from './workflowService';
