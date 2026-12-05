@@ -179,6 +179,20 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-workflows',
+        label: 'Workflow & Approvals',
+        href: '/workflows',
+        shortCode: 'WF',
+        description:
+          'Approval inbox, versioned state machines, maker-checker rules, delegations, and authority limits',
+        anyPermissions: [
+          PERMISSIONS.WORKFLOW_APPROVALS_VIEW,
+          PERMISSIONS.WORKFLOW_DEFINITIONS_VIEW,
+          PERMISSIONS.WORKFLOW_INSTANCES_VIEW
+        ],
+        requiresOrg: true
+      },
+      {
         id: 'nav-account-security',
         label: 'Account Security',
         href: '/settings/security',
