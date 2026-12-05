@@ -204,6 +204,20 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['customization.fields.view']
   },
   {
+    path: '/workflows',
+    title: 'Workflow & Approvals',
+    section: 'Administration',
+    description:
+      'Approval inbox, versioned workflow state machines, maker-checker rules, delegations, and authority limits.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: [
+      'workflow.approvals.view',
+      'workflow.definitions.view',
+      'workflow.instances.view'
+    ]
+  },
+  {
     path: '/login',
     title: 'Sign In',
     section: 'Authentication',
