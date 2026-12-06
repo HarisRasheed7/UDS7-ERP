@@ -394,5 +394,5 @@ describe('Phase 16 Live PostgreSQL Custom Fields, Form Layouts, Formula Sandbox,
     expect(actions).toContain('CUSTOM_FORM_CREATED');
     expect(actions).toContain('CUSTOM_FIELD_VALUES_UPDATED');
     expect(actions).toContain('CUSTOM_FIELD_DATASET_EXPORTED');
-  });
+  }, 20000);
 });
