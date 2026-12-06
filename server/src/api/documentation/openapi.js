@@ -995,6 +995,133 @@ function buildOpenApiSpec() {
             422: { description: 'WORKFLOW_REQUIRED: approval gate blocked direct bypass' }
           }
         }
+      },
+      '/notifications': {
+        get: {
+          summary: 'List authenticated user notifications scoped by active tenant and permissions',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated notifications inbox and unread count' } }
+        }
+      },
+      '/notifications/unread-count': {
+        get: {
+          summary: 'Fetch unread notification badge count for active user and organization',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Unread notification count' } }
+        }
+      },
+      '/notifications/stream': {
+        get: {
+          summary:
+            'Subscribe to real-time Server-Sent Events stream for live badge and notification alerts',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'SSE event stream' } }
+        }
+      },
+      '/notifications/{id}/read': {
+        post: {
+          summary: 'Mark single notification read cleanly for current recipient',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Notification marked read' } }
+        }
+      },
+      '/notifications/read-all': {
+        post: {
+          summary: 'Mark matching notifications read in bulk for current recipient',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Bulk notifications marked read' } }
+        }
+      },
+      '/notifications/{id}/dismiss': {
+        post: {
+          summary: 'Dismiss notification from active inbox without removing audit records',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Notification dismissed' } }
+        }
+      },
+      '/notification-preferences': {
+        get: {
+          summary: 'Retrieve current user notification channel preferences and quiet hours',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Channel preference rules' } }
+        },
+        put: {
+          summary: 'Upsert user category/channel notification preference and quiet hours',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Preference saved' } }
+        }
+      },
+      '/notification-templates': {
+        get: {
+          summary: 'List versioned tenant notification templates',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Notification templates' } }
+        },
+        post: {
+          summary: 'Publish versioned HTML-escaped notification template',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Template created' } }
+        }
+      },
+      '/notification-rules': {
+        get: {
+          summary: 'List event-driven notification trigger and cooldown rules',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Notification rules' } }
+        },
+        post: {
+          summary:
+            'Create notification trigger rule with cooldown and mandatory compliance policy flags',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Notification rule created' } }
+        }
+      },
+      '/notifications/dispatch': {
+        post: {
+          summary:
+            'Dispatch deduplicated, permission-filtered notifications across authorized recipients and configured channels',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Notification dispatched cleanly' } }
+        }
+      },
+      '/notifications/outbox/process': {
+        post: {
+          summary:
+            'Consume pending domain outbox events through notification trigger rules cleanly',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Outbox notifications generated' } }
+        }
+      },
+      '/notifications/deliveries/failures': {
+        get: {
+          summary:
+            'Inspect notification channel delivery statuses, failures, and dead-letter queue',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Delivery diagnostics' } }
+        }
+      },
+      '/notifications/deliveries/{id}/retry': {
+        post: {
+          summary: 'Retry failed or dead-letter channel delivery safely',
+          tags: ['Notification Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Delivery retry attempted' } }
+        }
       }
     }
   };
