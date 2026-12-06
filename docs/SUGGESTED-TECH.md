@@ -115,7 +115,17 @@ Per `docs/04-TECH-STACK.md` Sec. 42–48 and Sec. 51:
 
 ---
 
-## 6. Pre-Adoption Gate (Checklist Before Installing Any Package)
+## 6. Excluded Technologies & Why Selective Mixing Is Avoided
+
+| Excluded Tech | Spec & Policy Status | Engineering Rationale (Why Not Added Even Selectively) |
+|---|---|---|
+| **Bootstrap** | Rejected architecturally | Global CSS resets and classes (`.btn`, `.card`, `.table`, `.form-control`) collide with CSS Modules and our 10 dynamic themes (`tokens.css`), creating specificity wars without adding missing components. |
+| **Tailwind CSS** | Prohibited (`docs/04-TECH-STACK.md` Sec. 6, `03-coding-standards.md` Sec. 4, `policy:check`) | Mixing inline utility strings with CSS Modules fragments styling governance and duplicates token-backed layout utilities already provided in `workspace.module.css`. |
+| **TypeScript** | Excluded (`docs/04-TECH-STACK.md` Sec. 2, `03-coding-standards.md` Sec. 3, `policy:check`) | Partial `.ts`/`.tsx` adoption creates CJS/ESM boundary friction and extra build overhead without improving runtime validation; shared **Zod** schemas, **JSDoc** contracts, SQL constraints, and tests enforce stronger end-to-end safety. |
+
+---
+
+## 7. Pre-Adoption Gate (Checklist Before Installing Any Package)
 
 1. Confirm the active Phase actually requires the capability (prevent premature bloat).
 2. Verify permissive open-source licensing (`MIT`, `Apache-2.0`, `BSD`, `ISC`) compatible with commercial ERP distribution (`docs/04-TECH-STACK.md` Sec. 49).
