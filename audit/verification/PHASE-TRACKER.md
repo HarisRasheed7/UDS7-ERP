@@ -27,9 +27,9 @@
 | **Phase 14** | **Document & File Management Foundation** | **CLOSED** | `audit/PHASE-14-VERIFICATION-REPORT.md` | `audit/verification/test_phase_14.js` | 2026-12-04 | Verified & Approved |
 | **Phase 15** | **Configuration & Feature Registry** | **CLOSED** | `audit/PHASE-15-VERIFICATION-REPORT.md` | `audit/verification/test_phase_15.js` | 2026-12-04 | Verified & Approved |
 | **Phase 16** | **Custom Fields & Customization Engine** | **CLOSED** | `audit/PHASE-16-VERIFICATION-REPORT.md` | `audit/verification/test_phase_16.js` | 2026-12-05 | Verified & Approved |
-| **Phase 17** | **Workflow & Approval Engine Foundation** | **VERIFIED** | `audit/PHASE-17-VERIFICATION-REPORT.md` | `audit/verification/test_phase_17.js` | 2026-12-06 | Ready for Approval |
-| **Phase 18** | **Notification Engine** | *PLANNED (Next)* | `audit/PHASE-18-VERIFICATION-REPORT.md` | `audit/verification/test_phase_18.js` | — | — |
-| **Phase 19** | **Background Jobs & Asynchronous Work** | *PLANNED* | `audit/PHASE-19-VERIFICATION-REPORT.md` | `audit/verification/test_phase_19.js` | — | — |
+| **Phase 17** | **Workflow & Approval Engine Foundation** | **CLOSED** | `audit/PHASE-17-VERIFICATION-REPORT.md` | `audit/verification/test_phase_17.js` | 2026-12-06 | Verified & Approved |
+| **Phase 18** | **Notification Engine** | **VERIFIED** | `audit/PHASE-18-VERIFICATION-REPORT.md` | `audit/verification/test_phase_18.js` | 2026-12-07 | Ready for Approval |
+| **Phase 19** | **Background Jobs & Asynchronous Work** | *PLANNED (Next)* | `audit/PHASE-19-VERIFICATION-REPORT.md` | `audit/verification/test_phase_19.js` | — | — |
 | **Phase 20+** | **Core Financials, Inventory, Sales, HR, Verticals** | *PLANNED* | — | — | — | — |
 
 ---
@@ -277,11 +277,24 @@
 
 ---
 
-## 20. What Needs to Be Done Next (Entering Phase 18: Notification Engine)
+## 20. Phase 18 Detailed Verification Checklist
 
-1. Review `docs/PHASES.md` Phase 18, `docs/13-DATA-MODEL.md` (`82. NOTIFICATION MODEL`), `docs/12-WORKFLOW-APPROVAL-ENGINE.md` (`99–100`), `docs/26-USER-ROLES-PERMISSIONS-SPECIFICATION.md`, and `docs/PRD/Master_ERP_Web_Platform_PRD_100plus_pages.md` before drafting ADR-016 and Phase 18 database schema.
-2. Design sequential SQL migration `0012` with `FORCE ROW LEVEL SECURITY` for notifications, recipients, notification templates, user channel preferences, delivery attempts/retries, and deduplication keys (`tenant_outbox_events` consumer linkage).
-3. Implement backend in-app notification inbox APIs, event subscription handlers, template rendering, channel adapters (when configured), deduplication, retry/failure tracking, and strict record-level authorization checks preventing cross-tenant or unauthorized leakage.
-4. Build notification preferences & in-app Notification Center UI, add unit and live PostgreSQL integration tests plus `audit/verification/test_phase_18.js` and `audit/PHASE-18-VERIFICATION-REPORT.md`, then pass `verify:full` and `audit:deps`.
+| Requirement | Status | Verification Evidence |
+| :--- | :--- | :--- |
+| ADR-016 Notification Engine & Delivery Governance | Passed | `audit/adr/ADR-016-notification-engine-and-delivery-governance.md` (`63e7b28`) |
+| SQL Migration `0012` (`6` `FORCE RLS` Tables, Dedup Indexes & `7` Permissions) | Passed | `database/migrations/0012_init_notifications.sql`, `.down.sql` (`12` migrations verified in dev & test DBs) |
+| Shared Contracts & `NOTIFICATIONS_*` Permission Constants | Passed | `shared/constants/permissions.js`, `shared/contracts/notificationSchemas.js`, `shared/index.js` |
+| Backend Domain Engine, Templates, Channel Registry, SSE Broker & Outbox Integration | Passed | `server/src/modules/notifications/`, `server/src/app.js`, `server/src/api/documentation/openapi.js` |
+| Frontend Notification Center (`/notifications`) & TopBar Unread Badge | Passed | `client/src/services/notificationService.js`, `TopBar.jsx`, `client/src/app/notifications/page.jsx` |
+| Unit Tests (`3/3`), Live PG Non-Bypass/RLS/Retry Suite (`1/1`), `test_phase_18.js` (`25/25`), Full Gate & Report | Passed | `tests/unit/server/notificationEngine.test.js`, `tests/integration/notifications/notificationEngine.test.js`, `audit/verification/test_phase_18.js`, `audit/PHASE-18-VERIFICATION-REPORT.md` |
+
+---
+
+## 21. What Needs to Be Done Next (Entering Phase 19: Background Jobs and Asynchronous Work)
+
+1. Review `docs/PHASES.md` Phase 19 (`Background Jobs and Asynchronous Work`) and related reliability/scheduling/outbox architecture specifications before drafting the Phase 19 ADR and database schema.
+2. Design sequential SQL migration `0013` with `FORCE ROW LEVEL SECURITY` for durable job queues, scheduled/recurring job definitions, dead-letter tracking, concurrency/idempotency locks, and tenant-isolated execution state.
+3. Implement background worker runtime, job enqueueing/scheduling/retry/dead-letter services, worker health & job monitoring APIs, and strict RBAC/tenant isolation across job dispatch and administration.
+4. Build background job monitoring & administration UI (plus operational controls), add unit and live PostgreSQL integration tests alongside `audit/verification/test_phase_19.js` and `audit/PHASE-19-VERIFICATION-REPORT.md`, then pass `verify:full` and `audit:deps`.
 
 > **Phase 20 Milestone Reminder:** Keep pushing cleanly to `main` through Phases 18 and 19. Right before starting **Phase 20**, pause to remind and ask the user whether to adopt feature **branches, GitHub Pull Requests, and merges** going forward (and optionally check on `gh` CLI installation / repo rename if ready).
