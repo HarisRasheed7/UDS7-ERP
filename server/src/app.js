@@ -17,6 +17,7 @@ const { registerDocumentRoutes } = require('./modules/documents');
 const { registerConfigurationRoutes } = require('./modules/configuration');
 const { registerCustomizationRoutes } = require('./modules/customization');
 const { registerWorkflowRoutes } = require('./modules/workflow');
+const { registerNotificationRoutes } = require('./modules/notifications');
 const { TenantCache } = require('./tenancy');
 const { OperationalTelemetryTracker, registerResponseTelemetry } = require('./observability');
 const {
@@ -137,6 +138,12 @@ function createServerApp(options = {}) {
         config,
         pool: options.dbPool || null,
         tenantCache
+      });
+      await registerNotificationRoutes(v1, {
+        config,
+        pool: options.dbPool || null,
+        tenantCache,
+        notificationProviders: options.notificationProviders || null
       });
 
       if (typeof options.registerV1Routes === 'function') {
