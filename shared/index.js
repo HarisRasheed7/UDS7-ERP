@@ -21,6 +21,7 @@ const documentSchemas = require('./contracts/documentSchemas');
 const configurationSchemas = require('./contracts/configurationSchemas');
 const customizationSchemas = require('./contracts/customizationSchemas');
 const workflowSchemas = require('./contracts/workflowSchemas');
+const notificationSchemas = require('./contracts/notificationSchemas');
 
 module.exports = {
   HTTP_STATUS,
@@ -41,5 +42,6 @@ module.exports = {
   ...documentSchemas,
   ...configurationSchemas,
   ...customizationSchemas,
-  ...workflowSchemas
+  ...workflowSchemas,
+  ...notificationSchemas
 };
