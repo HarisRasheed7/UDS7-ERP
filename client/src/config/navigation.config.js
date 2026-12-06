@@ -193,6 +193,16 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-notifications',
+        label: 'Notifications',
+        href: '/notifications',
+        shortCode: 'NT',
+        description:
+          'In-app Notification Center, preferences, quiet hours, templates, rules, and delivery diagnostics',
+        anyPermissions: [PERMISSIONS.NOTIFICATIONS_INBOX_VIEW],
+        requiresOrg: true
+      },
+      {
         id: 'nav-account-security',
         label: 'Account Security',
         href: '/settings/security',
