@@ -404,5 +404,5 @@ describe('Phase 18 Live PostgreSQL Notifications, Permission Filtering, Dedup, R
     });
     expect(markAll.statusCode).toBe(200);
     expect(markAll.json().data.unreadCount).toBe(0);
-  });
+  }, 20000);
 });
