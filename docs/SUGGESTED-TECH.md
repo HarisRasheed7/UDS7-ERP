@@ -1,12 +1,12 @@
 # Suggested Technology Additions & Companion Stack Reference
 
-**Document Purpose:** Curated reference of recommended packages, infrastructure tools, and optional companion sidecar languages tailored for upcoming ERP phases without violating the non-negotiable architectural principles in `docs/04-TECH-STACK.md`.
+**Document Purpose:** Curated roadmap of high-impact frontend, backend, data, UX, DevOps, and companion sidecar technologies designed to make this ERP platform **enterprise-heavy in capability**, **fast and easy to use/maintain**, and **100% compliant** with `docs/04-TECH-STACK.md`.
 
 > **Non-Negotiable Core Rules (`docs/04-TECH-STACK.md` Sec. 2, 6, 16 & 52):**
 > - The core platform uses **pure JavaScript** across backend, frontend, and shared packages (**TypeScript is excluded**).
 > - Styling uses **custom CSS, CSS Modules, and CSS design tokens** (**Tailwind CSS is prohibited**).
 > - The authoritative core backend remains **Node.js + Fastify + PostgreSQL** (`pg` with `FORCE ROW LEVEL SECURITY` and `NUMERIC(20, 4)` / `decimal.js` precision).
-> - Add new dependencies **only when the corresponding phase arrives** (`docs/04-TECH-STACK.md` Sec. 50 & 52), verifying license compatibility, bundle size, maintenance health, and zero high/critical vulnerabilities (`npm run audit:deps`).
+> - Add packages **incrementally when the matching phase starts** (`docs/04-TECH-STACK.md` Sec. 50 & 52), verifying permissive open-source licenses and zero high/critical vulnerabilities (`npm run audit:deps`).
 
 ---
 
@@ -26,63 +26,89 @@
 
 ## 2. Recommended Backend Packages (`@platform/server`)
 
-Introduce incrementally as their corresponding roadmap phases are executed:
-
-### Phase 18 — Notification Engine & Real-Time Inbox
-- **`nodemailer`** — Open-source SMTP/email transport adapter for password resets, approval requests, overdue reminders, and invoice dispatches (paired with email template rendering and outbox deduplication).
-- **`@fastify/websocket`** *(or built-in HTTP **Server-Sent Events**)* — Real-time unread notification badge updates and workflow inbox notifications without polling.
-- **`web-push`** *(optional, only when browser push channel is enabled)* — VAPID-authenticated browser push alerts.
+### Phase 18 — Notification Engine, Email & Real-Time Inbox
+- **`nodemailer`** — Standard MIT-licensed SMTP/email transport adapter for approval reminders, password resets, security alerts, and invoice dispatches.
+- **`mjml`** *(or structured HTML templates + CSS inlining)* — Renders rock-solid responsive HTML emails compatible across Gmail, Outlook, and mobile mail apps.
+- **`@fastify/websocket`** *(or built-in HTTP **Server-Sent Events**)* — Real-time unread notification badge counts, live workflow status changes, and background job progress.
+- **`web-push`** *(optional when browser push channel is enabled)* — VAPID-signed browser push notifications.
+- **Local Dev Email Catcher:** **Mailpit** container (`docker-compose`) so emails are inspected locally in milliseconds with zero paid SMTP keys.
 
 ### Phase 19 — Background Jobs, Scheduling & Queues
-- **`ioredis` + `bullmq`** *(aligned with `docs/04-TECH-STACK.md` Sec. 21–22)* — Reliable Redis-backed job queues supporting exponential backoff retries, delayed SLA/escalation timers, dead-letter inspection, cron jobs, and idempotent workers.
+- **`ioredis` + `bullmq`** *(recommended in `docs/04-TECH-STACK.md` Sec. 21–22)* — Reliable Redis-backed job queues supporting retries with exponential backoff, delayed SLA escalation timers, cron jobs, concurrency controls, and dead-letter queues.
 
 ### Production File Storage & Media (Phase 14 S3 Adapter)
 - **`@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`** — Pluggable adapter behind the Document Storage abstraction connecting transparently to **MinIO** (self-hosted), AWS S3, or Cloudflare R2.
 
-### Invoicing, Statements, Bulk Imports & Warehousing (Sales / Finance / Inventory)
-- **`pdfkit`** *(or **Playwright HTML-to-PDF**)* — Branded printable invoices, purchase orders, payment receipts, payslips, and financial statements.
-- **`exceljs`** — Memory-safe Excel (`.xlsx`) generation and parsing for Chart of Accounts, Stock Takes, Master Data imports, and Payroll runs.
-- **`csv-parse` + `csv-stringify`** — Streaming large CSV import/export pipelines cleanly paired with `sanitizeCsvCell` formula-injection guards.
-- **`qrcode`** *(or **`bwip-js`**)* — QR codes and 1D/2D barcodes for POS receipts, bin/warehouse labels, asset tags, and MFA authenticator setup.
+### Invoicing, Reporting PDFs, Bulk Imports & Warehouse Labels
+- **Playwright HTML-to-PDF** *(plus lightweight **`pdfkit`** for streaming tabular PDFs)* — Pixel-accurate multi-page invoices, purchase orders, financial statements, payslips, and RTL/multi-language templates straight from HTML + `tokens.css`.
+- **`exceljs`** — Memory-safe Excel (`.xlsx`) generation and parsing for Chart of Accounts, Inventory counts, Master Data bulk imports, and Payroll registers.
+- **`csv-parse` + `csv-stringify`** — High-speed streaming CSV import/export pipelines cleanly paired with `sanitizeCsvCell` CSV-injection escaping.
+- **`qrcode` + `bwip-js`** — QR codes (ZATCA/e-invoicing, TOTP MFA, verification links) and 1D/2D barcodes (Code128, EAN-13, UPC) for POS & warehouse bin labels.
 
-### API Explorer, Monitoring & Telemetry
-- **`@fastify/swagger` + `@fastify/swagger-ui`** *(or Scalar API reference)* — Interactive API docs portal served from our OpenAPI 3.1 contract (`server/src/api/documentation/openapi.js`).
-- **`@opentelemetry/sdk-node` + `@opentelemetry/auto-instrumentations-node`** — Distributed trace context propagation aligned with our correlation IDs (`Prometheus` / `Grafana` / `Loki` readiness).
+### Security, Sanitization, SSO & Integrations (Phase 71+)
+- **`isomorphic-dompurify`** — Strict server/client HTML sanitization whenever rich notes, email templates, or knowledge-base content is saved or rendered (`docs/15-OFFLINE-SYNC.md` Sec. 58 XSS safety).
+- **`openid-client`** — Enterprise OIDC / SSO integration for corporate identity providers (Okta, Microsoft Entra ID, Google Workspace) when Phase 71+ SSO is added.
+
+### Interactive API Portal & Distributed Observability
+- **`@fastify/swagger` + `@scalar/fastify-api-reference`** *(or **`@fastify/swagger-ui`**)* — Interactive API docs portal served directly from our OpenAPI 3.1 contract (`server/src/api/documentation/openapi.js`).
+- **`@opentelemetry/sdk-node` + `@opentelemetry/auto-instrumentations-node`** — Distributed tracing aligned with our request/correlation IDs (`Prometheus` / `Grafana` / `Loki` readiness).
 
 ---
 
-## 3. Recommended Frontend & E2E Testing Packages (`@platform/client` & Workspace)
+## 3. Recommended Frontend & UX Power Packages (`@platform/client` & Workspace)
 
-- **Icons & Accessible Primitives (`docs/04-TECH-STACK.md` Sec. 8–9):**
-  - **`lucide-react`** — Crisp, consistent MIT-licensed SVG icon system pairing cleanly with CSS Modules.
-  - **`@radix-ui/react-dialog`, `@radix-ui/react-dropdown-menu`, `@radix-ui/react-popover`** — Unstyled WAI-ARIA headless keyboard-accessible primitives styled via our design tokens.
-- **Enterprise State, Data Tables & Multi-Line Forms (`docs/04-TECH-STACK.md` Sec. 12–14 & 51):**
-  - **`@tanstack/react-query`** — Client request caching, background revalidation, and optimistic mutations.
-  - **`@tanstack/react-table`** — Column sorting, resizing, pinning, and virtualization for large accounting ledgers and inventory grids.
-  - **`react-hook-form` + `@hookform/resolvers`** — High-performance dynamic invoice/journal forms integrated directly with `@platform/shared` Zod contracts.
-- **BI Dashboards & Analytics Charts (`docs/04-TECH-STACK.md` Sec. 30 & 51):**
-  - **`echarts`** *(or **`recharts`**)* — Cashflow trends, AP/AR aging, sales pipelines, and executive command-center visualizations.
-- **Browser End-to-End Testing:**
-  - **`@playwright/test`** — Cross-browser E2E automation covering auth/MFA, org switching, approval workflows, POS offline recovery, and financial scenarios.
+All frontend additions work seamlessly with **plain JavaScript**, **CSS Modules**, and **`tokens.css`** (zero TypeScript or Tailwind required):
+
+### Visual Design, Icons & Headless Accessible UI (`docs/04-TECH-STACK.md` Sec. 8–9)
+- **`lucide-react`** — Crisp, consistent MIT SVG icon set (`docs/04-TECH-STACK.md` Sec. 9).
+- **`@radix-ui/react-dialog`, `@radix-ui/react-dropdown-menu`, `@radix-ui/react-popover`, `@radix-ui/react-tooltip`** — Unstyled WAI-ARIA headless keyboard/focus-managed primitives styled cleanly with our CSS design tokens.
+
+### Enterprise Workflow Designer, Drag-and-Drop & Command Palette
+- **`@xyflow/react`** *(React Flow)* — Visual drag-and-drop workflow designer, approval step mapper, and interactive Organization / Subsidiary tree explorer (Phase 17+).
+- **`@dnd-kit/core` + `@dnd-kit/sortable`** — Smooth accessible drag-and-drop for Custom Form Section/Field ordering (Phase 16 UI enhancement), Project/Helpdesk Kanban boards, and configurable Dashboard cards.
+- **`cmdk`** — Unstyled fast command palette upgrading **Phase 20** (`Ctrl+K` / universal jump search across records, modules, and quick actions).
+
+### High-Scale Data Fetching, Tables, Forms & Client State (`docs/04-TECH-STACK.md` Sec. 12–14)
+- **`@tanstack/react-query`** — Request deduplication, background revalidation, cache invalidation, and optimistic UI updates.
+- **`zustand`** *(for scoped UI-only workspace state)* — Multi-tab open drafts, POS cart session state, and split-pane preferences cleanly separated from server/RBAC state.
+- **`@tanstack/react-table` + `@tanstack/react-virtual`** — High-row-count financial ledgers, general journal entries, stock movements, and sortable/resizable/pinned columns without UI lag.
+- **`react-hook-form` + `@hookform/resolvers`** — Fast multi-line ERP voucher, invoice, and purchase order forms validated seamlessly via our existing `@platform/shared` **Zod** schemas.
+
+### Rich Authoring, Localization, Timezones & Analytics Charts
+- **`@tiptap/react` + `@tiptap/starter-kit`** — Clean extensible rich-text editor for notification templates, terms & conditions, contracts, and helpdesk/project notes.
+- **`date-fns` + `@date-fns/tz`** *(or **`luxon`**)* — Accurate fiscal calendar math, multi-timezone audit timestamps, and SLA deadline countdowns.
+- **`next-intl`** *(or **`i18next` + `react-i18next`**)* — Multi-language localization and locale-aware number/currency formatting across organizations (`docs/00-MASTER-INSTRUCTIONS.md` Sec. 2).
+- **`echarts`** *(or **`recharts`**)* — Cashflow charts, AP/AR aging, sales/inventory funnels, and executive Command Center dashboards (`docs/04-TECH-STACK.md` Sec. 30).
+
+### Offline Mode, IndexedDB & PWA Readiness (Phases 73–74)
+- **`idb`** — Clean, tiny Promise-based IndexedDB wrapper for offline POS baskets, warehouse cycle counts, and queued mutations.
+- **`@serwist/next`** — Modern Next.js App Router service worker support for installable PWA shell and safe static asset caching.
+
+### Testing, Accessibility & Seed Productivity
+- **`@playwright/test`** — Full browser E2E testing across auth/MFA, org switching, approvals, accounting, and offline recovery.
+- **`@axe-core/playwright`** — Automated WCAG accessibility compliance scans against rendered Next.js pages (`docs/11` Accessibility alignment).
+- **`@testing-library/react` + `@testing-library/jest-dom`** — Fast component-level behavioral tests inside Vitest.
+- **`@faker-js/faker`** — Realistic multi-organization sample data generators for stress testing and demos.
 
 ---
 
 ## 4. Recommended Companion Sidecar Languages (Optional Future Extensions)
 
-Keep the **authoritative ERP transaction core 100% Node.js + PostgreSQL**, and use separate lightweight HTTP/queue sidecars only when a specialized workload justifies another runtime:
+Keep the **authoritative ERP core 100% Node.js + PostgreSQL**, and add standalone HTTP/queue sidecars only when a specialized workload gains clear measurable value:
 
 | Companion Language | Best ERP Workloads | Integration Pattern | When to Consider |
 |---|---|---|---|
-| **Go (Golang)** | High-throughput webhook dispatcher, PDF/media streaming proxy, POS edge-sync relay, custom Prometheus telemetry exporters | Standalone stateless Docker container communicating via Fastify REST/queue | High-volume multi-tenant concurrency or heavy network I/O |
-| **Python (`FastAPI`)** | Document OCR (`Tesseract`/`PaddleOCR`), invoice extraction, demand/cashflow forecasting, anomaly detection (`pandas`/`scikit-learn`) | Isolated AI sidecar behind our **AI Gateway** (`docs/18-AI-AUTOMATION.md`) | **Phase 75–76** AI/OCR & predictive analytics (always optional with non-AI fallback) |
-| **Rust** | Ultra-fast heavy cryptographic signing, large-scale indexing, or CPU-bound rendering kernels | Native helper / small sidecar binary only if Node.js profiling shows a real CPU bottleneck | Only if empirical benchmarks prove Node.js/Go insufficient |
+| **Go (Golang)** | High-throughput webhook relay, large file/PDF proxy, POS edge-sync gateway, custom telemetry exporters | Stateless Docker container talking to Fastify REST/Redis queues | High-volume multi-tenant concurrency or heavy network I/O |
+| **Python (`FastAPI`)** | Document OCR (`Tesseract`/`PaddleOCR`), invoice line-item extraction, demand/cashflow forecasting, expense anomaly detection (`pandas`/`scikit-learn`) | Isolated AI sidecar behind our **AI Gateway** (`docs/18-AI-AUTOMATION.md`) | **Phase 75–76** AI/OCR & predictive intelligence (optional, non-blocking) |
+| **Rust** | Extreme CPU-bound cryptography, custom high-speed indexing, or native binary codecs | Small helper/sidecar only when profiling reveals a real CPU ceiling | Only if empirical benchmarks prove Node.js/Go insufficient |
 
 ---
 
-## 5. Planned Infrastructure, DevOps & Ecosystem Stack
+## 5. Planned Search, Infrastructure & DevOps Ecosystem
 
 Per `docs/04-TECH-STACK.md` Sec. 42–48 and Sec. 51:
-- **Containers & Local Orchestration:** **Docker** + Docker Compose (`PostgreSQL`, `Redis`, `MinIO`, `client`, `server`).
+- **Search Progression (Phase 20+):** Start with zero-extra-infra **PostgreSQL Full-Text Search (`tsvector`) + `pg_trgm` GIN indexes** for instant cross-entity search; add **Meilisearch** or **Typesense** sidecar if catalog/document volume crosses hundreds of thousands of records per tenant.
+- **Containers & Local DX:** **Docker + Docker Compose** bundling `PostgreSQL 16`, `Redis`, `MinIO` (S3), and `Mailpit` (SMTP UI) so any developer runs the complete enterprise environment with one command.
 - **Reverse Proxy / TLS Termination:** **Nginx**, **Caddy**, or **Traefik**.
 - **Observability & Error Tracking:** **OpenTelemetry** + **Prometheus** + **Grafana** + **Loki** + self-hosted **Sentry** (with strict secret/PII redaction).
 - **Future Mobile Client (Phase 77+):** **React Native** reusing our `/api/v1` REST APIs and `@platform/shared` contracts.
@@ -91,7 +117,7 @@ Per `docs/04-TECH-STACK.md` Sec. 42–48 and Sec. 51:
 
 ## 6. Pre-Adoption Gate (Checklist Before Installing Any Package)
 
-1. Confirm the active Phase actually requires the capability (no speculative bloat).
-2. Verify permissive open-source licensing (MIT, Apache-2.0, BSD, ISC) compatible with commercial distribution (`04-TECH-STACK.md` Sec. 49).
-3. Ensure zero TypeScript-only build lock-in and zero Tailwind CSS dependency.
-4. Run `npm run verify:full` and `npm run audit:deps` (`0` high/critical vulnerabilities) immediately after installation.
+1. Confirm the active Phase actually requires the capability (prevent premature bloat).
+2. Verify permissive open-source licensing (`MIT`, `Apache-2.0`, `BSD`, `ISC`) compatible with commercial ERP distribution (`docs/04-TECH-STACK.md` Sec. 49).
+3. Confirm zero TypeScript compilation requirement for consumers and zero Tailwind CSS dependency.
+4. Run `npm run verify:full` and `npm run audit:deps` (`0` high/critical vulnerabilities) cleanly immediately after installation.
