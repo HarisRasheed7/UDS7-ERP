@@ -218,6 +218,16 @@ export const ROUTE_CATALOG = Object.freeze([
     ]
   },
   {
+    path: '/notifications',
+    title: 'Notifications & Alerts',
+    section: 'Administration',
+    description:
+      'In-app Notification Center, category/channel preferences, templates, event rules, and delivery failure retries.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['notifications.inbox.view']
+  },
+  {
     path: '/login',
     title: 'Sign In',
     section: 'Authentication',
