@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { useAuth } from '../../hooks/useAuth';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useOfflineStatus } from '../../hooks/useOfflineStatus';
 import { useOrganization } from '../../hooks/useOrganization';
 import { useTheme } from '../../hooks/useTheme';
+import { getUnreadCount } from '../../services/notificationService';
 import styles from './AppShell.module.css';
 
 export function TopBar({ onToggleMobileNav, onOpenCommandPalette }) {
@@ -28,6 +29,27 @@ export function TopBar({ onToggleMobileNav, onOpenCommandPalette }) {
     useTheme();
   const { success, error: notifyError } = useNotifications();
   const [switchingOrg, setSwitchingOrg] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    async function syncUnread() {
+      if (!isAuthenticated || !activeOrganization?.id) {
+        if (active) setUnreadCount(0);
+        return;
+      }
+      try {
+        const res = await getUnreadCount();
+        if (active) setUnreadCount(res.data?.unreadCount || 0);
+      } catch {
+        // Ignore gracefully when notification view permission or offline state blocks count
+      }
+    }
+    syncUnread();
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, activeOrganization?.id]);
 
   async function handleOrganizationChange(event) {
     const nextOrgId = event.target.value;
@@ -206,6 +228,16 @@ export function TopBar({ onToggleMobileNav, onOpenCommandPalette }) {
 
         {isAuthenticated ? (
           <>
+            <Link
+              href="/notifications"
+              className={styles.notifBellLink}
+              aria-label="Open Notifications Center"
+            >
+              <span>Alerts</span>
+              {unreadCount > 0 ? (
+                <span className={styles.notifCountBadge}>{unreadCount}</span>
+              ) : null}
+            </Link>
             <Link href="/settings/security" className={styles.userChip}>
               {user?.fullName || user?.email || 'Account'}
             </Link>
