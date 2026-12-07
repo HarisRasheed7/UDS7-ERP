@@ -203,6 +203,16 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-jobs',
+        label: 'Background Jobs',
+        href: '/jobs',
+        shortCode: 'JB',
+        description:
+          'Async queues, recurring job schedules, retries/backoff, effect ledger, and dead-letter recovery',
+        anyPermissions: [PERMISSIONS.JOBS_QUEUE_VIEW],
+        requiresOrg: true
+      },
+      {
         id: 'nav-account-security',
         label: 'Account Security',
         href: '/settings/security',

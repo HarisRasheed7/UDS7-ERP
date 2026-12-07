@@ -20,6 +20,7 @@ const SEGMENT_LABELS = Object.freeze({
   customization: 'Custom Fields & Forms',
   workflows: 'Workflow & Approvals',
   notifications: 'Notifications & Alerts',
+  jobs: 'Background Jobs & Workers',
   finance: 'Finance & Accounting',
   inventory: 'Inventory & Stock',
   procurement: 'Purchasing & Orders'

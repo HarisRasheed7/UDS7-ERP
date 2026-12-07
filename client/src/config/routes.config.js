@@ -228,6 +228,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['notifications.inbox.view']
   },
   {
+    path: '/jobs',
+    title: 'Background Jobs & Workers',
+    section: 'Administration',
+    description:
+      'Asynchronous job queues, recurring schedules, retry/backoff policies, idempotency locks, and dead-letter recovery.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['jobs.queue.view']
+  },
+  {
     path: '/login',
     title: 'Sign In',
     section: 'Authentication',
