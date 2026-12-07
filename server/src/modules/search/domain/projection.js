@@ -1,0 +1,384 @@
+'use strict';
+
+const { PERMISSIONS } = require('@platform/shared');
+
+function sanitizeActionUrl(url, fallback = '/') {
+  const candidate = typeof url === 'string' ? url.trim() : '';
+  if (!candidate || !candidate.startsWith('/') || candidate.startsWith('//')) {
+    return fallback;
+  }
+  return candidate.slice(0, 300);
+}
+
+function clamp(text, maxLen = 250) {
+  if (text === null || text === undefined) return null;
+  const cleaned = String(text).replace(/\s+/g, ' ').trim();
+  if (!cleaned) return null;
+  return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen - 3)}...` : cleaned;
+}
+
+function buildProductProjection(row) {
+  // Never expose standard_cost / cost_override in shared search text or metadata
+  return {
+    entityType: 'PRODUCT',
+    entityId: row.id,
+    companyId: row.company_id || null,
+    branchId: row.branch_id || null,
+    ownerUserId: row.created_by || null,
+    title: clamp(row.name, 255) || row.sku,
+    subtitle: clamp(`${row.sku} · ${row.product_type || 'PRODUCT'} · ${row.status}`, 300),
+    identifier: clamp(row.sku, 120),
+    category: clamp(row.product_type || 'PRODUCT', 80),
+    status: row.status || 'ACTIVE',
+    searchableText:
+      clamp(
+        [row.sku, row.name, row.product_type, row.description].filter(Boolean).join(' '),
+        2000
+      ) || '',
+    requiredPermission: PERMISSIONS.PRODUCTS_CATALOG_VIEW,
+    sensitivityLevel: 'NORMAL',
+    actionUrl: sanitizeActionUrl('/master-data/products'),
+    metadata: {
+      sku: row.sku,
+      productType: row.product_type || null,
+      currencyCode: row.currency_code || 'USD'
+    },
+    entityUpdatedAt: row.updated_at || new Date()
+  };
+}
+
+function buildCustomerProjection(row) {
+  return {
+    entityType: 'CUSTOMER',
+    entityId: row.id,
+    companyId: row.company_id || null,
+    branchId: row.branch_id || null,
+    ownerUserId: row.created_by || null,
+    title: clamp(row.name, 255) || row.customer_code,
+    subtitle: clamp(
+      `${row.customer_code} · ${row.customer_group || row.customer_type || 'CUSTOMER'}`,
+      300
+    ),
+    identifier: clamp(row.customer_code, 120),
+    category: clamp(row.customer_group || row.customer_type || 'CUSTOMER', 80),
+    status: row.status || 'ACTIVE',
+    searchableText:
+      clamp(
+        [row.customer_code, row.name, row.customer_group, row.email].filter(Boolean).join(' '),
+        2000
+      ) || '',
+    requiredPermission: PERMISSIONS.CUSTOMERS_PROFILE_VIEW,
+    sensitivityLevel: 'NORMAL',
+    actionUrl: sanitizeActionUrl('/master-data/customers'),
+    metadata: {
+      customerCode: row.customer_code,
+      customerType: row.customer_type || null
+    },
+    entityUpdatedAt: row.updated_at || new Date()
+  };
+}
+
+function buildSupplierProjection(row) {
+  return {
+    entityType: 'SUPPLIER',
+    entityId: row.id,
+    companyId: row.company_id || null,
+    branchId: row.branch_id || null,
+    ownerUserId: row.created_by || null,
+    title: clamp(row.name, 255) || row.supplier_code,
+    subtitle: clamp(
+      `${row.supplier_code} · ${row.supplier_category || row.supplier_type || 'SUPPLIER'}`,
+      300
+    ),
+    identifier: clamp(row.supplier_code, 120),
+    category: clamp(row.supplier_category || row.supplier_type || 'SUPPLIER', 80),
+    status: row.status || 'ACTIVE',
+    searchableText:
+      clamp(
+        [row.supplier_code, row.name, row.supplier_category, row.email].filter(Boolean).join(' '),
+        2000
+      ) || '',
+    requiredPermission: PERMISSIONS.SUPPLIERS_PROFILE_VIEW,
+    sensitivityLevel: 'NORMAL',
+    actionUrl: sanitizeActionUrl('/master-data/suppliers'),
+    metadata: {
+      supplierCode: row.supplier_code,
+      supplierType: row.supplier_type || null
+    },
+    entityUpdatedAt: row.updated_at || new Date()
+  };
+}
+
+function buildDocumentProjection(row) {
+  const isRestricted = row.visibility_scope === 'RESTRICTED' || row.scan_status === 'QUARANTINED';
+  const tags = Array.isArray(row.tags) ? row.tags : [];
+
+  return {
+    entityType: 'DOCUMENT',
+    entityId: row.id,
+    companyId: row.company_id || null,
+    branchId: row.branch_id || null,
+    ownerUserId: row.uploaded_by || null,
+    title: clamp(row.title, 255) || clamp(row.original_filename, 255) || 'Document',
+    subtitle: clamp(
+      isRestricted
+        ? `${row.category || 'GENERAL'} · Restricted Access`
+        : `${row.original_filename || ''} · ${row.category || 'GENERAL'}`,
+      300
+    ),
+    identifier: clamp(row.original_filename, 120),
+    category: clamp(row.category || 'GENERAL', 80),
+    status: row.status || 'ACTIVE',
+    searchableText:
+      clamp(
+        isRestricted
+          ? [row.title, row.category].filter(Boolean).join(' ')
+          : [row.title, row.original_filename, row.category, row.description, ...tags]
+              .filter(Boolean)
+              .join(' '),
+        2000
+      ) || '',
+    requiredPermission: isRestricted
+      ? PERMISSIONS.DOCUMENTS_ADMIN_MANAGE
+      : PERMISSIONS.DOCUMENTS_FILE_VIEW,
+    sensitivityLevel: isRestricted ? 'RESTRICTED' : 'NORMAL',
+    actionUrl: sanitizeActionUrl('/documents'),
+    metadata: {
+      category: row.category || 'GENERAL',
+      visibilityScope: row.visibility_scope || 'ORGANIZATION',
+      scanStatus: row.scan_status || 'PENDING'
+    },
+    entityUpdatedAt: row.updated_at || new Date()
+  };
+}
+
+function buildWorkflowDefinitionProjection(row) {
+  return {
+    entityType: 'WORKFLOW_DEFINITION',
+    entityId: row.id,
+    companyId: row.company_id || null,
+    branchId: row.branch_id || null,
+    ownerUserId: row.created_by || null,
+    title: clamp(row.name, 255) || row.code,
+    subtitle: clamp(`${row.code} · ${row.entity_type || 'WORKFLOW'}`, 300),
+    identifier: clamp(row.code, 120),
+    category: clamp(row.entity_type || 'WORKFLOW', 80),
+    status: row.status || 'ACTIVE',
+    searchableText:
+      clamp(
+        [row.code, row.name, row.entity_type, row.description].filter(Boolean).join(' '),
+        2000
+      ) || '',
+    requiredPermission: PERMISSIONS.WORKFLOW_DEFINITIONS_VIEW,
+    sensitivityLevel: 'NORMAL',
+    actionUrl: sanitizeActionUrl('/workflows'),
+    metadata: { code: row.code, entityType: row.entity_type },
+    entityUpdatedAt: row.updated_at || new Date()
+  };
+}
+
+function buildWorkflowInstanceProjection(row) {
+  return {
+    entityType: 'WORKFLOW_INSTANCE',
+    entityId: row.id,
+    companyId: row.company_id || null,
+    branchId: row.branch_id || null,
+    ownerUserId: row.initiated_by || null,
+    title: clamp(`${row.entity_type} · ${row.current_state}`, 255),
+    subtitle: clamp(`Workflow Status: ${row.status}`, 300),
+    identifier: clamp(row.entity_id, 120),
+    category: clamp(row.entity_type || 'WORKFLOW', 80),
+    status: row.status || 'IN_PROGRESS',
+    searchableText:
+      clamp(
+        [row.entity_type, row.current_state, row.status, row.entity_id].filter(Boolean).join(' '),
+        2000
+      ) || '',
+    requiredPermission: PERMISSIONS.WORKFLOW_INSTANCES_VIEW,
+    sensitivityLevel: 'NORMAL',
+    actionUrl: sanitizeActionUrl('/workflows'),
+    metadata: { currentState: row.current_state, status: row.status },
+    entityUpdatedAt: row.updated_at || new Date()
+  };
+}
+
+function buildCompanyProjection(row) {
+  return {
+    entityType: 'COMPANY',
+    entityId: row.id,
+    companyId: row.id,
+    branchId: null,
+    ownerUserId: null,
+    title: clamp(row.name, 255) || row.code,
+    subtitle: clamp(`${row.code} · Legal Entity (${row.default_currency || 'USD'})`, 300),
+    identifier: clamp(row.code, 120),
+    category: 'ORGANIZATION',
+    status: row.status || 'ACTIVE',
+    searchableText:
+      clamp([row.code, row.name, row.legal_name].filter(Boolean).join(' '), 2000) || '',
+    requiredPermission: PERMISSIONS.ORGANIZATION_COMPANIES_VIEW,
+    sensitivityLevel: 'NORMAL',
+    actionUrl: sanitizeActionUrl(`/organization/companies/${row.id}`, '/organization'),
+    metadata: { code: row.code },
+    entityUpdatedAt: row.updated_at || new Date()
+  };
+}
+
+function buildBranchProjection(row) {
+  return {
+    entityType: 'BRANCH',
+    entityId: row.id,
+    companyId: row.company_id || null,
+    branchId: row.id,
+    ownerUserId: null,
+    title: clamp(row.name, 255) || row.code,
+    subtitle: clamp(`${row.code} · Branch`, 300),
+    identifier: clamp(row.code, 120),
+    category: 'ORGANIZATION',
+    status: row.status || 'ACTIVE',
+    searchableText: clamp([row.code, row.name].filter(Boolean).join(' '), 2000) || '',
+    requiredPermission: PERMISSIONS.ORGANIZATION_BRANCHES_VIEW,
+    sensitivityLevel: 'NORMAL',
+    actionUrl: sanitizeActionUrl('/organization'),
+    metadata: { code: row.code },
+    entityUpdatedAt: row.updated_at || new Date()
+  };
+}
+
+function buildJobProjection(row) {
+  return {
+    entityType: 'BACKGROUND_JOB',
+    entityId: row.id,
+    companyId: row.company_id || null,
+    branchId: row.branch_id || null,
+    ownerUserId: row.requested_by_user_id || null,
+    title: clamp(`${row.job_type} (${row.status})`, 255),
+    subtitle: clamp(`Queue: ${row.queue_name} · Worker: ${row.service_identity}`, 300),
+    identifier: clamp(row.id, 120),
+    category: clamp(row.queue_name || 'DEFAULT', 80),
+    status: row.status || 'QUEUED',
+    searchableText:
+      clamp(
+        [row.job_type, row.queue_name, row.service_identity, row.status].filter(Boolean).join(' '),
+        2000
+      ) || '',
+    requiredPermission: PERMISSIONS.JOBS_QUEUE_VIEW,
+    sensitivityLevel: 'NORMAL',
+    actionUrl: sanitizeActionUrl('/jobs'),
+    metadata: { queueName: row.queue_name, status: row.status },
+    entityUpdatedAt: row.updated_at || new Date()
+  };
+}
+
+/**
+ * Permission-aware Command Center catalog (`docs/26` Sec 154–155).
+ * Returns canonical quick actions and workspace launchers gated by live RBAC authorization.
+ */
+function buildCommandCenterCatalog() {
+  return [
+    {
+      id: 'action-create-product',
+      kind: 'QUICK_CREATE',
+      label: 'Create Product',
+      description: 'Add a catalog product, service, barcode, or pricing item',
+      href: '/master-data/products',
+      sectionLabel: 'Quick Create',
+      requiredPermission: PERMISSIONS.PRODUCTS_CATALOG_CREATE
+    },
+    {
+      id: 'action-create-customer',
+      kind: 'QUICK_CREATE',
+      label: 'Create Customer',
+      description: 'Register a customer account, credit limit, and tax profile',
+      href: '/master-data/customers',
+      sectionLabel: 'Quick Create',
+      requiredPermission: PERMISSIONS.CUSTOMERS_PROFILE_CREATE
+    },
+    {
+      id: 'action-create-supplier',
+      kind: 'QUICK_CREATE',
+      label: 'Create Supplier',
+      description: 'Onboard a vendor with payment terms and lead time',
+      href: '/master-data/suppliers',
+      sectionLabel: 'Quick Create',
+      requiredPermission: PERMISSIONS.SUPPLIERS_PROFILE_CREATE
+    },
+    {
+      id: 'action-upload-document',
+      kind: 'QUICK_CREATE',
+      label: 'Upload Document',
+      description: 'Upload and link a versioned attachment to tenant storage',
+      href: '/documents',
+      sectionLabel: 'Quick Create',
+      requiredPermission: PERMISSIONS.DOCUMENTS_FILE_UPLOAD
+    },
+    {
+      id: 'action-manage-workflows',
+      kind: 'COMMAND',
+      label: 'Manage Workflows & Approvals',
+      description: 'Inspect pending approvals, rules, delegations, and escalations',
+      href: '/workflows',
+      sectionLabel: 'Operations',
+      requiredPermission: PERMISSIONS.WORKFLOW_APPROVALS_VIEW
+    },
+    {
+      id: 'action-enqueue-job',
+      kind: 'QUICK_CREATE',
+      label: 'Enqueue Background Job',
+      description: 'Submit an asynchronous report, sync, or maintenance job',
+      href: '/jobs',
+      sectionLabel: 'Quick Create',
+      requiredPermission: PERMISSIONS.JOBS_QUEUE_ENQUEUE
+    },
+    {
+      id: 'action-open-search',
+      kind: 'NAVIGATION',
+      label: 'Open Global Search Hub',
+      description: 'Search records across modules with filters, favorites, and recents',
+      href: '/search',
+      sectionLabel: 'Discovery',
+      requiredPermission: PERMISSIONS.SEARCH_GLOBAL_QUERY
+    },
+    {
+      id: 'action-open-notifications',
+      kind: 'NAVIGATION',
+      label: 'Open Notification Center',
+      description: 'Review unread alerts, preferences, and delivery diagnostics',
+      href: '/notifications',
+      sectionLabel: 'Communications',
+      requiredPermission: PERMISSIONS.NOTIFICATIONS_INBOX_VIEW
+    },
+    {
+      id: 'action-rebuild-search-index',
+      kind: 'ADMIN_COMMAND',
+      label: 'Rebuild Search Index',
+      description: 'Inspect sync checkpoints and reconcile tenant search projections',
+      href: '/search',
+      sectionLabel: 'Administration',
+      requiredPermission: PERMISSIONS.SEARCH_INDEX_MANAGE
+    },
+    {
+      id: 'action-inspect-roles',
+      kind: 'NAVIGATION',
+      label: 'Inspect Roles & Access Control',
+      description: 'Audit permissions, ABAC scopes, and SoD policies',
+      href: '/access-control',
+      sectionLabel: 'Administration',
+      requiredPermission: PERMISSIONS.USERS_ROLES_VIEW
+    }
+  ];
+}
+
+module.exports = {
+  sanitizeActionUrl,
+  buildProductProjection,
+  buildCustomerProjection,
+  buildSupplierProjection,
+  buildDocumentProjection,
+  buildWorkflowDefinitionProjection,
+  buildWorkflowInstanceProjection,
+  buildCompanyProjection,
+  buildBranchProjection,
+  buildJobProjection,
+  buildCommandCenterCatalog
+};
