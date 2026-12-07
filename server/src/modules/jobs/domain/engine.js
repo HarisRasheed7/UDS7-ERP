@@ -159,7 +159,7 @@ function matchesCronPart(expr, value, min, max) {
 }
 
 /**
- * Validates and evaluates the next scheduled run time deterministically without `eval()`.
+ * Validates and evaluates the next scheduled run time deterministically without dynamic code execution.
  * Supports explicit `intervalSeconds` and standard 5-field UTC cron expressions (`min hour dom month dow`).
  */
 function computeNextScheduleRun({ intervalSeconds, cronExpression, fromDate = new Date() }) {

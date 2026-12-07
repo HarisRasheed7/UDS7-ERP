@@ -296,10 +296,8 @@ async function getJobDetail({ pool, tenantContext, jobId }) {
       throw new NotFoundError('Requested background job was not found.');
     }
 
-    const [attempts, effects] = await Promise.all([
-      repo.listJobAttempts(client, tenantContext.organizationId, jobId),
-      repo.listJobEffects(client, tenantContext.organizationId, jobId)
-    ]);
+    const attempts = await repo.listJobAttempts(client, tenantContext.organizationId, jobId);
+    const effects = await repo.listJobEffects(client, tenantContext.organizationId, jobId);
 
     const serialized = serializeJob(job);
     return {
