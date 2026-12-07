@@ -16,6 +16,7 @@ function createJobRegistry({
   notificationService = null,
   workflowService = null,
   documentsService = null,
+  searchService = null,
   customHandlers = {}
 } = {}) {
   const definitions = new Map();
@@ -275,6 +276,62 @@ function createJobRegistry({
         deadOutboxCount: Number(outboxRes.rows[0]?.dead_outbox || 0),
         checkedAt: new Date().toISOString()
       };
+    }
+  });
+
+  // 7. Search index incremental sync & full rebuild background jobs (Phase 20)
+  register({
+    jobType: 'search.index.sync',
+    description: 'Reconciles pending outbox events cleanly into tenant search projections',
+    queueName: 'MAINTENANCE',
+    serviceIdentity: 'SYNC_WORKER',
+    executionIdentityMode: 'SCOPED_SERVICE_IDENTITY',
+    requiredPermission: PERMISSIONS.SEARCH_INDEX_MANAGE,
+    defaultMaxAttempts: 3,
+    backoffStrategy: 'EXPONENTIAL',
+    baseBackoffMs: 500,
+    timeoutMs: 60000,
+    handler: async (payload, ctx) => {
+      await ctx.updateProgress(25, 'Reconciling tenant search index outbox events');
+      if (searchService && typeof searchService.syncOrRebuildIndex === 'function') {
+        const res = await searchService.syncOrRebuildIndex({
+          pool: ctx.pool,
+          tenantContext: ctx.tenantContext,
+          mode: 'INCREMENTAL',
+          simulateFailure: Boolean(payload.simulateFailure),
+          context: ctx.context
+        });
+        await ctx.updateProgress(100, 'Search index sync finished');
+        return res;
+      }
+      return { skipped: true };
+    }
+  });
+
+  register({
+    jobType: 'search.index.rebuild',
+    description: 'Rebuilds authoritative tenant search projections and removes stale orphans',
+    queueName: 'MAINTENANCE',
+    serviceIdentity: 'SYNC_WORKER',
+    executionIdentityMode: 'SCOPED_SERVICE_IDENTITY',
+    requiredPermission: PERMISSIONS.SEARCH_INDEX_MANAGE,
+    defaultMaxAttempts: 3,
+    backoffStrategy: 'FIXED',
+    baseBackoffMs: 1000,
+    timeoutMs: 120000,
+    handler: async (_payload, ctx) => {
+      await ctx.updateProgress(20, 'Rebuilding tenant search index projections');
+      if (searchService && typeof searchService.syncOrRebuildIndex === 'function') {
+        const res = await searchService.syncOrRebuildIndex({
+          pool: ctx.pool,
+          tenantContext: ctx.tenantContext,
+          mode: 'REBUILD',
+          context: ctx.context
+        });
+        await ctx.updateProgress(100, 'Search index rebuild finished');
+        return res;
+      }
+      return { skipped: true };
     }
   });
 
