@@ -110,23 +110,34 @@ const updateJobScheduleStatusSchema = z.object({
   status: z.enum(['ACTIVE', 'PAUSED', 'ARCHIVED'])
 });
 
-const cancelBackgroundJobSchema = z.object({
-  reason: z.string().trim().min(2).max(300).default('Cancelled by authorized user')
-});
+const cancelBackgroundJobSchema = z
+  .object({
+    reason: z.string().trim().min(2).max(300).default('Cancelled by authorized user')
+  })
+  .default({ reason: 'Cancelled by authorized user' });
 
-const resolveDeadLetterSchema = z.object({
-  action: z.enum(['REQUEUE', 'RESOLVE', 'DISCARD']).default('REQUEUE'),
-  note: z.string().trim().max(500).nullable().optional()
-});
+const resolveDeadLetterSchema = z
+  .object({
+    action: z.enum(['REQUEUE', 'RESOLVE', 'DISCARD']).default('REQUEUE'),
+    note: z.string().trim().max(500).nullable().optional()
+  })
+  .default({ action: 'REQUEUE' });
 
-const processJobsWorkerSchema = z.object({
-  queueName: z.enum(JOB_QUEUES).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
-  workerId: z.string().trim().min(2).max(120).optional(),
-  reclaimStaleLeases: z.boolean().default(true),
-  includeDueSchedules: z.boolean().default(true),
-  promoteOutbox: z.boolean().default(false)
-});
+const processJobsWorkerSchema = z
+  .object({
+    queueName: z.enum(JOB_QUEUES).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+    workerId: z.string().trim().min(2).max(120).optional(),
+    reclaimStaleLeases: z.boolean().default(true),
+    includeDueSchedules: z.boolean().default(true),
+    promoteOutbox: z.boolean().default(false)
+  })
+  .default({
+    limit: 25,
+    reclaimStaleLeases: true,
+    includeDueSchedules: true,
+    promoteOutbox: false
+  });
 
 module.exports = {
   JOB_QUEUES,
