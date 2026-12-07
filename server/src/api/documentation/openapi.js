@@ -1122,6 +1122,108 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Delivery retry attempted' } }
         }
+      },
+      '/jobs/metrics': {
+        get: {
+          summary: 'Inspect tenant queue depth, oldest age, retry counts, and dead-letter metrics',
+          tags: ['Background Jobs'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Queue metrics summary' } }
+        }
+      },
+      '/jobs/registry': {
+        get: {
+          summary:
+            'List registered background job types, worker identities, and execution policies',
+          tags: ['Background Jobs'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Registered job definitions' } }
+        }
+      },
+      '/jobs': {
+        get: {
+          summary: 'List tenant background jobs filtered by queue, status, or jobType',
+          tags: ['Background Jobs'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated background jobs list' } }
+        },
+        post: {
+          summary: 'Enqueue durable tenant-isolated background job with idempotency protection',
+          tags: ['Background Jobs'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 202: { description: 'Background job accepted and queued' } }
+        }
+      },
+      '/jobs/{id}': {
+        get: {
+          summary: 'Inspect background job status, attempt logs, and applied business effect keys',
+          tags: ['Background Jobs'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Background job detail' } }
+        }
+      },
+      '/jobs/{id}/cancel': {
+        post: {
+          summary: 'Cancel queued job or signal cooperative cancellation for active running job',
+          tags: ['Background Jobs'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Cancellation recorded' } }
+        }
+      },
+      '/jobs/{id}/retry': {
+        post: {
+          summary: 'Requeue failed or dead-lettered job while preserving applied side-effect locks',
+          tags: ['Background Jobs'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Background job requeued' } }
+        }
+      },
+      '/jobs/dead-letters': {
+        get: {
+          summary: 'List dead-lettered background jobs awaiting investigation or replay',
+          tags: ['Background Jobs'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Dead-letter queue items' } }
+        }
+      },
+      '/jobs/dead-letters/{id}/resolve': {
+        post: {
+          summary: 'Requeue, mark resolved, or discard a dead-lettered background job',
+          tags: ['Background Jobs'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Dead-letter entry updated' } }
+        }
+      },
+      '/jobs/worker/process': {
+        post: {
+          summary:
+            'Claim due jobs, fire active recurring schedules, reclaim stale leases, and execute isolated handlers',
+          tags: ['Background Jobs'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Worker batch summary' } }
+        }
+      },
+      '/job-schedules': {
+        get: {
+          summary: 'List recurring tenant background job schedules',
+          tags: ['Background Jobs'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Schedules list' } }
+        },
+        post: {
+          summary: 'Create cron or interval-driven recurring tenant background job schedule',
+          tags: ['Background Jobs'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Schedule created' } }
+        }
+      },
+      '/job-schedules/{id}/status': {
+        patch: {
+          summary: 'Activate, pause, or archive a recurring background job schedule',
+          tags: ['Background Jobs'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Schedule status updated' } }
+        }
       }
     }
   };
