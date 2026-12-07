@@ -215,7 +215,7 @@ function UniversalSearchBody() {
     {
       key: 'status',
       label: 'Status',
-      render: (row) => <StatusBadge label={row.status} tone={toneForStatus(row.status)} />
+      render: (row) => <StatusBadge label={row.status} variant={toneForStatus(row.status)} />
     },
     {
       key: 'entityUpdatedAt',
@@ -261,7 +261,7 @@ function UniversalSearchBody() {
       render: (row) => (
         <StatusBadge
           label={row.accessRevoked ? 'Access Revoked' : 'Authorized'}
-          tone={row.accessRevoked ? 'danger' : 'success'}
+          variant={row.accessRevoked ? 'danger' : 'success'}
         />
       )
     },
@@ -371,7 +371,7 @@ function UniversalSearchBody() {
               <strong>Sync Status:</strong>{' '}
               <StatusBadge
                 label={checkpoint?.lastSyncStatus || 'ACTIVE'}
-                tone={toneForStatus(checkpoint?.lastSyncStatus || 'ACTIVE')}
+                variant={toneForStatus(checkpoint?.lastSyncStatus || 'ACTIVE')}
               />
               {checkpoint?.lastErrorMessage ? (
                 <span className={styles.helpText}>
