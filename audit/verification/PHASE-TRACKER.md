@@ -29,9 +29,10 @@
 | **Phase 16** | **Custom Fields & Customization Engine** | **CLOSED** | `audit/PHASE-16-VERIFICATION-REPORT.md` | `audit/verification/test_phase_16.js` | 2026-12-05 | Verified & Approved |
 | **Phase 17** | **Workflow & Approval Engine Foundation** | **CLOSED** | `audit/PHASE-17-VERIFICATION-REPORT.md` | `audit/verification/test_phase_17.js` | 2026-12-06 | Verified & Approved |
 | **Phase 18** | **Notification Engine** | **CLOSED** | `audit/PHASE-18-VERIFICATION-REPORT.md` | `audit/verification/test_phase_18.js` | 2026-12-07 | Verified & Approved |
-| **Phase 19** | **Background Jobs & Asynchronous Work** | **VERIFIED** | `audit/PHASE-19-VERIFICATION-REPORT.md` | `audit/verification/test_phase_19.js` | 2026-12-07 | Ready for Approval |
-| **Phase 20** | **Universal Search, Favorites, Recents & Command Palette** | *PLANNED (Next)* | `audit/PHASE-20-VERIFICATION-REPORT.md` | `audit/verification/test_phase_20.js` | — | — |
-| **Phase 21+** | **Core Financials, Inventory, Sales, HR, Verticals** | *PLANNED* | — | — | — | — |
+| **Phase 19** | **Background Jobs & Asynchronous Work** | **CLOSED** | `audit/PHASE-19-VERIFICATION-REPORT.md` | `audit/verification/test_phase_19.js` | 2026-12-07 | Verified & Approved |
+| **Phase 20** | **Universal Search, Favorites, Recents & Command Palette** | **VERIFIED** | `audit/PHASE-20-VERIFICATION-REPORT.md` | `audit/verification/test_phase_20.js` | 2026-12-07 | Ready for PR / Approval |
+| **Phase 21** | **Inventory Transaction Engine** | *PLANNED (Next)* | `audit/PHASE-21-VERIFICATION-REPORT.md` | `audit/verification/test_phase_21.js` | — | — |
+| **Phase 22+** | **Warehouse, Accounting, Purchasing, Sales, HR, Verticals** | *PLANNED* | — | — | — | — |
 
 ---
 
@@ -304,11 +305,22 @@
 
 ---
 
-## 22. What Needs to Be Done Next (Entering Phase 20: Universal Search, Favorites, Recents & Command Palette)
+## 22. Phase 20 Detailed Verification Checklist
 
-1. **Git Workflow Decision (Phase 20 Milestone):** Pause and confirm with the user whether to switch from direct `main` commits to **feature branches, GitHub Pull Requests, and merges** (and check `gh` CLI setup / repository rename if desired) before writing Phase 20 code.
-2. Review `docs/PHASES.md` Phase 20 (`Universal search, favorites, recents, and command palette`), `docs/03-ARCHITECTURE.md` (`21. SEARCH ARCHITECTURE`), `docs/10-MULTI-TENANCY.md`, and `docs/26-USER-ROLES-PERMISSIONS-SPECIFICATION.md` before drafting ADR-018 and migration `0014`.
-3. Implement permission-aware cross-module search indexing (incremental create/update/delete synchronization with background jobs integration), per-user/per-tenant favorites & recents (`FORCE ROW LEVEL SECURITY`), and server-backed command palette integration.
-4. Add unit and live PostgreSQL integration tests proving zero unauthorized search leakage across create/update/delete and role revocations, plus `audit/verification/test_phase_20.js` and `audit/PHASE-20-VERIFICATION-REPORT.md`.
+| Requirement | Status | Verification Evidence |
+| :--- | :--- | :--- |
+| ADR-018 Universal Search, Favorites, Recents & Command Center Governance | Passed | `audit/adr/ADR-018-universal-search-favorites-recents-command-center.md` (`bd8a36f`) |
+| SQL Migration `0014` (`pg_trgm`, `tsvector`, `4` `FORCE RLS` Tables & `3` Permissions) | Passed | `database/migrations/0014_init_search_favorites_recents.sql`, `.down.sql` (`14` migrations verified in dev & test DBs) |
+| Shared Permissions & Search/Favorites/Recents/Sync Contracts | Passed | `shared/constants/permissions.js`, `shared/contracts/searchSchemas.js`, `shared/index.js` |
+| Backend Search Index, Post-Filter RBAC/ABAC, Cross-Module Sync & Worker Jobs | Passed | `server/src/modules/search/`, `masterData.service.js`, `documents.service.js`, `jobs/domain/registry.js`, `app.js`, `openapi.js` |
+| Upgraded `Ctrl+K` CommandPalette & `/search` Discovery Hub UI | Passed | `client/src/components/navigation/CommandPalette.jsx`, `AppShell.jsx`, `client/src/app/search/*`, navigation & route config |
+| Unit Tests (`3/3`), Live PG Non-Bypass/Revocation/Rebuild/RLS Suite (`1/1`), `test_phase_20.js` (`24/24`), Full Gate & Report | Passed | `tests/unit/server/universalSearchEngine.test.js`, `tests/integration/search/universalSearchEngine.test.js`, `audit/verification/test_phase_20.js`, `audit/PHASE-20-VERIFICATION-REPORT.md` |
 
-> **Phase 20 Milestone Reminder:** Phase 19 completes the `main`-branch phase runway. Ask the user **before starting Phase 20** whether to adopt feature **branches, GitHub Pull Requests, and merges** going forward!
+---
+
+## 23. What Needs to Be Done Next (Entering Part III — Phase 21: Inventory Transaction Engine)
+
+1. Merge the Phase 20 PR (`feat/phase-20-universal-search` -> `main`) and branch cleanly for **Phase 21 (Inventory Transaction Engine)** from updated `main`.
+2. Review `docs/PHASES.md` Phase 21, `docs/13-DATA-MODEL.md` inventory & stock-ledger specifications, `docs/14-API-SPECIFICATION.md`, and `docs/26-USER-ROLES-PERMISSIONS-SPECIFICATION.md` before drafting ADR-019 and migration `0015`.
+3. Implement atomic, idempotent stock movements (receipts, issues, transfers, reservations, adjustments, reversals), authoritative balance projections, UOM precision/conversion enforcement, negative-stock / backdating / period-lock policies, reconciliation checks, and Phase 19 background job hooks (`inventory.ledger.*`).
+4. Build inventory ledger/transaction UI screens, unit and live PostgreSQL concurrency/non-bypass integration tests plus `audit/verification/test_phase_21.js` and `audit/PHASE-21-VERIFICATION-REPORT.md`, then pass `verify:full` and `audit:deps`.

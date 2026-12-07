@@ -10,3 +10,4 @@ export * as customizationService from './customizationService';
 export * as workflowService from './workflowService';
 export * as notificationService from './notificationService';
 export * as jobService from './jobService';
+export * as searchService from './searchService';

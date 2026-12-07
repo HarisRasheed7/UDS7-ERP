@@ -22,6 +22,16 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-universal-search',
+        label: 'Universal Search',
+        href: '/search',
+        shortCode: 'SR',
+        description:
+          'Permission-aware cross-module search, pinned favorites, recent records, and index status',
+        anyPermissions: [PERMISSIONS.SEARCH_GLOBAL_QUERY],
+        requiresOrg: true
+      },
+      {
         id: 'nav-org-hierarchy',
         label: 'Organization Hierarchy',
         href: '/organization',

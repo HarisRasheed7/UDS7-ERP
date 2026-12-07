@@ -238,6 +238,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['jobs.queue.view']
   },
   {
+    path: '/search',
+    title: 'Universal Search & Discovery',
+    section: 'Workspace',
+    description:
+      'Permission-aware cross-module search, saved favorites, recently accessed records, and search index health.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['search.global.query']
+  },
+  {
     path: '/login',
     title: 'Sign In',
     section: 'Authentication',

@@ -27,6 +27,7 @@ const { ServiceUnavailableError } = require('../../../utils/errors');
 const { createNotificationChannelRegistry, notificationService } = require('../../notifications');
 const { workflowService } = require('../../workflow');
 const { documentsService } = require('../../documents');
+const { searchService } = require('../../search');
 const { createJobRegistry } = require('../domain/registry');
 const { createQueueAdapterRegistry } = require('../infrastructure/queue/queueAdapter');
 const jobService = require('../application/job.service');
@@ -71,6 +72,7 @@ async function registerJobRoutes(fastify, options = {}) {
       notificationService,
       workflowService,
       documentsService,
+      searchService,
       customHandlers: customJobHandlers || {}
     });
   const queueAdapter = createQueueAdapterRegistry({ externalAdapter: jobQueueAdapter });

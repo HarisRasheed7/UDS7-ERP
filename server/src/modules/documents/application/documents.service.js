@@ -16,6 +16,7 @@ const { TenantOutboxRunner } = require('../../../tenancy');
 const { assertOptimisticLock, formatEtag } = require('../../../utils/concurrency');
 const { BusinessRuleError, ForbiddenError, NotFoundError } = require('../../../utils/errors');
 const { createDocumentStorageProvider } = require('../adapters/storageProvider');
+const { removeEntityInTx, searchProjection, syncEntityInTx } = require('../../search');
 const domain = require('../domain/validation');
 const repo = require('../infrastructure/repositories/documents.repository');
 
@@ -452,6 +453,11 @@ async function uploadDocument({
         },
         context
       });
+      await syncEntityInTx(
+        client,
+        tenantContext.organizationId,
+        searchProjection.buildDocumentProjection(docRow)
+      );
 
       return {
         document: domain.serializeDocument(docRow, { versions: [versionRow], links }),
@@ -670,6 +676,11 @@ async function updateDocumentMetadata({
       newState: domain.serializeDocument(updated),
       context
     });
+    await syncEntityInTx(
+      client,
+      tenantContext.organizationId,
+      searchProjection.buildDocumentProjection(updated)
+    );
 
     return {
       document: domain.serializeDocument(updated),
@@ -728,6 +739,11 @@ async function setDocumentArchiveState({
       outboxPayload: { documentId: updated.id, status: updated.status },
       context
     });
+    await syncEntityInTx(
+      client,
+      tenantContext.organizationId,
+      searchProjection.buildDocumentProjection(updated)
+    );
 
     return {
       document: domain.serializeDocument(updated),
@@ -775,6 +791,7 @@ async function purgeArchivedDocument({
     const keys = versions.map((v) => v.storage_key);
 
     await repo.purgeDocumentRecord(client, tenantContext.organizationId, documentId);
+    await removeEntityInTx(client, tenantContext.organizationId, 'DOCUMENT', documentId);
 
     await emitDocumentAuditAndOutbox(client, tenantContext, {
       action: 'DOCUMENT_PURGED',

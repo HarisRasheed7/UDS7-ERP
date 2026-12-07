@@ -1224,6 +1224,98 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Schedule status updated' } }
         }
+      },
+      '/search': {
+        get: {
+          summary:
+            'Query permission-filtered global search index across modules with live RBAC/ABAC filtering',
+          tags: ['Universal Search & Command Center'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Authorized search results and post-filter facets' } }
+        }
+      },
+      '/search/suggest': {
+        get: {
+          summary: 'Fetch permission-filtered search autocomplete suggestions cleanly',
+          tags: ['Universal Search & Command Center'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Authorized suggestions list' } }
+        }
+      },
+      '/search/index/status': {
+        get: {
+          summary: 'Inspect tenant search index sync checkpoint and failure recovery status',
+          tags: ['Universal Search & Command Center'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Search index checkpoint metadata' } }
+        }
+      },
+      '/search/index/sync': {
+        post: {
+          summary: 'Run incremental search outbox reconciliation or full atomic tenant rebuild',
+          tags: ['Universal Search & Command Center'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Search index synchronization result' } }
+        }
+      },
+      '/favorites': {
+        get: {
+          summary: 'List pinned personal favorites with live authorization check',
+          tags: ['Universal Search & Command Center'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'User favorites list' } }
+        },
+        post: {
+          summary: 'Pin an authorized page or entity record as a favorite bookmark',
+          tags: ['Universal Search & Command Center'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Favorite bookmark saved' } }
+        }
+      },
+      '/favorites/{id}/open': {
+        get: {
+          summary: 'Re-verify permission and open a bookmarked favorite item cleanly',
+          tags: ['Universal Search & Command Center'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Authorized bookmark opened and logged to recents' } }
+        }
+      },
+      '/favorites/{id}': {
+        delete: {
+          summary: 'Remove a personal favorite bookmark',
+          tags: ['Universal Search & Command Center'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Favorite deleted' } }
+        }
+      },
+      '/recents': {
+        get: {
+          summary: 'List authorized recently accessed screens, records, and searches',
+          tags: ['Universal Search & Command Center'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Recent items list' } }
+        },
+        post: {
+          summary: 'Record an authorized recent item visit or action',
+          tags: ['Universal Search & Command Center'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Recent item recorded' } }
+        },
+        delete: {
+          summary: 'Clear personal recent history inside active organization',
+          tags: ['Universal Search & Command Center'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Recents cleared' } }
+        }
+      },
+      '/command-center': {
+        get: {
+          summary:
+            'Retrieve permission-aware Command Center quick actions, favorites, and recent items',
+          tags: ['Universal Search & Command Center'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Command Center payload' } }
+        }
       }
     }
   };
