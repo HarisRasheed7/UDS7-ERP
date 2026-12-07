@@ -28,9 +28,10 @@
 | **Phase 15** | **Configuration & Feature Registry** | **CLOSED** | `audit/PHASE-15-VERIFICATION-REPORT.md` | `audit/verification/test_phase_15.js` | 2026-12-04 | Verified & Approved |
 | **Phase 16** | **Custom Fields & Customization Engine** | **CLOSED** | `audit/PHASE-16-VERIFICATION-REPORT.md` | `audit/verification/test_phase_16.js` | 2026-12-05 | Verified & Approved |
 | **Phase 17** | **Workflow & Approval Engine Foundation** | **CLOSED** | `audit/PHASE-17-VERIFICATION-REPORT.md` | `audit/verification/test_phase_17.js` | 2026-12-06 | Verified & Approved |
-| **Phase 18** | **Notification Engine** | **VERIFIED** | `audit/PHASE-18-VERIFICATION-REPORT.md` | `audit/verification/test_phase_18.js` | 2026-12-07 | Ready for Approval |
-| **Phase 19** | **Background Jobs & Asynchronous Work** | *PLANNED (Next)* | `audit/PHASE-19-VERIFICATION-REPORT.md` | `audit/verification/test_phase_19.js` | — | — |
-| **Phase 20+** | **Core Financials, Inventory, Sales, HR, Verticals** | *PLANNED* | — | — | — | — |
+| **Phase 18** | **Notification Engine** | **CLOSED** | `audit/PHASE-18-VERIFICATION-REPORT.md` | `audit/verification/test_phase_18.js` | 2026-12-07 | Verified & Approved |
+| **Phase 19** | **Background Jobs & Asynchronous Work** | **VERIFIED** | `audit/PHASE-19-VERIFICATION-REPORT.md` | `audit/verification/test_phase_19.js` | 2026-12-07 | Ready for Approval |
+| **Phase 20** | **Universal Search, Favorites, Recents & Command Palette** | *PLANNED (Next)* | `audit/PHASE-20-VERIFICATION-REPORT.md` | `audit/verification/test_phase_20.js` | — | — |
+| **Phase 21+** | **Core Financials, Inventory, Sales, HR, Verticals** | *PLANNED* | — | — | — | — |
 
 ---
 
@@ -290,11 +291,24 @@
 
 ---
 
-## 21. What Needs to Be Done Next (Entering Phase 19: Background Jobs and Asynchronous Work)
+## 21. Phase 19 Detailed Verification Checklist
 
-1. Review `docs/PHASES.md` Phase 19 (`Background Jobs and Asynchronous Work`) and related reliability/scheduling/outbox architecture specifications before drafting the Phase 19 ADR and database schema.
-2. Design sequential SQL migration `0013` with `FORCE ROW LEVEL SECURITY` for durable job queues, scheduled/recurring job definitions, dead-letter tracking, concurrency/idempotency locks, and tenant-isolated execution state.
-3. Implement background worker runtime, job enqueueing/scheduling/retry/dead-letter services, worker health & job monitoring APIs, and strict RBAC/tenant isolation across job dispatch and administration.
-4. Build background job monitoring & administration UI (plus operational controls), add unit and live PostgreSQL integration tests alongside `audit/verification/test_phase_19.js` and `audit/PHASE-19-VERIFICATION-REPORT.md`, then pass `verify:full` and `audit:deps`.
+| Requirement | Status | Verification Evidence |
+| :--- | :--- | :--- |
+| ADR-017 Background Jobs & Reliable Async Work | Passed | `audit/adr/ADR-017-background-jobs-and-reliable-async-work.md` (`41f36db`) |
+| SQL Migration `0013` (`5` `FORCE RLS` Tables, Append-Only Effect Ledger & `5` Permissions) | Passed | `database/migrations/0013_init_background_jobs.sql`, `.down.sql` (`13` migrations verified in dev & test DBs) |
+| Shared Permissions & Job/Schedule/DLQ Zod Contracts | Passed | `shared/constants/permissions.js`, `shared/contracts/jobSchemas.js`, `shared/index.js` |
+| Backend Domain Engine, Registry, Queue Adapter, Lease Reclaim & Orchestration | Passed | `server/src/modules/jobs/`, `server/src/app.js`, `server/src/api/documentation/openapi.js` |
+| Frontend Background Jobs Console (`/jobs`), Service Client & Shell Navigation | Passed | `client/src/services/jobService.js`, `client/src/app/jobs/page.jsx`, `jobs.module.css`, navigation & route config |
+| Unit Tests (`4/4`), Live PG Non-Bypass/Idempotency/Retry/RLS Suite (`1/1`), `test_phase_19.js` (`24/24`), Full Gate & Report | Passed | `tests/unit/server/backgroundJobsEngine.test.js`, `tests/integration/jobs/backgroundJobsEngine.test.js`, `audit/verification/test_phase_19.js`, `audit/PHASE-19-VERIFICATION-REPORT.md` |
 
-> **Phase 20 Milestone Reminder:** Keep pushing cleanly to `main` through Phases 18 and 19. Right before starting **Phase 20**, pause to remind and ask the user whether to adopt feature **branches, GitHub Pull Requests, and merges** going forward (and optionally check on `gh` CLI installation / repo rename if ready).
+---
+
+## 22. What Needs to Be Done Next (Entering Phase 20: Universal Search, Favorites, Recents & Command Palette)
+
+1. **Git Workflow Decision (Phase 20 Milestone):** Pause and confirm with the user whether to switch from direct `main` commits to **feature branches, GitHub Pull Requests, and merges** (and check `gh` CLI setup / repository rename if desired) before writing Phase 20 code.
+2. Review `docs/PHASES.md` Phase 20 (`Universal search, favorites, recents, and command palette`), `docs/03-ARCHITECTURE.md` (`21. SEARCH ARCHITECTURE`), `docs/10-MULTI-TENANCY.md`, and `docs/26-USER-ROLES-PERMISSIONS-SPECIFICATION.md` before drafting ADR-018 and migration `0014`.
+3. Implement permission-aware cross-module search indexing (incremental create/update/delete synchronization with background jobs integration), per-user/per-tenant favorites & recents (`FORCE ROW LEVEL SECURITY`), and server-backed command palette integration.
+4. Add unit and live PostgreSQL integration tests proving zero unauthorized search leakage across create/update/delete and role revocations, plus `audit/verification/test_phase_20.js` and `audit/PHASE-20-VERIFICATION-REPORT.md`.
+
+> **Phase 20 Milestone Reminder:** Phase 19 completes the `main`-branch phase runway. Ask the user **before starting Phase 20** whether to adopt feature **branches, GitHub Pull Requests, and merges** going forward!
