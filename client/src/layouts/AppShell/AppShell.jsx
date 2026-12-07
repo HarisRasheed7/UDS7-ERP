@@ -96,6 +96,7 @@ export function AppShell({ children }) {
         isOpen={commandPaletteOpen}
         onClose={() => setCommandPaletteOpen(false)}
         commands={commands}
+        hasActiveOrganization={hasActiveOrganization}
       />
       <ToastViewport />
     </div>
