@@ -33,6 +33,7 @@ const {
   ValidationError
 } = require('../../../utils/errors');
 const { customizationService } = require('../../customization');
+const { searchProjection, syncEntityInTx } = require('../../search');
 const domain = require('../domain/validation');
 const repo = require('../infrastructure/repositories/masterData.repository');
 
@@ -955,6 +956,11 @@ async function createProduct({ pool, tenantContext, tenantCache = null, input, c
       outboxPayload: { productId: created.id, sku: created.sku, name: created.name },
       context
     });
+    await syncEntityInTx(
+      client,
+      tenantContext.organizationId,
+      searchProjection.buildProductProjection(hydrated)
+    );
 
     return {
       product: {
@@ -1099,6 +1105,11 @@ async function updateProduct({
       outboxPayload: { productId: updated.id, sku: hydrated.sku, version: hydrated.version },
       context
     });
+    await syncEntityInTx(
+      client,
+      tenantContext.organizationId,
+      searchProjection.buildProductProjection(hydrated)
+    );
 
     return {
       product: {
@@ -1152,8 +1163,16 @@ async function setProductArchiveState({
       summary: `${targetStatus === MASTER_DATA_STATUSES.ARCHIVED ? 'Archived' : 'Restored'} product ${hydrated.sku}`,
       previousState: { status: existing.status },
       newState: { status: hydrated.status },
+      outboxEventType:
+        targetStatus === MASTER_DATA_STATUSES.ARCHIVED ? 'ProductArchived' : 'ProductRestored',
+      outboxPayload: { productId: hydrated.id, status: hydrated.status },
       context
     });
+    await syncEntityInTx(
+      client,
+      tenantContext.organizationId,
+      searchProjection.buildProductProjection(hydrated)
+    );
     return {
       product: domain.serializeProduct(hydrated, { canViewCost: costAllowed }),
       etag: formatEtag(hydrated.version)
@@ -1455,6 +1474,11 @@ async function createCustomer({ pool, tenantContext, tenantCache = null, input, 
       outboxPayload: { customerId: created.id, customerCode: created.customer_code },
       context
     });
+    await syncEntityInTx(
+      client,
+      tenantContext.organizationId,
+      searchProjection.buildCustomerProjection(created)
+    );
     return {
       customer: { ...serialized, customFields: customResult.values },
       etag: formatEtag(created.version)
@@ -1507,8 +1531,15 @@ async function updateCustomer({
       summary: `Updated customer ${updated.customer_code}`,
       previousState: domain.serializeCustomer(existing),
       newState: nextSer,
+      outboxEventType: 'CustomerUpdated',
+      outboxPayload: { customerId: updated.id, customerCode: updated.customer_code },
       context
     });
+    await syncEntityInTx(
+      client,
+      tenantContext.organizationId,
+      searchProjection.buildCustomerProjection(updated)
+    );
     return { customer: nextSer, etag: formatEtag(updated.version) };
   });
 }
@@ -1553,8 +1584,16 @@ async function setCustomerArchiveState({
       summary: `${targetStatus === MASTER_DATA_STATUSES.ARCHIVED ? 'Archived' : 'Restored'} customer ${updated.customer_code}`,
       previousState: { status: existing.status },
       newState: { status: updated.status },
+      outboxEventType:
+        targetStatus === MASTER_DATA_STATUSES.ARCHIVED ? 'CustomerArchived' : 'CustomerRestored',
+      outboxPayload: { customerId: updated.id, status: updated.status },
       context
     });
+    await syncEntityInTx(
+      client,
+      tenantContext.organizationId,
+      searchProjection.buildCustomerProjection(updated)
+    );
     return { customer: domain.serializeCustomer(updated), etag: formatEtag(updated.version) };
   });
 }
@@ -1720,6 +1759,11 @@ async function createSupplier({ pool, tenantContext, tenantCache = null, input, 
       outboxPayload: { supplierId: created.id, supplierCode: created.supplier_code },
       context
     });
+    await syncEntityInTx(
+      client,
+      tenantContext.organizationId,
+      searchProjection.buildSupplierProjection(created)
+    );
     return {
       supplier: { ...serialized, customFields: customResult.values },
       etag: formatEtag(created.version)
@@ -1772,8 +1816,15 @@ async function updateSupplier({
       summary: `Updated supplier ${updated.supplier_code}`,
       previousState: domain.serializeSupplier(existing),
       newState: nextSer,
+      outboxEventType: 'SupplierUpdated',
+      outboxPayload: { supplierId: updated.id, supplierCode: updated.supplier_code },
       context
     });
+    await syncEntityInTx(
+      client,
+      tenantContext.organizationId,
+      searchProjection.buildSupplierProjection(updated)
+    );
     return { supplier: nextSer, etag: formatEtag(updated.version) };
   });
 }
@@ -1818,8 +1869,16 @@ async function setSupplierArchiveState({
       summary: `${targetStatus === MASTER_DATA_STATUSES.ARCHIVED ? 'Archived' : 'Restored'} supplier ${updated.supplier_code}`,
       previousState: { status: existing.status },
       newState: { status: updated.status },
+      outboxEventType:
+        targetStatus === MASTER_DATA_STATUSES.ARCHIVED ? 'SupplierArchived' : 'SupplierRestored',
+      outboxPayload: { supplierId: updated.id, status: updated.status },
       context
     });
+    await syncEntityInTx(
+      client,
+      tenantContext.organizationId,
+      searchProjection.buildSupplierProjection(updated)
+    );
     return { supplier: domain.serializeSupplier(updated), etag: formatEtag(updated.version) };
   });
 }
@@ -1997,6 +2056,11 @@ async function processImportBatch({
           tenantContext.userId,
           payload
         );
+        await syncEntityInTx(
+          client,
+          tenantContext.organizationId,
+          searchProjection.buildProductProjection(row)
+        );
         createdIds.push(row.id);
       } else if (input.entityType === IMPORT_ENTITY_TYPES.CUSTOMERS) {
         const row = await repo.insertCustomer(
@@ -2005,6 +2069,11 @@ async function processImportBatch({
           tenantContext.userId,
           payload
         );
+        await syncEntityInTx(
+          client,
+          tenantContext.organizationId,
+          searchProjection.buildCustomerProjection(row)
+        );
         createdIds.push(row.id);
       } else if (input.entityType === IMPORT_ENTITY_TYPES.SUPPLIERS) {
         const row = await repo.insertSupplier(
@@ -2012,6 +2081,11 @@ async function processImportBatch({
           tenantContext.organizationId,
           tenantContext.userId,
           payload
+        );
+        await syncEntityInTx(
+          client,
+          tenantContext.organizationId,
+          searchProjection.buildSupplierProjection(row)
         );
         createdIds.push(row.id);
       } else if (input.entityType === IMPORT_ENTITY_TYPES.TAX_PROFILES) {
