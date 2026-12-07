@@ -105,7 +105,7 @@ describe('Phase 06 API Foundation & Contract Discipline (/api/v1)', () => {
           (req, reply) => sendSuccess(reply, req, { id: req.params.id })
         );
 
-        v1.post('/jobs', (req, reply) => sendAccepted(reply, req, { queued: true }));
+        v1.post('/contract-probe/jobs', (req, reply) => sendAccepted(reply, req, { queued: true }));
         v1.delete('/items/:id', (_req, reply) => sendNoContent(reply));
       }
     });
@@ -145,7 +145,7 @@ describe('Phase 06 API Foundation & Contract Discipline (/api/v1)', () => {
     });
 
     // 202 Accepted & 204 No Content
-    const jobRes = await app.inject({ method: 'POST', url: '/api/v1/jobs' });
+    const jobRes = await app.inject({ method: 'POST', url: '/api/v1/contract-probe/jobs' });
     expect(jobRes.statusCode).toBe(202);
     const delRes = await app.inject({
       method: 'DELETE',
