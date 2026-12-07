@@ -701,24 +701,22 @@ async function linkPartyAddress(
 }
 
 async function listPartyDetails(client, organizationId, partyType, partyId) {
-  const [contactsRes, addressesRes] = await Promise.all([
-    client.query(
-      `SELECT c.*, pc.is_primary AS link_is_primary, pc.role_label
-       FROM party_contacts pc
-       INNER JOIN master_contacts c ON c.organization_id = pc.organization_id AND c.id = pc.contact_id
-       WHERE pc.organization_id = $1 AND pc.party_type = $2 AND pc.party_id = $3
-       ORDER BY pc.is_primary DESC, c.full_name ASC`,
-      [organizationId, partyType, partyId]
-    ),
-    client.query(
-      `SELECT a.*, pa.is_default_billing, pa.is_default_shipping
-       FROM party_addresses pa
-       INNER JOIN master_addresses a ON a.organization_id = pa.organization_id AND a.id = pa.address_id
-       WHERE pa.organization_id = $1 AND pa.party_type = $2 AND pa.party_id = $3
-       ORDER BY pa.is_default_billing DESC, pa.is_default_shipping DESC, a.created_at ASC`,
-      [organizationId, partyType, partyId]
-    )
-  ]);
+  const contactsRes = await client.query(
+    `SELECT c.*, pc.is_primary AS link_is_primary, pc.role_label
+     FROM party_contacts pc
+     INNER JOIN master_contacts c ON c.organization_id = pc.organization_id AND c.id = pc.contact_id
+     WHERE pc.organization_id = $1 AND pc.party_type = $2 AND pc.party_id = $3
+     ORDER BY pc.is_primary DESC, c.full_name ASC`,
+    [organizationId, partyType, partyId]
+  );
+  const addressesRes = await client.query(
+    `SELECT a.*, pa.is_default_billing, pa.is_default_shipping
+     FROM party_addresses pa
+     INNER JOIN master_addresses a ON a.organization_id = pa.organization_id AND a.id = pa.address_id
+     WHERE pa.organization_id = $1 AND pa.party_type = $2 AND pa.party_id = $3
+     ORDER BY pa.is_default_billing DESC, pa.is_default_shipping DESC, a.created_at ASC`,
+    [organizationId, partyType, partyId]
+  );
   return { contacts: contactsRes.rows, addresses: addressesRes.rows };
 }
 

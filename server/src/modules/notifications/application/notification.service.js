@@ -594,17 +594,24 @@ async function processOutboxNotifications({
 
 async function listMyNotifications({ pool, tenantContext, query = {} }) {
   return withTenantTransaction(pool, tenantContext, async (client) => {
-    const [items, unreadCount] = await Promise.all([
-      repo.listUserInbox(client, tenantContext.organizationId, tenantContext.userId, {
+    const items = await repo.listUserInbox(
+      client,
+      tenantContext.organizationId,
+      tenantContext.userId,
+      {
         unreadOnly: query.unread === 'true' || query.unread === true,
         category: query.category || undefined,
         severity: query.severity || undefined,
         search: query.search || undefined,
         page: query.page,
         pageSize: query.pageSize
-      }),
-      repo.getUserUnreadCount(client, tenantContext.organizationId, tenantContext.userId)
-    ]);
+      }
+    );
+    const unreadCount = await repo.getUserUnreadCount(
+      client,
+      tenantContext.organizationId,
+      tenantContext.userId
+    );
 
     return { notifications: items, unreadCount };
   });

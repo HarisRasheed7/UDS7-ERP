@@ -512,12 +512,26 @@ async function getInstanceDetail({ pool, tenantContext, instanceId }) {
     if (!instance) {
       throw new NotFoundError('Workflow instance not found.');
     }
-    const [pinnedVersion, approvalRequests, historyEvents, actionExecutions] = await Promise.all([
-      repo.findVersionById(client, tenantContext.organizationId, instance.workflow_version_id),
-      repo.listApprovalRequestsForInstance(client, tenantContext.organizationId, instance.id),
-      repo.listHistoryEvents(client, tenantContext.organizationId, instance.id),
-      repo.listActionExecutions(client, tenantContext.organizationId, instance.id)
-    ]);
+    const pinnedVersion = await repo.findVersionById(
+      client,
+      tenantContext.organizationId,
+      instance.workflow_version_id
+    );
+    const approvalRequests = await repo.listApprovalRequestsForInstance(
+      client,
+      tenantContext.organizationId,
+      instance.id
+    );
+    const historyEvents = await repo.listHistoryEvents(
+      client,
+      tenantContext.organizationId,
+      instance.id
+    );
+    const actionExecutions = await repo.listActionExecutions(
+      client,
+      tenantContext.organizationId,
+      instance.id
+    );
 
     return {
       instance,
@@ -984,17 +998,19 @@ async function transitionWorkflow({
 
 async function listApprovalInbox({ pool, tenantContext, query = {} }) {
   return withTenantTransaction(pool, tenantContext, async (client) => {
-    const [rows, actorRoles, activeDelegations] = await Promise.all([
-      repo.listApprovalInbox(client, tenantContext.organizationId, {
-        status: query.status || undefined
-      }),
-      repo.getActorRoleCodesInOrg(client, tenantContext.organizationId, tenantContext.userId),
-      repo.listActiveDelegationsForDelegate(
-        client,
-        tenantContext.organizationId,
-        tenantContext.userId
-      )
-    ]);
+    const rows = await repo.listApprovalInbox(client, tenantContext.organizationId, {
+      status: query.status || undefined
+    });
+    const actorRoles = await repo.getActorRoleCodesInOrg(
+      client,
+      tenantContext.organizationId,
+      tenantContext.userId
+    );
+    const activeDelegations = await repo.listActiveDelegationsForDelegate(
+      client,
+      tenantContext.organizationId,
+      tenantContext.userId
+    );
 
     const roleSet = new Set(actorRoles);
 
@@ -1115,15 +1131,19 @@ async function decideApproval({
       );
     }
 
-    const [actorRoles, activeDelegations, limits] = await Promise.all([
-      repo.getActorRoleCodesInOrg(client, tenantContext.organizationId, tenantContext.userId),
-      repo.listActiveDelegationsForDelegate(
-        client,
-        tenantContext.organizationId,
-        tenantContext.userId
-      ),
-      repo.listAuthorityLimits(client, tenantContext.organizationId, { status: 'ACTIVE' })
-    ]);
+    const actorRoles = await repo.getActorRoleCodesInOrg(
+      client,
+      tenantContext.organizationId,
+      tenantContext.userId
+    );
+    const activeDelegations = await repo.listActiveDelegationsForDelegate(
+      client,
+      tenantContext.organizationId,
+      tenantContext.userId
+    );
+    const limits = await repo.listAuthorityLimits(client, tenantContext.organizationId, {
+      status: 'ACTIVE'
+    });
 
     const roleSet = new Set(actorRoles);
     const directUserMatch = reqRow.assigned_user_id === tenantContext.userId;
