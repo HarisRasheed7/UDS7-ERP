@@ -21,6 +21,7 @@ const SEGMENT_LABELS = Object.freeze({
   workflows: 'Workflow & Approvals',
   notifications: 'Notifications & Alerts',
   jobs: 'Background Jobs & Workers',
+  search: 'Universal Search & Discovery',
   finance: 'Finance & Accounting',
   inventory: 'Inventory & Stock',
   procurement: 'Purchasing & Orders'
