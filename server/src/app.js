@@ -19,6 +19,7 @@ const { registerCustomizationRoutes } = require('./modules/customization');
 const { registerWorkflowRoutes } = require('./modules/workflow');
 const { registerNotificationRoutes } = require('./modules/notifications');
 const { registerJobRoutes } = require('./modules/jobs');
+const { registerSearchRoutes } = require('./modules/search');
 const { TenantCache } = require('./tenancy');
 const { OperationalTelemetryTracker, registerResponseTelemetry } = require('./observability');
 const {
@@ -154,6 +155,12 @@ function createServerApp(options = {}) {
         customJobHandlers: options.customJobHandlers || null,
         jobQueueAdapter: options.jobQueueAdapter || null,
         notificationProviders: options.notificationProviders || null
+      });
+      await registerSearchRoutes(v1, {
+        config,
+        pool: options.dbPool || null,
+        tenantCache,
+        searchEngineAdapter: options.searchEngineAdapter || null
       });
 
       if (typeof options.registerV1Routes === 'function') {
