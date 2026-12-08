@@ -460,6 +460,144 @@ async function hydrateTransactionDetail(client, organizationId, txRow) {
   return domain.serializeTransaction(txRow, lines, movements);
 }
 
+async function postReceiptInTx(
+  client,
+  tenantContext,
+  { payload, idempotencyKey = null, context = {} }
+) {
+  const orgId = tenantContext.organizationId;
+  const effectiveKey = payload.idempotencyKey || idempotencyKey || null;
+
+  return runWithIdempotency(
+    client,
+    orgId,
+    'RECEIPT',
+    effectiveKey,
+    payload,
+    async (key, reqHash) => {
+      const destLocation = await assertLocationActive(
+        client,
+        orgId,
+        payload.destinationLocationId,
+        'Destination location'
+      );
+      const ctx = await loadPolicyAndCalendarContext(client, orgId, destLocation);
+      const effectiveAt = domain.assertPostingDatePermitted({
+        effectiveAt: payload.effectiveAt,
+        policy: ctx.effectivePolicy,
+        periodLocks: ctx.periodLocks,
+        fiscalYears: ctx.fiscalYears,
+        scopeContext: {
+          companyId: destLocation.company_id,
+          branchId: destLocation.branch_id,
+          locationId: destLocation.id
+        }
+      });
+
+      const resolvedLines = await resolveTransactionLines(
+        client,
+        orgId,
+        payload.lines,
+        ctx.conversions,
+        ctx.effectivePolicy
+      );
+
+      const slots = [];
+      for (const line of resolvedLines) {
+        const lineSlots = expandLineMovementSlots(line, destLocation.id, 1, 'RECEIPT');
+        slots.push(...lineSlots);
+      }
+
+      const lockedBalancesMap = await lockAllBalancesInOrder(client, orgId, slots);
+      const txNumber = await repo.allocateSequenceNumber(client, orgId, 'RECEIPT', 'RCP');
+
+      const txRow = await repo.insertTransaction(client, {
+        organizationId: orgId,
+        transactionNumber: txNumber,
+        transactionType: 'RECEIPT',
+        status: 'POSTED',
+        companyId: destLocation.company_id,
+        branchId: destLocation.branch_id,
+        destinationLocationId: destLocation.id,
+        effectiveAt,
+        postedAt: new Date().toISOString(),
+        referenceType: payload.referenceType || null,
+        referenceId: payload.referenceId || null,
+        referenceCode: payload.referenceCode || null,
+        reasonCode: payload.reasonCode || 'STOCK_RECEIPT',
+        notes: payload.notes || null,
+        idempotencyKey: key,
+        requestHash: reqHash,
+        createdBy: tenantContext.userId || null,
+        postedBy: tenantContext.userId || null
+      });
+
+      const insertedLinesByNo = new Map();
+      for (const line of resolvedLines) {
+        const txLine = await repo.insertTransactionLine(client, {
+          organizationId: orgId,
+          transactionId: txRow.id,
+          lineNumber: line.lineNumber,
+          productId: line.product.id,
+          variantId: line.variant?.id || null,
+          destinationLocationId: destLocation.id,
+          enteredQuantity: line.conversion.enteredQuantity,
+          enteredUomId: line.conversion.enteredUomId,
+          conversionFactor: line.conversion.conversionFactor,
+          baseQuantity: line.conversion.baseQuantity,
+          baseUomId: line.conversion.baseUomId,
+          directionSign: 1,
+          unitCost: line.unitCost,
+          totalCost: line.totalCost,
+          batchNumber: line.batchNumber,
+          serialNumbers: line.serials,
+          expiryDate: line.expiryDate,
+          notes: line.input.notes || null
+        });
+        insertedLinesByNo.set(line.lineNumber, txLine);
+      }
+
+      for (const slot of slots) {
+        const txLine = insertedLinesByNo.get(slot.lineSpec.lineNumber);
+        await applyBalanceAndMovementSlot(client, {
+          organizationId: orgId,
+          transactionId: txRow.id,
+          transactionLineId: txLine.id,
+          companyId: destLocation.company_id,
+          branchId: destLocation.branch_id,
+          slot,
+          lockedBalancesMap,
+          allowNegativeStock: ctx.effectivePolicy.allowNegativeStock,
+          effectiveAt,
+          createdBy: tenantContext.userId || null
+        });
+      }
+
+      await repo.disableEngineBalanceWrite(client);
+
+      const freshTx = await repo.findTransactionById(client, orgId, txRow.id);
+      const detail = await hydrateTransactionDetail(client, orgId, freshTx);
+
+      await emitInventoryAuditAndOutbox(client, tenantContext, {
+        action: 'INVENTORY_RECEIPT_POSTED',
+        entityType: 'INVENTORY_TRANSACTION',
+        entityId: txRow.id,
+        summary: `Posted inventory receipt ${txNumber} into location "${destLocation.code}"`,
+        newState: { transactionNumber: txNumber, lineCount: resolvedLines.length },
+        outboxEventType: 'inventory.receipt.posted',
+        outboxPayload: {
+          transactionId: txRow.id,
+          transactionNumber: txNumber,
+          locationId: destLocation.id
+        },
+        context
+      });
+
+      return { status: 201, body: detail, transactionId: txRow.id };
+    }
+  );
+}
+
 async function postReceipt({
   pool,
   tenantContext,
@@ -484,139 +622,197 @@ async function postReceipt({
       locationId: locMeta.id
     });
 
-    return withTenantTransaction(pool, tenantContext, async (client) => {
-      const orgId = tenantContext.organizationId;
-      const effectiveKey = payload.idempotencyKey || idempotencyKey || null;
+    return withTenantTransaction(pool, tenantContext, (client) =>
+      postReceiptInTx(client, tenantContext, { payload, idempotencyKey, context })
+    );
+  });
+}
 
-      return runWithIdempotency(
-        client,
-        orgId,
-        'RECEIPT',
-        effectiveKey,
-        payload,
-        async (key, reqHash) => {
-          const destLocation = await assertLocationActive(
-            client,
-            orgId,
-            payload.destinationLocationId,
-            'Destination location'
-          );
-          const ctx = await loadPolicyAndCalendarContext(client, orgId, destLocation);
-          const effectiveAt = domain.assertPostingDatePermitted({
-            effectiveAt: payload.effectiveAt,
-            policy: ctx.effectivePolicy,
-            periodLocks: ctx.periodLocks,
-            fiscalYears: ctx.fiscalYears,
-            scopeContext: {
-              companyId: destLocation.company_id,
-              branchId: destLocation.branch_id,
-              locationId: destLocation.id
-            }
-          });
+async function postIssueInTx(
+  client,
+  tenantContext,
+  { payload, idempotencyKey = null, context = {} }
+) {
+  const orgId = tenantContext.organizationId;
+  const effectiveKey = payload.idempotencyKey || idempotencyKey || null;
 
-          const resolvedLines = await resolveTransactionLines(
-            client,
-            orgId,
-            payload.lines,
-            ctx.conversions,
-            ctx.effectivePolicy
-          );
-
-          const slots = [];
-          for (const line of resolvedLines) {
-            const lineSlots = expandLineMovementSlots(line, destLocation.id, 1, 'RECEIPT');
-            slots.push(...lineSlots);
-          }
-
-          const lockedBalancesMap = await lockAllBalancesInOrder(client, orgId, slots);
-          const txNumber = await repo.allocateSequenceNumber(client, orgId, 'RECEIPT', 'RCP');
-
-          const txRow = await repo.insertTransaction(client, {
-            organizationId: orgId,
-            transactionNumber: txNumber,
-            transactionType: 'RECEIPT',
-            status: 'POSTED',
-            companyId: destLocation.company_id,
-            branchId: destLocation.branch_id,
-            destinationLocationId: destLocation.id,
-            effectiveAt,
-            postedAt: new Date().toISOString(),
-            referenceType: payload.referenceType || null,
-            referenceId: payload.referenceId || null,
-            referenceCode: payload.referenceCode || null,
-            reasonCode: payload.reasonCode || 'STOCK_RECEIPT',
-            notes: payload.notes || null,
-            idempotencyKey: key,
-            requestHash: reqHash,
-            createdBy: tenantContext.userId || null,
-            postedBy: tenantContext.userId || null
-          });
-
-          const insertedLinesByNo = new Map();
-          for (const line of resolvedLines) {
-            const txLine = await repo.insertTransactionLine(client, {
-              organizationId: orgId,
-              transactionId: txRow.id,
-              lineNumber: line.lineNumber,
-              productId: line.product.id,
-              variantId: line.variant?.id || null,
-              destinationLocationId: destLocation.id,
-              enteredQuantity: line.conversion.enteredQuantity,
-              enteredUomId: line.conversion.enteredUomId,
-              conversionFactor: line.conversion.conversionFactor,
-              baseQuantity: line.conversion.baseQuantity,
-              baseUomId: line.conversion.baseUomId,
-              directionSign: 1,
-              unitCost: line.unitCost,
-              totalCost: line.totalCost,
-              batchNumber: line.batchNumber,
-              serialNumbers: line.serials,
-              expiryDate: line.expiryDate,
-              notes: line.input.notes || null
-            });
-            insertedLinesByNo.set(line.lineNumber, txLine);
-          }
-
-          for (const slot of slots) {
-            const txLine = insertedLinesByNo.get(slot.lineSpec.lineNumber);
-            await applyBalanceAndMovementSlot(client, {
-              organizationId: orgId,
-              transactionId: txRow.id,
-              transactionLineId: txLine.id,
-              companyId: destLocation.company_id,
-              branchId: destLocation.branch_id,
-              slot,
-              lockedBalancesMap,
-              allowNegativeStock: ctx.effectivePolicy.allowNegativeStock,
-              effectiveAt,
-              createdBy: tenantContext.userId || null
-            });
-          }
-
-          await repo.disableEngineBalanceWrite(client);
-
-          const freshTx = await repo.findTransactionById(client, orgId, txRow.id);
-          const detail = await hydrateTransactionDetail(client, orgId, freshTx);
-
-          await emitInventoryAuditAndOutbox(client, tenantContext, {
-            action: 'INVENTORY_RECEIPT_POSTED',
-            entityType: 'INVENTORY_TRANSACTION',
-            entityId: txRow.id,
-            summary: `Posted inventory receipt ${txNumber} into location "${destLocation.code}"`,
-            newState: { transactionNumber: txNumber, lineCount: resolvedLines.length },
-            outboxEventType: 'inventory.receipt.posted',
-            outboxPayload: {
-              transactionId: txRow.id,
-              transactionNumber: txNumber,
-              locationId: destLocation.id
-            },
-            context
-          });
-
-          return { status: 201, body: detail, transactionId: txRow.id };
-        }
-      );
+  return runWithIdempotency(client, orgId, 'ISSUE', effectiveKey, payload, async (key, reqHash) => {
+    const srcLocation = await assertLocationActive(
+      client,
+      orgId,
+      payload.sourceLocationId,
+      'Source location'
+    );
+    const ctx = await loadPolicyAndCalendarContext(client, orgId, srcLocation);
+    const effectiveAt = domain.assertPostingDatePermitted({
+      effectiveAt: payload.effectiveAt,
+      policy: ctx.effectivePolicy,
+      periodLocks: ctx.periodLocks,
+      fiscalYears: ctx.fiscalYears,
+      scopeContext: {
+        companyId: srcLocation.company_id,
+        branchId: srcLocation.branch_id,
+        locationId: srcLocation.id
+      }
     });
+
+    const resolvedLines = await resolveTransactionLines(
+      client,
+      orgId,
+      payload.lines,
+      ctx.conversions,
+      ctx.effectivePolicy
+    );
+
+    const slots = [];
+    for (const line of resolvedLines) {
+      const lineSlots = expandLineMovementSlots(line, srcLocation.id, -1, 'ISSUE');
+      slots.push(...lineSlots);
+    }
+
+    const lockedReservations = new Map();
+    for (const line of resolvedLines) {
+      if (line.input.reservationId) {
+        const resRow = await repo.findReservationById(client, orgId, line.input.reservationId, {
+          forUpdate: true
+        });
+        if (!resRow) throw new NotFoundError('Referenced stock reservation was not found.');
+        if (!['ACTIVE', 'PARTIALLY_FULFILLED'].includes(resRow.status)) {
+          throw new BusinessRuleError(
+            `Reservation "${resRow.reservation_number}" is ${resRow.status} and cannot be fulfilled.`
+          );
+        }
+        if (resRow.location_id !== srcLocation.id || resRow.product_id !== line.product.id) {
+          throw new BusinessRuleError('Reservation location and product must match issue line.');
+        }
+        const remaining = toDecimal(resRow.reserved_base_qty)
+          .minus(toDecimal(resRow.fulfilled_base_qty || '0'))
+          .minus(toDecimal(resRow.released_base_qty || '0'));
+        if (toDecimal(line.conversion.baseQuantity).gt(remaining)) {
+          throw new BusinessRuleError(
+            `Issue quantity (${line.conversion.baseQuantity}) exceeds remaining reservation quantity (${formatQuantity(remaining)}).`
+          );
+        }
+        lockedReservations.set(line.lineNumber, { resRow, remaining });
+      }
+    }
+
+    const lockedBalancesMap = await lockAllBalancesInOrder(client, orgId, slots);
+    const txNumber = await repo.allocateSequenceNumber(client, orgId, 'ISSUE', 'ISS');
+
+    const txRow = await repo.insertTransaction(client, {
+      organizationId: orgId,
+      transactionNumber: txNumber,
+      transactionType: 'ISSUE',
+      status: 'POSTED',
+      companyId: srcLocation.company_id,
+      branchId: srcLocation.branch_id,
+      sourceLocationId: srcLocation.id,
+      effectiveAt,
+      postedAt: new Date().toISOString(),
+      referenceType: payload.referenceType || null,
+      referenceId: payload.referenceId || null,
+      referenceCode: payload.referenceCode || null,
+      reasonCode: payload.reasonCode || 'STOCK_ISSUE',
+      notes: payload.notes || null,
+      idempotencyKey: key,
+      requestHash: reqHash,
+      createdBy: tenantContext.userId || null,
+      postedBy: tenantContext.userId || null
+    });
+
+    const insertedLinesByNo = new Map();
+    for (const line of resolvedLines) {
+      const txLine = await repo.insertTransactionLine(client, {
+        organizationId: orgId,
+        transactionId: txRow.id,
+        lineNumber: line.lineNumber,
+        productId: line.product.id,
+        variantId: line.variant?.id || null,
+        sourceLocationId: srcLocation.id,
+        enteredQuantity: line.conversion.enteredQuantity,
+        enteredUomId: line.conversion.enteredUomId,
+        conversionFactor: line.conversion.conversionFactor,
+        baseQuantity: line.conversion.baseQuantity,
+        baseUomId: line.conversion.baseUomId,
+        directionSign: -1,
+        unitCost: line.unitCost,
+        totalCost: line.totalCost,
+        batchNumber: line.batchNumber,
+        serialNumbers: line.serials,
+        expiryDate: line.expiryDate,
+        reservationId: line.input.reservationId || null,
+        notes: line.input.notes || null
+      });
+      insertedLinesByNo.set(line.lineNumber, txLine);
+    }
+
+    for (const slot of slots) {
+      const txLine = insertedLinesByNo.get(slot.lineSpec.lineNumber);
+      const composite = `${slot.locationId}|${slot.productId}|${slot.variantId || domain.ZERO_UUID}|${slot.trackingKey}`;
+      const curBal = lockedBalancesMap.get(composite);
+      const costFromBalance =
+        curBal && toDecimal(curBal.valuation_cost).gt(0) ? curBal.valuation_cost : slot.unitCost;
+      const releaseForSlot = lockedReservations.has(slot.lineSpec.lineNumber)
+        ? slot.baseQuantity
+        : '0.0000';
+
+      await applyBalanceAndMovementSlot(client, {
+        organizationId: orgId,
+        transactionId: txRow.id,
+        transactionLineId: txLine.id,
+        companyId: srcLocation.company_id,
+        branchId: srcLocation.branch_id,
+        slot,
+        lockedBalancesMap,
+        allowNegativeStock: ctx.effectivePolicy.allowNegativeStock,
+        effectiveAt,
+        releasingReservedQty: releaseForSlot,
+        overrideUnitCost: costFromBalance,
+        createdBy: tenantContext.userId || null
+      });
+    }
+
+    for (const [lineNo, { resRow }] of lockedReservations.entries()) {
+      const line = resolvedLines.find((l) => l.lineNumber === lineNo);
+      const nextFulfilled = formatQuantity(
+        toDecimal(resRow.fulfilled_base_qty || '0').plus(toDecimal(line.conversion.baseQuantity))
+      );
+      const nextRemaining = toDecimal(resRow.reserved_base_qty)
+        .minus(toDecimal(nextFulfilled))
+        .minus(toDecimal(resRow.released_base_qty || '0'));
+      const nextStatus = nextRemaining.eq(0) ? 'FULFILLED' : 'PARTIALLY_FULFILLED';
+      await repo.updateReservationProgress(client, {
+        organizationId: orgId,
+        reservationId: resRow.id,
+        fulfilledBaseQty: nextFulfilled,
+        releasedBaseQty: resRow.released_base_qty || '0.0000',
+        status: nextStatus,
+        updatedBy: tenantContext.userId || null
+      });
+    }
+
+    await repo.disableEngineBalanceWrite(client);
+
+    const freshTx = await repo.findTransactionById(client, orgId, txRow.id);
+    const detail = await hydrateTransactionDetail(client, orgId, freshTx);
+
+    await emitInventoryAuditAndOutbox(client, tenantContext, {
+      action: 'INVENTORY_ISSUE_POSTED',
+      entityType: 'INVENTORY_TRANSACTION',
+      entityId: txRow.id,
+      summary: `Posted inventory issue ${txNumber} from location "${srcLocation.code}"`,
+      newState: { transactionNumber: txNumber, lineCount: resolvedLines.length },
+      outboxEventType: 'inventory.issue.posted',
+      outboxPayload: {
+        transactionId: txRow.id,
+        transactionNumber: txNumber,
+        locationId: srcLocation.id
+      },
+      context
+    });
+
+    return { status: 201, body: detail, transactionId: txRow.id };
   });
 }
 
@@ -644,208 +840,200 @@ async function postIssue({
       locationId: locMeta.id
     });
 
-    return withTenantTransaction(pool, tenantContext, async (client) => {
-      const orgId = tenantContext.organizationId;
-      const effectiveKey = payload.idempotencyKey || idempotencyKey || null;
+    return withTenantTransaction(pool, tenantContext, (client) =>
+      postIssueInTx(client, tenantContext, { payload, idempotencyKey, context })
+    );
+  });
+}
 
-      return runWithIdempotency(
+async function postTransferInTx(
+  client,
+  tenantContext,
+  { payload, idempotencyKey = null, context = {} }
+) {
+  const orgId = tenantContext.organizationId;
+  const effectiveKey = payload.idempotencyKey || idempotencyKey || null;
+
+  return runWithIdempotency(
+    client,
+    orgId,
+    'TRANSFER',
+    effectiveKey,
+    payload,
+    async (key, reqHash) => {
+      const srcLocation = await assertLocationActive(
         client,
         orgId,
-        'ISSUE',
-        effectiveKey,
-        payload,
-        async (key, reqHash) => {
-          const srcLocation = await assertLocationActive(
-            client,
-            orgId,
-            payload.sourceLocationId,
-            'Source location'
-          );
-          const ctx = await loadPolicyAndCalendarContext(client, orgId, srcLocation);
-          const effectiveAt = domain.assertPostingDatePermitted({
-            effectiveAt: payload.effectiveAt,
-            policy: ctx.effectivePolicy,
-            periodLocks: ctx.periodLocks,
-            fiscalYears: ctx.fiscalYears,
-            scopeContext: {
-              companyId: srcLocation.company_id,
-              branchId: srcLocation.branch_id,
-              locationId: srcLocation.id
-            }
-          });
-
-          const resolvedLines = await resolveTransactionLines(
-            client,
-            orgId,
-            payload.lines,
-            ctx.conversions,
-            ctx.effectivePolicy
-          );
-
-          const slots = [];
-          for (const line of resolvedLines) {
-            const lineSlots = expandLineMovementSlots(line, srcLocation.id, -1, 'ISSUE');
-            slots.push(...lineSlots);
-          }
-
-          const lockedReservations = new Map();
-          for (const line of resolvedLines) {
-            if (line.input.reservationId) {
-              const resRow = await repo.findReservationById(
-                client,
-                orgId,
-                line.input.reservationId,
-                {
-                  forUpdate: true
-                }
-              );
-              if (!resRow) throw new NotFoundError('Referenced stock reservation was not found.');
-              if (!['ACTIVE', 'PARTIALLY_FULFILLED'].includes(resRow.status)) {
-                throw new BusinessRuleError(
-                  `Reservation "${resRow.reservation_number}" is ${resRow.status} and cannot be fulfilled.`
-                );
-              }
-              if (resRow.location_id !== srcLocation.id || resRow.product_id !== line.product.id) {
-                throw new BusinessRuleError(
-                  'Reservation location and product must match issue line.'
-                );
-              }
-              const remaining = toDecimal(resRow.reserved_base_qty)
-                .minus(toDecimal(resRow.fulfilled_base_qty || '0'))
-                .minus(toDecimal(resRow.released_base_qty || '0'));
-              if (toDecimal(line.conversion.baseQuantity).gt(remaining)) {
-                throw new BusinessRuleError(
-                  `Issue quantity (${line.conversion.baseQuantity}) exceeds remaining reservation quantity (${formatQuantity(remaining)}).`
-                );
-              }
-              lockedReservations.set(line.lineNumber, { resRow, remaining });
-            }
-          }
-
-          const lockedBalancesMap = await lockAllBalancesInOrder(client, orgId, slots);
-          const txNumber = await repo.allocateSequenceNumber(client, orgId, 'ISSUE', 'ISS');
-
-          const txRow = await repo.insertTransaction(client, {
-            organizationId: orgId,
-            transactionNumber: txNumber,
-            transactionType: 'ISSUE',
-            status: 'POSTED',
-            companyId: srcLocation.company_id,
-            branchId: srcLocation.branch_id,
-            sourceLocationId: srcLocation.id,
-            effectiveAt,
-            postedAt: new Date().toISOString(),
-            referenceType: payload.referenceType || null,
-            referenceId: payload.referenceId || null,
-            referenceCode: payload.referenceCode || null,
-            reasonCode: payload.reasonCode || 'STOCK_ISSUE',
-            notes: payload.notes || null,
-            idempotencyKey: key,
-            requestHash: reqHash,
-            createdBy: tenantContext.userId || null,
-            postedBy: tenantContext.userId || null
-          });
-
-          const insertedLinesByNo = new Map();
-          for (const line of resolvedLines) {
-            const txLine = await repo.insertTransactionLine(client, {
-              organizationId: orgId,
-              transactionId: txRow.id,
-              lineNumber: line.lineNumber,
-              productId: line.product.id,
-              variantId: line.variant?.id || null,
-              sourceLocationId: srcLocation.id,
-              enteredQuantity: line.conversion.enteredQuantity,
-              enteredUomId: line.conversion.enteredUomId,
-              conversionFactor: line.conversion.conversionFactor,
-              baseQuantity: line.conversion.baseQuantity,
-              baseUomId: line.conversion.baseUomId,
-              directionSign: -1,
-              unitCost: line.unitCost,
-              totalCost: line.totalCost,
-              batchNumber: line.batchNumber,
-              serialNumbers: line.serials,
-              expiryDate: line.expiryDate,
-              reservationId: line.input.reservationId || null,
-              notes: line.input.notes || null
-            });
-            insertedLinesByNo.set(line.lineNumber, txLine);
-          }
-
-          for (const slot of slots) {
-            const txLine = insertedLinesByNo.get(slot.lineSpec.lineNumber);
-            const composite = `${slot.locationId}|${slot.productId}|${slot.variantId || domain.ZERO_UUID}|${slot.trackingKey}`;
-            const curBal = lockedBalancesMap.get(composite);
-            const costFromBalance =
-              curBal && toDecimal(curBal.valuation_cost).gt(0)
-                ? curBal.valuation_cost
-                : slot.unitCost;
-            const releaseForSlot = lockedReservations.has(slot.lineSpec.lineNumber)
-              ? slot.baseQuantity
-              : '0.0000';
-
-            await applyBalanceAndMovementSlot(client, {
-              organizationId: orgId,
-              transactionId: txRow.id,
-              transactionLineId: txLine.id,
-              companyId: srcLocation.company_id,
-              branchId: srcLocation.branch_id,
-              slot,
-              lockedBalancesMap,
-              allowNegativeStock: ctx.effectivePolicy.allowNegativeStock,
-              effectiveAt,
-              releasingReservedQty: releaseForSlot,
-              overrideUnitCost: costFromBalance,
-              createdBy: tenantContext.userId || null
-            });
-          }
-
-          for (const [lineNo, { resRow }] of lockedReservations.entries()) {
-            const line = resolvedLines.find((l) => l.lineNumber === lineNo);
-            const nextFulfilled = formatQuantity(
-              toDecimal(resRow.fulfilled_base_qty || '0').plus(
-                toDecimal(line.conversion.baseQuantity)
-              )
-            );
-            const nextRemaining = toDecimal(resRow.reserved_base_qty)
-              .minus(toDecimal(nextFulfilled))
-              .minus(toDecimal(resRow.released_base_qty || '0'));
-            const nextStatus = nextRemaining.eq(0) ? 'FULFILLED' : 'PARTIALLY_FULFILLED';
-            await repo.updateReservationProgress(client, {
-              organizationId: orgId,
-              reservationId: resRow.id,
-              fulfilledBaseQty: nextFulfilled,
-              releasedBaseQty: resRow.released_base_qty || '0.0000',
-              status: nextStatus,
-              updatedBy: tenantContext.userId || null
-            });
-          }
-
-          await repo.disableEngineBalanceWrite(client);
-
-          const freshTx = await repo.findTransactionById(client, orgId, txRow.id);
-          const detail = await hydrateTransactionDetail(client, orgId, freshTx);
-
-          await emitInventoryAuditAndOutbox(client, tenantContext, {
-            action: 'INVENTORY_ISSUE_POSTED',
-            entityType: 'INVENTORY_TRANSACTION',
-            entityId: txRow.id,
-            summary: `Posted inventory issue ${txNumber} from location "${srcLocation.code}"`,
-            newState: { transactionNumber: txNumber, lineCount: resolvedLines.length },
-            outboxEventType: 'inventory.issue.posted',
-            outboxPayload: {
-              transactionId: txRow.id,
-              transactionNumber: txNumber,
-              locationId: srcLocation.id
-            },
-            context
-          });
-
-          return { status: 201, body: detail, transactionId: txRow.id };
-        }
+        payload.sourceLocationId,
+        'Source location'
       );
-    });
-  });
+      const destLocation = await assertLocationActive(
+        client,
+        orgId,
+        payload.destinationLocationId,
+        'Destination location'
+      );
+
+      const srcCtx = await loadPolicyAndCalendarContext(client, orgId, srcLocation);
+      const destCtx = await loadPolicyAndCalendarContext(client, orgId, destLocation);
+
+      const effectiveAt = domain.assertPostingDatePermitted({
+        effectiveAt: payload.effectiveAt,
+        policy: srcCtx.effectivePolicy,
+        periodLocks: srcCtx.periodLocks,
+        fiscalYears: srcCtx.fiscalYears,
+        scopeContext: {
+          companyId: srcLocation.company_id,
+          branchId: srcLocation.branch_id,
+          locationId: srcLocation.id
+        }
+      });
+      domain.assertPostingDatePermitted({
+        effectiveAt,
+        policy: destCtx.effectivePolicy,
+        periodLocks: destCtx.periodLocks,
+        fiscalYears: destCtx.fiscalYears,
+        scopeContext: {
+          companyId: destLocation.company_id,
+          branchId: destLocation.branch_id,
+          locationId: destLocation.id
+        }
+      });
+
+      const resolvedLines = await resolveTransactionLines(
+        client,
+        orgId,
+        payload.lines,
+        srcCtx.conversions,
+        srcCtx.effectivePolicy
+      );
+
+      const outboundSlots = [];
+      const inboundSlots = [];
+      for (const line of resolvedLines) {
+        outboundSlots.push(...expandLineMovementSlots(line, srcLocation.id, -1, 'TRANSFER_OUT'));
+        inboundSlots.push(...expandLineMovementSlots(line, destLocation.id, 1, 'TRANSFER_IN'));
+      }
+
+      // Canonical deadlock-free lock order across ALL source + destination balances!
+      const lockedBalancesMap = await lockAllBalancesInOrder(client, orgId, [
+        ...outboundSlots,
+        ...inboundSlots
+      ]);
+
+      const txNumber = await repo.allocateSequenceNumber(client, orgId, 'TRANSFER', 'TRF');
+      const txRow = await repo.insertTransaction(client, {
+        organizationId: orgId,
+        transactionNumber: txNumber,
+        transactionType: 'TRANSFER',
+        status: 'POSTED',
+        companyId: srcLocation.company_id,
+        branchId: srcLocation.branch_id,
+        sourceLocationId: srcLocation.id,
+        destinationLocationId: destLocation.id,
+        effectiveAt,
+        postedAt: new Date().toISOString(),
+        referenceType: payload.referenceType || null,
+        referenceId: payload.referenceId || null,
+        referenceCode: payload.referenceCode || null,
+        reasonCode: payload.reasonCode || 'INTER_LOCATION_TRANSFER',
+        notes: payload.notes || null,
+        idempotencyKey: key,
+        requestHash: reqHash,
+        createdBy: tenantContext.userId || null,
+        postedBy: tenantContext.userId || null
+      });
+
+      const insertedLinesByNo = new Map();
+      for (const line of resolvedLines) {
+        const txLine = await repo.insertTransactionLine(client, {
+          organizationId: orgId,
+          transactionId: txRow.id,
+          lineNumber: line.lineNumber,
+          productId: line.product.id,
+          variantId: line.variant?.id || null,
+          sourceLocationId: srcLocation.id,
+          destinationLocationId: destLocation.id,
+          enteredQuantity: line.conversion.enteredQuantity,
+          enteredUomId: line.conversion.enteredUomId,
+          conversionFactor: line.conversion.conversionFactor,
+          baseQuantity: line.conversion.baseQuantity,
+          baseUomId: line.conversion.baseUomId,
+          directionSign: 0,
+          unitCost: line.unitCost,
+          totalCost: line.totalCost,
+          batchNumber: line.batchNumber,
+          serialNumbers: line.serials,
+          expiryDate: line.expiryDate,
+          notes: line.input.notes || null
+        });
+        insertedLinesByNo.set(line.lineNumber, txLine);
+      }
+
+      for (let i = 0; i < outboundSlots.length; i++) {
+        const outSlot = outboundSlots[i];
+        const inSlot = inboundSlots[i];
+        const txLine = insertedLinesByNo.get(outSlot.lineSpec.lineNumber);
+        const srcComposite = `${outSlot.locationId}|${outSlot.productId}|${outSlot.variantId || domain.ZERO_UUID}|${outSlot.trackingKey}`;
+        const srcBal = lockedBalancesMap.get(srcComposite);
+        const carriedCost =
+          srcBal && toDecimal(srcBal.valuation_cost).gt(0)
+            ? srcBal.valuation_cost
+            : outSlot.unitCost;
+
+        await applyBalanceAndMovementSlot(client, {
+          organizationId: orgId,
+          transactionId: txRow.id,
+          transactionLineId: txLine.id,
+          companyId: srcLocation.company_id,
+          branchId: srcLocation.branch_id,
+          slot: outSlot,
+          lockedBalancesMap,
+          allowNegativeStock: srcCtx.effectivePolicy.allowNegativeStock,
+          effectiveAt,
+          overrideUnitCost: carriedCost,
+          createdBy: tenantContext.userId || null
+        });
+
+        await applyBalanceAndMovementSlot(client, {
+          organizationId: orgId,
+          transactionId: txRow.id,
+          transactionLineId: txLine.id,
+          companyId: destLocation.company_id,
+          branchId: destLocation.branch_id,
+          slot: inSlot,
+          lockedBalancesMap,
+          allowNegativeStock: destCtx.effectivePolicy.allowNegativeStock,
+          effectiveAt,
+          overrideUnitCost: carriedCost,
+          createdBy: tenantContext.userId || null
+        });
+      }
+
+      await repo.disableEngineBalanceWrite(client);
+
+      const freshTx = await repo.findTransactionById(client, orgId, txRow.id);
+      const detail = await hydrateTransactionDetail(client, orgId, freshTx);
+
+      await emitInventoryAuditAndOutbox(client, tenantContext, {
+        action: 'INVENTORY_TRANSFER_POSTED',
+        entityType: 'INVENTORY_TRANSACTION',
+        entityId: txRow.id,
+        summary: `Posted inventory transfer ${txNumber} from "${srcLocation.code}" to "${destLocation.code}"`,
+        newState: { transactionNumber: txNumber, lineCount: resolvedLines.length },
+        outboxEventType: 'inventory.transfer.posted',
+        outboxPayload: {
+          transactionId: txRow.id,
+          transactionNumber: txNumber,
+          sourceLocationId: srcLocation.id,
+          destinationLocationId: destLocation.id
+        },
+        context
+      });
+
+      return { status: 201, body: detail, transactionId: txRow.id };
+    }
+  );
 }
 
 async function postTransfer({
@@ -897,193 +1085,9 @@ async function postTransfer({
       });
     }
 
-    return withTenantTransaction(pool, tenantContext, async (client) => {
-      const orgId = tenantContext.organizationId;
-      const effectiveKey = payload.idempotencyKey || idempotencyKey || null;
-
-      return runWithIdempotency(
-        client,
-        orgId,
-        'TRANSFER',
-        effectiveKey,
-        payload,
-        async (key, reqHash) => {
-          const srcLocation = await assertLocationActive(
-            client,
-            orgId,
-            payload.sourceLocationId,
-            'Source location'
-          );
-          const destLocation = await assertLocationActive(
-            client,
-            orgId,
-            payload.destinationLocationId,
-            'Destination location'
-          );
-
-          const srcCtx = await loadPolicyAndCalendarContext(client, orgId, srcLocation);
-          const destCtx = await loadPolicyAndCalendarContext(client, orgId, destLocation);
-
-          const effectiveAt = domain.assertPostingDatePermitted({
-            effectiveAt: payload.effectiveAt,
-            policy: srcCtx.effectivePolicy,
-            periodLocks: srcCtx.periodLocks,
-            fiscalYears: srcCtx.fiscalYears,
-            scopeContext: {
-              companyId: srcLocation.company_id,
-              branchId: srcLocation.branch_id,
-              locationId: srcLocation.id
-            }
-          });
-          domain.assertPostingDatePermitted({
-            effectiveAt,
-            policy: destCtx.effectivePolicy,
-            periodLocks: destCtx.periodLocks,
-            fiscalYears: destCtx.fiscalYears,
-            scopeContext: {
-              companyId: destLocation.company_id,
-              branchId: destLocation.branch_id,
-              locationId: destLocation.id
-            }
-          });
-
-          const resolvedLines = await resolveTransactionLines(
-            client,
-            orgId,
-            payload.lines,
-            srcCtx.conversions,
-            srcCtx.effectivePolicy
-          );
-
-          const outboundSlots = [];
-          const inboundSlots = [];
-          for (const line of resolvedLines) {
-            outboundSlots.push(
-              ...expandLineMovementSlots(line, srcLocation.id, -1, 'TRANSFER_OUT')
-            );
-            inboundSlots.push(...expandLineMovementSlots(line, destLocation.id, 1, 'TRANSFER_IN'));
-          }
-
-          // Canonical deadlock-free lock order across ALL source + destination balances!
-          const lockedBalancesMap = await lockAllBalancesInOrder(client, orgId, [
-            ...outboundSlots,
-            ...inboundSlots
-          ]);
-
-          const txNumber = await repo.allocateSequenceNumber(client, orgId, 'TRANSFER', 'TRF');
-          const txRow = await repo.insertTransaction(client, {
-            organizationId: orgId,
-            transactionNumber: txNumber,
-            transactionType: 'TRANSFER',
-            status: 'POSTED',
-            companyId: srcLocation.company_id,
-            branchId: srcLocation.branch_id,
-            sourceLocationId: srcLocation.id,
-            destinationLocationId: destLocation.id,
-            effectiveAt,
-            postedAt: new Date().toISOString(),
-            referenceType: payload.referenceType || null,
-            referenceId: payload.referenceId || null,
-            referenceCode: payload.referenceCode || null,
-            reasonCode: payload.reasonCode || 'INTER_LOCATION_TRANSFER',
-            notes: payload.notes || null,
-            idempotencyKey: key,
-            requestHash: reqHash,
-            createdBy: tenantContext.userId || null,
-            postedBy: tenantContext.userId || null
-          });
-
-          const insertedLinesByNo = new Map();
-          for (const line of resolvedLines) {
-            const txLine = await repo.insertTransactionLine(client, {
-              organizationId: orgId,
-              transactionId: txRow.id,
-              lineNumber: line.lineNumber,
-              productId: line.product.id,
-              variantId: line.variant?.id || null,
-              sourceLocationId: srcLocation.id,
-              destinationLocationId: destLocation.id,
-              enteredQuantity: line.conversion.enteredQuantity,
-              enteredUomId: line.conversion.enteredUomId,
-              conversionFactor: line.conversion.conversionFactor,
-              baseQuantity: line.conversion.baseQuantity,
-              baseUomId: line.conversion.baseUomId,
-              directionSign: 0,
-              unitCost: line.unitCost,
-              totalCost: line.totalCost,
-              batchNumber: line.batchNumber,
-              serialNumbers: line.serials,
-              expiryDate: line.expiryDate,
-              notes: line.input.notes || null
-            });
-            insertedLinesByNo.set(line.lineNumber, txLine);
-          }
-
-          for (let i = 0; i < outboundSlots.length; i++) {
-            const outSlot = outboundSlots[i];
-            const inSlot = inboundSlots[i];
-            const txLine = insertedLinesByNo.get(outSlot.lineSpec.lineNumber);
-            const srcComposite = `${outSlot.locationId}|${outSlot.productId}|${outSlot.variantId || domain.ZERO_UUID}|${outSlot.trackingKey}`;
-            const srcBal = lockedBalancesMap.get(srcComposite);
-            const carriedCost =
-              srcBal && toDecimal(srcBal.valuation_cost).gt(0)
-                ? srcBal.valuation_cost
-                : outSlot.unitCost;
-
-            await applyBalanceAndMovementSlot(client, {
-              organizationId: orgId,
-              transactionId: txRow.id,
-              transactionLineId: txLine.id,
-              companyId: srcLocation.company_id,
-              branchId: srcLocation.branch_id,
-              slot: outSlot,
-              lockedBalancesMap,
-              allowNegativeStock: srcCtx.effectivePolicy.allowNegativeStock,
-              effectiveAt,
-              overrideUnitCost: carriedCost,
-              createdBy: tenantContext.userId || null
-            });
-
-            await applyBalanceAndMovementSlot(client, {
-              organizationId: orgId,
-              transactionId: txRow.id,
-              transactionLineId: txLine.id,
-              companyId: destLocation.company_id,
-              branchId: destLocation.branch_id,
-              slot: inSlot,
-              lockedBalancesMap,
-              allowNegativeStock: destCtx.effectivePolicy.allowNegativeStock,
-              effectiveAt,
-              overrideUnitCost: carriedCost,
-              createdBy: tenantContext.userId || null
-            });
-          }
-
-          await repo.disableEngineBalanceWrite(client);
-
-          const freshTx = await repo.findTransactionById(client, orgId, txRow.id);
-          const detail = await hydrateTransactionDetail(client, orgId, freshTx);
-
-          await emitInventoryAuditAndOutbox(client, tenantContext, {
-            action: 'INVENTORY_TRANSFER_POSTED',
-            entityType: 'INVENTORY_TRANSACTION',
-            entityId: txRow.id,
-            summary: `Posted inventory transfer ${txNumber} from "${srcLocation.code}" to "${destLocation.code}"`,
-            newState: { transactionNumber: txNumber, lineCount: resolvedLines.length },
-            outboxEventType: 'inventory.transfer.posted',
-            outboxPayload: {
-              transactionId: txRow.id,
-              transactionNumber: txNumber,
-              sourceLocationId: srcLocation.id,
-              destinationLocationId: destLocation.id
-            },
-            context
-          });
-
-          return { status: 201, body: detail, transactionId: txRow.id };
-        }
-      );
-    });
+    return withTenantTransaction(pool, tenantContext, (client) =>
+      postTransferInTx(client, tenantContext, { payload, idempotencyKey, context })
+    );
   });
 }
 
@@ -2333,8 +2337,11 @@ async function listReconciliationRuns({ pool, tenantContext, tenantCache = null 
 
 module.exports = {
   postReceipt,
+  postReceiptInTx,
   postIssue,
+  postIssueInTx,
   postTransfer,
+  postTransferInTx,
   createAdjustment,
   decideAdjustment,
   reverseTransaction,

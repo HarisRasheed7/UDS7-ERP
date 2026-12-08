@@ -81,6 +81,16 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-warehouses',
+        label: 'Warehouses & Bins',
+        href: '/warehouses',
+        shortCode: 'WH',
+        description:
+          'Physical warehouses, hierarchical storage bins, access control, in-transit transfers, and lot/serial traceability',
+        anyPermissions: [PERMISSIONS.WAREHOUSE_CATALOG_VIEW],
+        requiresOrg: true
+      },
+      {
         id: 'nav-inventory',
         label: 'Inventory & Warehouses',
         href: '/modules/inventory',
