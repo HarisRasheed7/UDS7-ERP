@@ -71,6 +71,16 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-inventory-engine',
+        label: 'Inventory Engine',
+        href: '/inventory',
+        shortCode: 'IE',
+        description:
+          'Authoritative stock balances, receipts, issues, transfers, reservations, and reconciliation',
+        anyPermissions: [PERMISSIONS.INVENTORY_STOCK_VIEW],
+        requiresOrg: true
+      },
+      {
         id: 'nav-inventory',
         label: 'Inventory & Warehouses',
         href: '/modules/inventory',

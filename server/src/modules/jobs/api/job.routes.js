@@ -28,6 +28,7 @@ const { createNotificationChannelRegistry, notificationService } = require('../.
 const { workflowService } = require('../../workflow');
 const { documentsService } = require('../../documents');
 const { searchService } = require('../../search');
+const { inventoryService } = require('../../inventory');
 const { createJobRegistry } = require('../domain/registry');
 const { createQueueAdapterRegistry } = require('../infrastructure/queue/queueAdapter');
 const jobService = require('../application/job.service');
@@ -73,6 +74,7 @@ async function registerJobRoutes(fastify, options = {}) {
       workflowService,
       documentsService,
       searchService,
+      inventoryService,
       customHandlers: customJobHandlers || {}
     });
   const queueAdapter = createQueueAdapterRegistry({ externalAdapter: jobQueueAdapter });

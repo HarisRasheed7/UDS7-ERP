@@ -365,6 +365,25 @@ function buildCommandCenterCatalog() {
       href: '/access-control',
       sectionLabel: 'Administration',
       requiredPermission: PERMISSIONS.USERS_ROLES_VIEW
+    },
+    {
+      id: 'action-open-inventory',
+      kind: 'NAVIGATION',
+      label: 'Open Inventory Transaction Engine',
+      description:
+        'Manage stock balances, receipts, issues, transfers, reservations, and adjustments',
+      href: '/inventory',
+      sectionLabel: 'Operations',
+      requiredPermission: PERMISSIONS.INVENTORY_STOCK_VIEW
+    },
+    {
+      id: 'action-post-stock-receipt',
+      kind: 'QUICK_CREATE',
+      label: 'Post Stock Receipt',
+      description: 'Receive stock into a location with UOM conversion and cost tracking',
+      href: '/inventory',
+      sectionLabel: 'Quick Create',
+      requiredPermission: PERMISSIONS.INVENTORY_TRANSACTIONS_RECEIVE
     }
   ];
 }
