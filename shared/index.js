@@ -25,6 +25,7 @@ const notificationSchemas = require('./contracts/notificationSchemas');
 const jobSchemas = require('./contracts/jobSchemas');
 const searchSchemas = require('./contracts/searchSchemas');
 const inventorySchemas = require('./contracts/inventorySchemas');
+const warehouseSchemas = require('./contracts/warehouseSchemas');
 
 module.exports = {
   HTTP_STATUS,
@@ -49,5 +50,6 @@ module.exports = {
   ...notificationSchemas,
   ...jobSchemas,
   ...searchSchemas,
-  ...inventorySchemas
+  ...inventorySchemas,
+  ...warehouseSchemas
 };

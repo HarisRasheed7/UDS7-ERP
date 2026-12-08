@@ -1454,6 +1454,117 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Reconciliation run summary' } }
         }
+      },
+      '/warehouses': {
+        get: {
+          summary: 'List tenant physical warehouses linked to inventory locations',
+          tags: ['Warehouse & Location Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated warehouses list' } }
+        },
+        post: {
+          summary: 'Create a warehouse with optional default zone/dock/pick/quarantine bins',
+          tags: ['Warehouse & Location Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Warehouse created cleanly' } }
+        }
+      },
+      '/warehouses/{id}': {
+        get: {
+          summary:
+            'Get warehouse detail, hierarchical storage bin tree, bin balances, and access grants',
+          tags: ['Warehouse & Location Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Warehouse detail payload' } }
+        }
+      },
+      '/warehouses/{id}/bins': {
+        get: {
+          summary: 'List warehouse bins and recursive Zone -> Aisle -> Rack -> Shelf -> Bin tree',
+          tags: ['Warehouse & Location Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Warehouse bin list and tree' } }
+        },
+        post: {
+          summary: 'Create hierarchical storage zone, aisle, rack, shelf, or bin',
+          tags: ['Warehouse & Location Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Storage bin created' } }
+        }
+      },
+      '/warehouses/{id}/access': {
+        put: {
+          summary: 'Grant or update scoped operator permissions for a specific warehouse',
+          tags: ['Warehouse & Location Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Warehouse access grant updated' } }
+        }
+      },
+      '/warehouses/{id}/receive': {
+        post: {
+          summary:
+            'Receive stock with lots/expiry/serials into a warehouse bin via Inventory Engine',
+          tags: ['Warehouse & Location Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Stock received and binned atomically' } }
+        }
+      },
+      '/warehouses/{id}/operations': {
+        post: {
+          summary: 'Execute put-away, pick, or internal bin-to-bin transfer tasks cleanly',
+          tags: ['Warehouse & Location Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Bin operation task completed' } }
+        }
+      },
+      '/warehouses/{id}/pick-and-issue': {
+        post: {
+          summary:
+            'Execute FEFO/FIFO bin pick and issue via Inventory Engine with lot/expiry checks',
+          tags: ['Warehouse & Location Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Stock picked and issued cleanly' } }
+        }
+      },
+      '/warehouses/transfers': {
+        get: {
+          summary: 'List inter-warehouse stock transfers',
+          tags: ['Warehouse & Location Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Warehouse transfers list' } }
+        },
+        post: {
+          summary: 'Create controlled inter-warehouse transfer request enforcing source/dest auth',
+          tags: ['Warehouse & Location Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Transfer request created' } }
+        }
+      },
+      '/warehouses/transfers/{id}/dispatch': {
+        post: {
+          summary:
+            'Dispatch approved warehouse transfer into SYS-IN-TRANSIT or directly to destination',
+          tags: ['Warehouse & Location Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Transfer dispatched cleanly' } }
+        }
+      },
+      '/warehouses/transfers/{id}/receive': {
+        post: {
+          summary: 'Receive full or partial dispatched warehouse transfer into destination bins',
+          tags: ['Warehouse & Location Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Transfer received cleanly' } }
+        }
+      },
+      '/warehouses/traceability': {
+        get: {
+          summary:
+            'Inspect batches/lots, expiry alerts, unique serials, and immutable trace timeline',
+          tags: ['Warehouse & Location Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Warehouse lot/serial/traceability snapshot' } }
+        }
       }
     }
   };

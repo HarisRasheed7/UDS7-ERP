@@ -384,6 +384,16 @@ function buildCommandCenterCatalog() {
       href: '/inventory',
       sectionLabel: 'Quick Create',
       requiredPermission: PERMISSIONS.INVENTORY_TRANSACTIONS_RECEIVE
+    },
+    {
+      id: 'action-open-warehouses',
+      kind: 'NAVIGATION',
+      label: 'Open Warehouse & Bin Management',
+      description:
+        'Manage warehouses, storage bins, operator access, in-transit transfers, and lot/serial traceability',
+      href: '/warehouses',
+      sectionLabel: 'Operations',
+      requiredPermission: PERMISSIONS.WAREHOUSE_CATALOG_VIEW
     }
   ];
 }

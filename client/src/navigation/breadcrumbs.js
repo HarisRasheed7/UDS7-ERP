@@ -24,6 +24,7 @@ const SEGMENT_LABELS = Object.freeze({
   search: 'Universal Search & Discovery',
   finance: 'Finance & Accounting',
   inventory: 'Inventory & Stock',
+  warehouses: 'Warehouse & Location Management',
   procurement: 'Purchasing & Orders'
 });
 

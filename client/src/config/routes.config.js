@@ -122,6 +122,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['inventory.stock.view']
   },
   {
+    path: '/warehouses',
+    title: 'Warehouse & Location Management',
+    section: 'Operations',
+    description:
+      'Physical warehouses, hierarchical storage bins, scoped access grants, in-transit transfers, and lot/serial traceability.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['warehouse.catalog.view']
+  },
+  {
     path: '/modules/inventory',
     title: 'Inventory & Stock',
     section: 'Operations',
