@@ -1316,6 +1316,144 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Command Center payload' } }
         }
+      },
+      '/inventory/balances': {
+        get: {
+          summary:
+            'Query authoritative stock balances (on hand, reserved, available, valuation cost)',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated stock balances' } }
+        }
+      },
+      '/inventory/movements': {
+        get: {
+          summary: 'Inspect immutable append-only stock movement ledger entries',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated stock ledger movements' } }
+        }
+      },
+      '/inventory/transactions': {
+        get: {
+          summary:
+            'List inventory transactions (receipts, issues, transfers, adjustments, reversals)',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated inventory transactions' } }
+        }
+      },
+      '/inventory/transactions/receipt': {
+        post: {
+          summary: 'Post atomic stock receipt with UOM conversion and idempotency control',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Receipt transaction posted' } }
+        }
+      },
+      '/inventory/transactions/issue': {
+        post: {
+          summary: 'Post atomic stock issue enforcing availability and negative-stock policies',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Issue transaction posted' } }
+        }
+      },
+      '/inventory/transactions/transfer': {
+        post: {
+          summary: 'Post atomic deadlock-safe inter-location stock transfer',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Transfer transaction posted' } }
+        }
+      },
+      '/inventory/transactions/adjustment': {
+        post: {
+          summary: 'Create governed stock adjustment with maker-checker approval workflow',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Adjustment created or posted' } }
+        }
+      },
+      '/inventory/transactions/{id}/decision': {
+        post: {
+          summary: 'Approve or reject a pending stock adjustment enforcing SoD maker-checker',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Adjustment decision applied' },
+            403: { description: 'Blocked self-approval SoD violation' }
+          }
+        }
+      },
+      '/inventory/transactions/{id}/reverse': {
+        post: {
+          summary: 'Reverse a posted inventory transaction via offsetting contra movements',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Contra reversal transaction posted' } }
+        }
+      },
+      '/inventory/reservations': {
+        get: {
+          summary: 'List stock reservations committed across locations',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated stock reservations' } }
+        },
+        post: {
+          summary: 'Reserve available stock atomically without distorting physical on-hand qty',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Reservation created' } }
+        }
+      },
+      '/inventory/reservations/{id}/fulfill': {
+        post: {
+          summary: 'Fulfill partial or full reservation by issuing committed stock atomically',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Reservation fulfilled via issue transaction' } }
+        }
+      },
+      '/inventory/reservations/{id}/release': {
+        post: {
+          summary: 'Release partial or full remaining reserved stock back to available balance',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Reservation released' } }
+        }
+      },
+      '/inventory/policies': {
+        get: {
+          summary:
+            'Inspect resolved negative-stock, backdating, approval, and period lock policies',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Effective and scoped inventory policies' } }
+        },
+        put: {
+          summary: 'Upsert scoped inventory posting, negative-stock, and backdating policy',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Inventory policy saved' } }
+        }
+      },
+      '/inventory/period-locks': {
+        post: {
+          summary: 'Create an inventory posting period lock window',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Period lock created' } }
+        }
+      },
+      '/inventory/reconcile': {
+        post: {
+          summary: 'Verify stock balances against stock movements ledger and active reservations',
+          tags: ['Inventory Transaction Engine'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Reconciliation run summary' } }
+        }
       }
     }
   };

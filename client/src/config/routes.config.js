@@ -112,6 +112,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['finance.journal.view']
   },
   {
+    path: '/inventory',
+    title: 'Inventory Transaction Engine',
+    section: 'Operations',
+    description:
+      'Atomic stock receipts, issues, transfers, reservations, SoD adjustments, period locks, and reconciliation.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['inventory.stock.view']
+  },
+  {
     path: '/modules/inventory',
     title: 'Inventory & Stock',
     section: 'Operations',

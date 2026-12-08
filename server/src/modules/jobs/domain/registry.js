@@ -17,6 +17,7 @@ function createJobRegistry({
   workflowService = null,
   documentsService = null,
   searchService = null,
+  inventoryService = null,
   customHandlers = {}
 } = {}) {
   const definitions = new Map();
@@ -330,6 +331,35 @@ function createJobRegistry({
         });
         await ctx.updateProgress(100, 'Search index rebuild finished');
         return res;
+      }
+      return { skipped: true };
+    }
+  });
+
+  // 8. Inventory ledger-to-balance reconciliation worker (Phase 21)
+  register({
+    jobType: 'inventory.reconcile',
+    description:
+      'Verifies stock balances against immutable stock movements ledger and active reservations',
+    queueName: 'MAINTENANCE',
+    serviceIdentity: 'INVENTORY_RECONCILE_WORKER',
+    executionIdentityMode: 'SCOPED_SERVICE_IDENTITY',
+    requiredPermission: PERMISSIONS.INVENTORY_RECONCILE_EXECUTE,
+    defaultMaxAttempts: 3,
+    backoffStrategy: 'EXPONENTIAL',
+    baseBackoffMs: 1000,
+    timeoutMs: 120000,
+    handler: async (payload, ctx) => {
+      await ctx.updateProgress(25, 'Running inventory stock ledger reconciliation');
+      if (inventoryService && typeof inventoryService.reconcileInventoryInTx === 'function') {
+        const result = await ctx.withTenantTx((client) =>
+          inventoryService.reconcileInventoryInTx(client, ctx.tenantContext, {
+            repairBalances: Boolean(payload.repairBalances),
+            context: ctx.context
+          })
+        );
+        await ctx.updateProgress(100, 'Inventory reconciliation finished');
+        return result;
       }
       return { skipped: true };
     }
