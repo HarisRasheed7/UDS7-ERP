@@ -10,8 +10,8 @@ const VARIANT_CLASSES = {
   danger: styles.danger
 };
 
-export function StatusBadge({ label, variant = 'neutral', showDot = false }) {
-  const variantClass = VARIANT_CLASSES[variant] || styles.neutral;
+export function StatusBadge({ label, variant, tone, showDot = false }) {
+  const variantClass = VARIANT_CLASSES[variant || tone || 'neutral'] || styles.neutral;
   return (
     <span className={`${styles.badge} ${variantClass}`}>
       {showDot ? <span className={styles.dot} aria-hidden="true" /> : null}

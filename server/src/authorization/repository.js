@@ -94,26 +94,27 @@ async function getMemberPermissionVersion(client, organizationId, userId) {
 }
 
 async function loadUserAuthorizationBundle(client, organizationId, userId) {
-  const [rolesRes, rolePermsRes, assignRes, sodRes] = await Promise.all([
-    client.query('SELECT * FROM roles WHERE organization_id = $1', [organizationId]),
-    client.query(
-      `SELECT rp.role_id, rp.effect, p.code AS permission_code
-       FROM role_permissions rp
-       INNER JOIN permissions p ON p.id = rp.permission_id
-       WHERE rp.organization_id = $1`,
-      [organizationId]
-    ),
-    client.query(
-      `SELECT *
-       FROM user_role_assignments
-       WHERE organization_id = $1 AND user_id = $2 AND status = 'ACTIVE'`,
-      [organizationId, userId]
-    ),
-    client.query('SELECT * FROM sod_policies WHERE organization_id = $1 AND status = $2', [
-      organizationId,
-      'ACTIVE'
-    ])
+  // Run sequential awaits per pg.PoolClient to comply with pg@9 single-query-at-a-time execution
+  const rolesRes = await client.query('SELECT * FROM roles WHERE organization_id = $1', [
+    organizationId
   ]);
+  const rolePermsRes = await client.query(
+    `SELECT rp.role_id, rp.effect, p.code AS permission_code
+     FROM role_permissions rp
+     INNER JOIN permissions p ON p.id = rp.permission_id
+     WHERE rp.organization_id = $1`,
+    [organizationId]
+  );
+  const assignRes = await client.query(
+    `SELECT *
+     FROM user_role_assignments
+     WHERE organization_id = $1 AND user_id = $2 AND status = 'ACTIVE'`,
+    [organizationId, userId]
+  );
+  const sodRes = await client.query(
+    'SELECT * FROM sod_policies WHERE organization_id = $1 AND status = $2',
+    [organizationId, 'ACTIVE']
+  );
 
   return {
     roles: rolesRes.rows,

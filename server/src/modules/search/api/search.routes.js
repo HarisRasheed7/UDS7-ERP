@@ -9,7 +9,7 @@ const {
   syncSearchIndexSchema,
   uuidParamSchema
 } = require('@platform/shared');
-const { sendCreated, sendPaginated, sendSuccess } = require('../../../api/responses/envelope');
+const { sendCreated, sendSuccess } = require('../../../api/responses/envelope');
 const {
   authenticateRequest,
   createAuthorizationGuard,
@@ -67,7 +67,7 @@ async function registerSearchRoutes(fastify, options = {}) {
         searchAdapter,
         query: request.query
       });
-      return sendPaginated(reply, request, result);
+      return sendSuccess(reply, request, result);
     }
   );
 

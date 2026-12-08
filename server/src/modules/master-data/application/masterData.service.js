@@ -414,15 +414,13 @@ async function listUoms({ pool, tenantContext, query = {} }) {
   const pagination = parsePaginationQuery(query);
   const sort = parseSortQuery(query.sort, ALLOWED_MASTER_SORT_FIELDS);
   return withTenantTransaction(pool, tenantContext, async (client) => {
-    const [{ rows, total }, conversions] = await Promise.all([
-      repo.listUoms(client, tenantContext.organizationId, {
-        query,
-        limit: pagination.limit,
-        offset: pagination.offset,
-        sort
-      }),
-      repo.listUomConversions(client, tenantContext.organizationId)
-    ]);
+    const { rows, total } = await repo.listUoms(client, tenantContext.organizationId, {
+      query,
+      limit: pagination.limit,
+      offset: pagination.offset,
+      sort
+    });
+    const conversions = await repo.listUomConversions(client, tenantContext.organizationId);
     return {
       uoms: rows.map(domain.serializeUom),
       conversions: conversions.map(domain.serializeUomConversion),
@@ -465,10 +463,8 @@ async function createUom({ pool, tenantContext, input, context = {} }) {
 
 async function createUomConversion({ pool, tenantContext, input, context = {} }) {
   return withTenantTransaction(pool, tenantContext, async (client) => {
-    const [fromUom, toUom] = await Promise.all([
-      repo.findUomById(client, tenantContext.organizationId, input.fromUomId),
-      repo.findUomById(client, tenantContext.organizationId, input.toUomId)
-    ]);
+    const fromUom = await repo.findUomById(client, tenantContext.organizationId, input.fromUomId);
+    const toUom = await repo.findUomById(client, tenantContext.organizationId, input.toUomId);
     if (!fromUom || !toUom) {
       throw new NotFoundError('Both source and target UOM records must exist in the organization.');
     }
