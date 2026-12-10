@@ -30,6 +30,7 @@ function assertOptionalVersionLock(currentVersion, expectedVersion, resourceName
 }
 const { inventoryService } = require('../../inventory');
 const { warehouseService } = require('../../warehouse');
+const { suppliersService } = require('../../suppliers');
 const domain = require('../domain/engine');
 const repo = require('../infrastructure/repositories/purchasing.repository');
 
@@ -616,11 +617,11 @@ async function cancelRequisition({
 async function createPurchaseOrderInTx(client, tenantContext, { payload, context = {} }) {
   const orgId = tenantContext.organizationId;
 
-  const supplier = await repo.findSupplierById(client, orgId, payload.supplierId);
-  if (!supplier) throw new NotFoundError('Supplier was not found.');
-  if (supplier.status !== 'ACTIVE') {
-    throw new BusinessRuleError(`Supplier "${supplier.supplier_code}" is ${supplier.status}.`);
-  }
+  const { supplier } = await suppliersService.assertSupplierUsableForProcurementInTx(
+    client,
+    orgId,
+    payload.supplierId
+  );
 
   const dest = await resolveDestinationWarehouseAndLocation(client, orgId, {
     destinationWarehouseId: payload.destinationWarehouseId || null,
@@ -1030,11 +1031,11 @@ async function updatePurchaseOrder({
     }
 
     const effectiveSupplierId = payload.supplierId || po.supplier_id;
-    const supplier = await repo.findSupplierById(client, orgId, effectiveSupplierId);
-    if (!supplier) throw new NotFoundError('Supplier was not found.');
-    if (supplier.status !== 'ACTIVE') {
-      throw new BusinessRuleError(`Supplier "${supplier.supplier_code}" is ${supplier.status}.`);
-    }
+    const { supplier } = await suppliersService.assertSupplierUsableForProcurementInTx(
+      client,
+      orgId,
+      effectiveSupplierId
+    );
 
     const effectiveWarehouseId =
       payload.destinationWarehouseId !== undefined
