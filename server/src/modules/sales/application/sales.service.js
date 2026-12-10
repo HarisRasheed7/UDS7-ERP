@@ -2196,6 +2196,146 @@ async function getSalesReturnById({ pool, tenantContext, tenantCache = null, sal
   };
 }
 
+// ---------------------------------------------------------------------------
+// 5. AR Invoicing Handoffs & Customer Sales History
+// ---------------------------------------------------------------------------
+
+async function listInvoicingHandoffs({ pool, tenantContext, tenantCache = null, query = {} }) {
+  await assertSalesPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.SALES_HANDOFF_VIEW
+  });
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const res = await repo.listInvoicingHandoffs(client, tenantContext.organizationId, query);
+    return {
+      ...res,
+      items: res.items.map(domain.serializeInvoicingHandoff)
+    };
+  });
+}
+
+async function getInvoicingHandoffById({ pool, tenantContext, tenantCache = null, handoffId }) {
+  const orgId = tenantContext.organizationId;
+  const h = await withTenantTransaction(pool, tenantContext, (c) =>
+    repo.findInvoicingHandoffById(c, orgId, handoffId)
+  );
+  if (!h) throw new NotFoundError('Sales invoicing handoff was not found.');
+
+  await assertSalesPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.SALES_HANDOFF_VIEW,
+    companyId: h.company_id,
+    branchId: h.branch_id
+  });
+
+  return domain.serializeInvoicingHandoff(h);
+}
+
+async function updateInvoicingHandoffStatus({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  handoffId,
+  payload,
+  context = {}
+}) {
+  const orgId = tenantContext.organizationId;
+  const meta = await withTenantTransaction(pool, tenantContext, (c) =>
+    repo.findInvoicingHandoffById(c, orgId, handoffId)
+  );
+  if (!meta) throw new NotFoundError('Sales invoicing handoff was not found.');
+
+  await assertSalesPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.SALES_HANDOFF_MANAGE,
+    companyId: meta.company_id,
+    branchId: meta.branch_id
+  });
+
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const h = await repo.findInvoicingHandoffById(client, orgId, handoffId, { forUpdate: true });
+    if (h.status === 'CANCELLED' && payload.status !== 'CANCELLED') {
+      throw new BusinessRuleError('Cancelled invoicing handoffs cannot be reopened.');
+    }
+
+    await repo.updateInvoicingHandoffStatus(client, {
+      organizationId: orgId,
+      handoffId: h.id,
+      status: payload.status,
+      arInvoiceReference: payload.arInvoiceReference || null
+    });
+
+    const fresh = await repo.findInvoicingHandoffById(client, orgId, h.id);
+    const serialized = domain.serializeInvoicingHandoff(fresh);
+
+    await emitSalesAuditAndOutbox(client, tenantContext, {
+      action: 'SALES_HANDOFF_UPDATED',
+      entityType: 'SALES_INVOICING_HANDOFF',
+      entityId: h.id,
+      summary: `Updated AR handoff ${h.handoff_number} status to ${payload.status}`,
+      newState: serialized,
+      outboxEventType: 'sales.handoff.updated',
+      outboxPayload: { handoffId: h.id, status: payload.status },
+      context
+    });
+
+    return serialized;
+  });
+}
+
+async function getCustomerSalesHistory({ pool, tenantContext, tenantCache = null, customerId }) {
+  await assertSalesPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.SALES_ORDER_VIEW
+  });
+
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const orgId = tenantContext.organizationId;
+    const customer = await repo.findCustomerById(client, orgId, customerId);
+    if (!customer) throw new NotFoundError('Customer was not found.');
+
+    const summary = await repo.getCustomerSalesSummary(client, orgId, customerId);
+    const recentQuotations = await repo.listQuotations(client, orgId, {
+      customerId,
+      limit: 25,
+      offset: 0
+    });
+    const recentOrders = await repo.listSalesOrders(client, orgId, {
+      customerId,
+      limit: 25,
+      offset: 0
+    });
+    const recentReturns = await repo.listSalesReturns(client, orgId, {
+      customerId,
+      limit: 25,
+      offset: 0
+    });
+
+    return {
+      customer: {
+        id: customer.id,
+        customerCode: customer.customer_code,
+        name: customer.name,
+        status: customer.status,
+        currencyCode: customer.currency_code,
+        creditLimit: customer.credit_limit
+      },
+      summary,
+      quotations: recentQuotations.items.map((row) => domain.serializeQuotation(row, [])),
+      orders: recentOrders.items.map((row) => domain.serializeSalesOrder(row, [], [])),
+      returns: recentReturns.items.map((row) => domain.serializeSalesReturn(row, []))
+    };
+  });
+}
+
 module.exports = {
   isStockTrackedProductType,
   assertOptionalVersionLock,
@@ -2224,5 +2364,9 @@ module.exports = {
   createSalesReturn,
   decideSalesReturn,
   listSalesReturns,
-  getSalesReturnById
+  getSalesReturnById,
+  listInvoicingHandoffs,
+  getInvoicingHandoffById,
+  updateInvoicingHandoffStatus,
+  getCustomerSalesHistory
 };
