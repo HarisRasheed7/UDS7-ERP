@@ -423,6 +423,25 @@ function buildCommandCenterCatalog() {
       href: '/suppliers',
       sectionLabel: 'Operations',
       requiredPermission: PERMISSIONS.SUPPLIERS_PROFILE_VIEW
+    },
+    {
+      id: 'action-open-sales',
+      kind: 'NAVIGATION',
+      label: 'Open Sales Orders & Fulfillment',
+      description:
+        'Manage quotations, sales orders, stock reservations, partial/full deliveries, returns, and AR handoffs',
+      href: '/sales',
+      sectionLabel: 'Operations',
+      requiredPermission: PERMISSIONS.SALES_ORDER_VIEW
+    },
+    {
+      id: 'action-create-sales-order',
+      kind: 'QUICK_CREATE',
+      label: 'Create Sales Order',
+      description: 'Draft a customer sales order with catalog pricing, discounts, and reservation confirmation',
+      href: '/sales',
+      sectionLabel: 'Quick Create',
+      requiredPermission: PERMISSIONS.SALES_ORDER_CREATE
     }
   ];
 }
