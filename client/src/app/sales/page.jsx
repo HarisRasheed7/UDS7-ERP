@@ -7,11 +7,14 @@ import {
   DataTable,
   EmptyState,
   FilterBar,
+  FormField,
   MetricCard,
   Modal,
   PermissionGate,
   RouteAccessGuard,
+  SelectInput,
   StatusBadge,
+  TextInput,
   ValidationSummary
 } from '../../components';
 import { useNotifications } from '../../hooks/useNotifications';
@@ -97,6 +100,38 @@ function SalesWorkspaceBody() {
   const [orderDetail, setOrderDetail] = useState(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
 
+  const [qtModalOpen, setQtModalOpen] = useState(false);
+  const [qtForm, setQtForm] = useState({
+    customerId: '',
+    warehouseId: '',
+    productId: '',
+    quantity: '5',
+    unitPrice: '',
+    discountPct: '0',
+    notes: ''
+  });
+
+  const [soModalOpen, setSoModalOpen] = useState(false);
+  const [soForm, setSoForm] = useState({
+    customerId: '',
+    warehouseId: '',
+    productId: '',
+    quantity: '5',
+    unitPrice: '',
+    discountPct: '0',
+    notes: ''
+  });
+
+  const findProductUom = (productId) => {
+    const p = products.find((item) => item.id === productId);
+    return p?.defaultUomId || p?.default_uom_id || '';
+  };
+
+  const findWarehouseLocation = (warehouseId) => {
+    const wh = warehouses.find((item) => item.id === warehouseId);
+    return wh?.locationId || wh?.location_id || '';
+  };
+
   const loadWorkspaceData = useCallback(async () => {
     if (!tenantContext) return;
     setLoading(true);
@@ -131,6 +166,23 @@ function SalesWorkspaceBody() {
       setCustomers(unwrapItems(custRes, 'customers'));
       setProducts(unwrapItems(prodRes, 'products'));
       setWarehouses(unwrapItems(whRes));
+
+      const nextCustomers = unwrapItems(custRes, 'customers');
+      const nextProducts = unwrapItems(prodRes, 'products');
+      const nextWarehouses = unwrapItems(whRes);
+
+      if (nextCustomers.length > 0) {
+        setQtForm((p) => (p.customerId ? p : { ...p, customerId: nextCustomers[0].id }));
+        setSoForm((p) => (p.customerId ? p : { ...p, customerId: nextCustomers[0].id }));
+      }
+      if (nextProducts.length > 0) {
+        setQtForm((p) => (p.productId ? p : { ...p, productId: nextProducts[0].id }));
+        setSoForm((p) => (p.productId ? p : { ...p, productId: nextProducts[0].id }));
+      }
+      if (nextWarehouses.length > 0) {
+        setQtForm((p) => (p.warehouseId ? p : { ...p, warehouseId: nextWarehouses[0].id }));
+        setSoForm((p) => (p.warehouseId ? p : { ...p, warehouseId: nextWarehouses[0].id }));
+      }
     } catch (err) {
       setErrorBanner(err.message || 'Unable to load sales workspace data.');
     } finally {
@@ -200,6 +252,111 @@ function SalesWorkspaceBody() {
       await loadWorkspaceData();
     } catch (err) {
       setErrorBanner(err.message || 'Unable to confirm sales order.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCreateQuotation = async (e) => {
+    e.preventDefault();
+    if (!tenantContext) return;
+    setSubmitting(true);
+    setErrorBanner(null);
+    try {
+      const locationId = findWarehouseLocation(qtForm.warehouseId);
+      const uomId = findProductUom(qtForm.productId);
+      const created = await salesService.createQuotation(tenantContext, {
+        customerId: qtForm.customerId,
+        sourceWarehouseId: qtForm.warehouseId || null,
+        sourceLocationId: locationId,
+        notes: qtForm.notes || null,
+        lines: [
+          {
+            productId: qtForm.productId,
+            uomId,
+            quantity: qtForm.quantity,
+            ...(qtForm.unitPrice ? { unitPrice: qtForm.unitPrice } : {}),
+            discountPct: qtForm.discountPct || '0'
+          }
+        ]
+      });
+      notify.success(`Created quotation ${created.quotationNumber}.`);
+      setQtModalOpen(false);
+      setActiveTab('quotations');
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'Failed to create sales quotation.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCreateSalesOrder = async (e) => {
+    e.preventDefault();
+    if (!tenantContext) return;
+    setSubmitting(true);
+    setErrorBanner(null);
+    try {
+      const locationId = findWarehouseLocation(soForm.warehouseId);
+      const uomId = findProductUom(soForm.productId);
+      const created = await salesService.createSalesOrder(tenantContext, {
+        customerId: soForm.customerId,
+        sourceWarehouseId: soForm.warehouseId || null,
+        sourceLocationId: locationId,
+        notes: soForm.notes || null,
+        lines: [
+          {
+            productId: soForm.productId,
+            uomId,
+            quantity: soForm.quantity,
+            ...(soForm.unitPrice ? { unitPrice: soForm.unitPrice } : {}),
+            discountPct: soForm.discountPct || '0'
+          }
+        ]
+      });
+      notify.success(`Created sales order ${created.orderNumber} (${created.status}).`);
+      setSoModalOpen(false);
+      setActiveTab('orders');
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'Failed to create sales order.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDecideOrderDiscount = async (order, decision) => {
+    if (!tenantContext) return;
+    setSubmitting(true);
+    setErrorBanner(null);
+    try {
+      await salesService.decideSalesOrderDiscount(tenantContext, order.id, {
+        decision,
+        reason: decision === 'APPROVE' ? 'Approved discount in sales workspace' : 'Discount rejected',
+        expectedVersion: order.version
+      });
+      notify.success(`Order ${order.orderNumber} discount ${decision.toLowerCase()}ed.`);
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'Unable to process discount approval decision.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCancelOrder = async (order) => {
+    if (!tenantContext) return;
+    setSubmitting(true);
+    setErrorBanner(null);
+    try {
+      await salesService.cancelSalesOrder(tenantContext, order.id, {
+        reason: 'Cancelled from sales workspace',
+        expectedVersion: order.version
+      });
+      notify.success(`Order ${order.orderNumber} cancelled and reservations released.`);
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'Unable to cancel sales order.');
     } finally {
       setSubmitting(false);
     }
@@ -298,6 +455,30 @@ function SalesWorkspaceBody() {
               </Button>
             </PermissionGate>
           ) : null}
+          {row.status === 'PENDING_APPROVAL' ? (
+            <PermissionGate anyPermissions={[PERMISSIONS.SALES_DISCOUNT_APPROVE]}>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={submitting}
+                onClick={() => handleDecideOrderDiscount(row, 'APPROVE')}
+              >
+                Approve Discount
+              </Button>
+            </PermissionGate>
+          ) : null}
+          {['DRAFT', 'PENDING_APPROVAL', 'CONFIRMED', 'PARTIALLY_FULFILLED'].includes(row.status) ? (
+            <PermissionGate anyPermissions={[PERMISSIONS.SALES_ORDER_CANCEL]}>
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={submitting}
+                onClick={() => handleCancelOrder(row)}
+              >
+                Cancel
+              </Button>
+            </PermissionGate>
+          ) : null}
         </div>
       )
     }
@@ -309,6 +490,16 @@ function SalesWorkspaceBody() {
       subtitle="Manage quotations, sales orders, discount approvals, inventory reservations, partial/full deliveries, sales returns, and AR invoicing handoffs."
       actions={
         <div className={salesStyles.actionRow}>
+          <PermissionGate anyPermissions={[PERMISSIONS.SALES_QUOTATION_MANAGE]}>
+            <Button variant="secondary" onClick={() => setQtModalOpen(true)}>
+              New Quotation
+            </Button>
+          </PermissionGate>
+          <PermissionGate anyPermissions={[PERMISSIONS.SALES_ORDER_CREATE]}>
+            <Button variant="primary" onClick={() => setSoModalOpen(true)}>
+              New Sales Order
+            </Button>
+          </PermissionGate>
           <Button variant="secondary" onClick={loadWorkspaceData} disabled={loading}>
             Refresh
           </Button>
@@ -418,6 +609,147 @@ function SalesWorkspaceBody() {
             </ul>
           </div>
         ) : null}
+      </Modal>
+      <Modal
+        open={qtModalOpen}
+        onClose={() => setQtModalOpen(false)}
+        title="Create Sales Quotation"
+      >
+        <form className={salesStyles.panelCard} onSubmit={handleCreateQuotation}>
+          <div className={salesStyles.formGrid}>
+            <FormField label="Customer" required>
+              <SelectInput
+                value={qtForm.customerId}
+                onChange={(e) => setQtForm((p) => ({ ...p, customerId: e.target.value }))}
+              >
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.customerCode} — {c.name}
+                  </option>
+                ))}
+              </SelectInput>
+            </FormField>
+            <FormField label="Source Warehouse" required>
+              <SelectInput
+                value={qtForm.warehouseId}
+                onChange={(e) => setQtForm((p) => ({ ...p, warehouseId: e.target.value }))}
+              >
+                {warehouses.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.code} — {w.name}
+                  </option>
+                ))}
+              </SelectInput>
+            </FormField>
+            <FormField label="Product" required>
+              <SelectInput
+                value={qtForm.productId}
+                onChange={(e) => setQtForm((p) => ({ ...p, productId: e.target.value }))}
+              >
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.sku} — {p.name}
+                  </option>
+                ))}
+              </SelectInput>
+            </FormField>
+            <FormField label="Quantity" required>
+              <TextInput
+                value={qtForm.quantity}
+                onChange={(e) => setQtForm((p) => ({ ...p, quantity: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="Override Unit Price (optional)">
+              <TextInput
+                value={qtForm.unitPrice}
+                placeholder="Catalog price default"
+                onChange={(e) => setQtForm((p) => ({ ...p, unitPrice: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="Discount %">
+              <TextInput
+                value={qtForm.discountPct}
+                onChange={(e) => setQtForm((p) => ({ ...p, discountPct: e.target.value }))}
+              />
+            </FormField>
+          </div>
+          <div className={salesStyles.actionRow}>
+            <Button type="submit" variant="primary" disabled={submitting}>
+              Save Draft Quotation
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={soModalOpen}
+        onClose={() => setSoModalOpen(false)}
+        title="Create Sales Order"
+      >
+        <form className={salesStyles.panelCard} onSubmit={handleCreateSalesOrder}>
+          <div className={salesStyles.formGrid}>
+            <FormField label="Customer" required>
+              <SelectInput
+                value={soForm.customerId}
+                onChange={(e) => setSoForm((p) => ({ ...p, customerId: e.target.value }))}
+              >
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.customerCode} — {c.name}
+                  </option>
+                ))}
+              </SelectInput>
+            </FormField>
+            <FormField label="Source Warehouse" required>
+              <SelectInput
+                value={soForm.warehouseId}
+                onChange={(e) => setSoForm((p) => ({ ...p, warehouseId: e.target.value }))}
+              >
+                {warehouses.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.code} — {w.name}
+                  </option>
+                ))}
+              </SelectInput>
+            </FormField>
+            <FormField label="Product" required>
+              <SelectInput
+                value={soForm.productId}
+                onChange={(e) => setSoForm((p) => ({ ...p, productId: e.target.value }))}
+              >
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.sku} — {p.name}
+                  </option>
+                ))}
+              </SelectInput>
+            </FormField>
+            <FormField label="Quantity" required>
+              <TextInput
+                value={soForm.quantity}
+                onChange={(e) => setSoForm((p) => ({ ...p, quantity: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="Override Unit Price (optional)">
+              <TextInput
+                value={soForm.unitPrice}
+                placeholder="Catalog price default"
+                onChange={(e) => setSoForm((p) => ({ ...p, unitPrice: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="Discount % (>15% queues SoD approval)">
+              <TextInput
+                value={soForm.discountPct}
+                onChange={(e) => setSoForm((p) => ({ ...p, discountPct: e.target.value }))}
+              />
+            </FormField>
+          </div>
+          <div className={salesStyles.actionRow}>
+            <Button type="submit" variant="primary" disabled={submitting}>
+              Create Sales Order
+            </Button>
+          </div>
+        </form>
       </Modal>
     </ListWorkspaceTemplate>
   );
