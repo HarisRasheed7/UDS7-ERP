@@ -1284,6 +1284,7 @@ async function pickAndIssueFromWarehouseInTx(
       variantId: line.variantId || null,
       uomId: line.uomId || product.default_uom_id,
       quantity: line.quantity,
+      reservationId: line.reservationId || undefined,
       batchNumber: lot?.batch_number || line.batchNumber || null,
       serialNumbers: serials
     });
