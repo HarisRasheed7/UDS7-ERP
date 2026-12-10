@@ -22,6 +22,7 @@ const { registerJobRoutes } = require('./modules/jobs');
 const { registerSearchRoutes } = require('./modules/search');
 const { registerInventoryRoutes } = require('./modules/inventory');
 const { registerWarehouseRoutes } = require('./modules/warehouse');
+const { registerPurchasingRoutes } = require('./modules/purchasing');
 const { TenantCache } = require('./tenancy');
 const { OperationalTelemetryTracker, registerResponseTelemetry } = require('./observability');
 const {
@@ -170,6 +171,11 @@ function createServerApp(options = {}) {
         tenantCache
       });
       await registerWarehouseRoutes(v1, {
+        config,
+        pool: options.dbPool || null,
+        tenantCache
+      });
+      await registerPurchasingRoutes(v1, {
         config,
         pool: options.dbPool || null,
         tenantCache
