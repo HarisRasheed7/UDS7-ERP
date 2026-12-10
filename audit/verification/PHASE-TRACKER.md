@@ -30,9 +30,11 @@
 | **Phase 17** | **Workflow & Approval Engine Foundation** | **CLOSED** | `audit/PHASE-17-VERIFICATION-REPORT.md` | `audit/verification/test_phase_17.js` | 2026-12-06 | Verified & Approved |
 | **Phase 18** | **Notification Engine** | **CLOSED** | `audit/PHASE-18-VERIFICATION-REPORT.md` | `audit/verification/test_phase_18.js` | 2026-12-07 | Verified & Approved |
 | **Phase 19** | **Background Jobs & Asynchronous Work** | **CLOSED** | `audit/PHASE-19-VERIFICATION-REPORT.md` | `audit/verification/test_phase_19.js` | 2026-12-07 | Verified & Approved |
-| **Phase 20** | **Universal Search, Favorites, Recents & Command Palette** | **VERIFIED** | `audit/PHASE-20-VERIFICATION-REPORT.md` | `audit/verification/test_phase_20.js` | 2026-12-07 | Ready for PR / Approval |
-| **Phase 21** | **Inventory Transaction Engine** | *PLANNED (Next)* | `audit/PHASE-21-VERIFICATION-REPORT.md` | `audit/verification/test_phase_21.js` | — | — |
-| **Phase 22+** | **Warehouse, Accounting, Purchasing, Sales, HR, Verticals** | *PLANNED* | — | — | — | — |
+| **Phase 20** | **Universal Search, Favorites, Recents & Command Palette** | **CLOSED** | `audit/PHASE-20-VERIFICATION-REPORT.md` | `audit/verification/test_phase_20.js` | 2026-12-08 | Verified & Merged (PR #1) |
+| **Phase 21** | **Inventory Transaction Engine** | **CLOSED** | `audit/PHASE-21-VERIFICATION-REPORT.md` | `audit/verification/test_phase_21.js` | 2026-12-08 | Verified & Merged (PR #3) |
+| **Phase 22** | **Warehouse and Location Management** | **CLOSED** | `audit/PHASE-22-VERIFICATION-REPORT.md` | `audit/verification/test_phase_22.js` | 2026-12-09 | Verified & Merged (PR #4) |
+| **Phase 23** | **Purchasing and Procurement** | **VERIFIED** | `audit/PHASE-23-VERIFICATION-REPORT.md` | `audit/verification/test_phase_23.js` | 2026-12-10 | Ready for PR / Approval |
+| **Phase 24+** | **Supplier Management, Sales, POS, Accounting, Verticals** | *PLANNED (Next)* | — | — | — | — |
 
 ---
 
@@ -318,9 +320,17 @@
 
 ---
 
-## 23. What Needs to Be Done Next (Entering Part III — Phase 21: Inventory Transaction Engine)
+## 23. Phase 21–23 Part III Core Business Modules Checklist
 
-1. Merge the Phase 20 PR (`feat/phase-20-universal-search` -> `main`) and branch cleanly for **Phase 21 (Inventory Transaction Engine)** from updated `main`.
-2. Review `docs/PHASES.md` Phase 21, `docs/13-DATA-MODEL.md` inventory & stock-ledger specifications, `docs/14-API-SPECIFICATION.md`, and `docs/26-USER-ROLES-PERMISSIONS-SPECIFICATION.md` before drafting ADR-019 and migration `0015`.
-3. Implement atomic, idempotent stock movements (receipts, issues, transfers, reservations, adjustments, reversals), authoritative balance projections, UOM precision/conversion enforcement, negative-stock / backdating / period-lock policies, reconciliation checks, and Phase 19 background job hooks (`inventory.ledger.*`).
-4. Build inventory ledger/transaction UI screens, unit and live PostgreSQL concurrency/non-bypass integration tests plus `audit/verification/test_phase_21.js` and `audit/PHASE-21-VERIFICATION-REPORT.md`, then pass `verify:full` and `audit:deps`.
+| Phase & Module | Status | Key Verification Evidence |
+| :--- | :--- | :--- |
+| Phase 21 — Inventory Transaction Engine (`0015`) | Closed | `ADR-019`, `server/src/modules/inventory/`, `client/src/app/inventory/`, `test_phase_21.js`, `PHASE-21-VERIFICATION-REPORT.md` |
+| Phase 22 — Warehouse & Location Management (`0016`) | Closed | `ADR-020`, `server/src/modules/warehouse/`, `client/src/app/warehouses/`, `test_phase_22.js` (`21/21`), `PHASE-22-VERIFICATION-REPORT.md` |
+| Phase 23 — Purchasing & Procurement (`0017`) | Verified | `ADR-021`, `server/src/modules/purchasing/`, `client/src/app/purchasing/`, `test_phase_23.js` (`21/21`), `purchasingLifecycle.test.js` (`1/1`), `PHASE-23-VERIFICATION-REPORT.md` |
+
+---
+
+## 24. What Needs to Be Done Next (Phase 24: Supplier Management)
+
+1. Review and merge **Phase 23 PR** (`feat/phase-23-purchasing-and-procurement` -> `main`).
+2. Branch cleanly from updated `main` for **Phase 24 — Supplier Management** (`docs/PHASES.md` Phase 24): supplier profiles, contacts, addresses, payment/credit terms, status governance, duplicate detection, restricted-field controls, and performance KPIs connected cleanly to Purchasing and AP handoffs.
