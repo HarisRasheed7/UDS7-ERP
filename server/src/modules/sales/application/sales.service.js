@@ -535,6 +535,561 @@ async function updateQuotationStatus({
   });
 }
 
+// ---------------------------------------------------------------------------
+// 2. Sales Orders CRUD, Conversion & Discount Threshold Approvals
+// ---------------------------------------------------------------------------
+
+async function createSalesOrderInTx(
+  client,
+  tenantContext,
+  {
+    customer,
+    src,
+    payload,
+    computedLines,
+    totals,
+    quotationId = null,
+    context = {}
+  }
+) {
+  const orgId = tenantContext.organizationId;
+  const orderNumber = await repo.allocateSequenceNumber(client, orgId, 'SALES_ORDER', 'SO');
+  const initialStatus = totals.requiresDiscountApproval ? 'PENDING_APPROVAL' : 'DRAFT';
+
+  const order = await repo.insertSalesOrder(client, {
+    organizationId: orgId,
+    companyId: payload.companyId || src.location.company_id || null,
+    branchId: payload.branchId || src.location.branch_id || null,
+    quotationId,
+    customerId: customer.id,
+    sourceWarehouseId: src.warehouse?.id || null,
+    sourceLocationId: src.location.id,
+    orderNumber,
+    orderDate: payload.orderDate || new Date().toISOString().slice(0, 10),
+    requestedDeliveryDate: payload.requestedDeliveryDate || null,
+    paymentTermId: payload.paymentTermId || customer.payment_term_id || null,
+    currencyCode: payload.currencyCode || customer.currency_code || 'USD',
+    exchangeRate: payload.exchangeRate || 1,
+    subtotalAmount: totals.subtotalAmount,
+    discountAmount: totals.discountAmount,
+    taxAmount: totals.taxAmount,
+    totalAmount: totals.totalAmount,
+    maxLineDiscountPct: totals.maxLineDiscountPct,
+    requiresDiscountApproval: totals.requiresDiscountApproval,
+    status: initialStatus,
+    notes: payload.notes || null,
+    createdBy: tenantContext.userId || null
+  });
+
+  for (const line of computedLines) {
+    await repo.insertSalesOrderLine(client, {
+      organizationId: orgId,
+      salesOrderId: order.id,
+      lineNumber: line.lineNumber,
+      productId: line.productId,
+      variantId: line.variantId,
+      uomId: line.uomId,
+      orderedQty: line.quantity,
+      listUnitPrice: line.listUnitPrice,
+      unitPrice: line.unitPrice,
+      priceOverridden: line.priceOverridden,
+      discountPct: line.discountPct,
+      taxRatePct: line.taxRatePct,
+      lineSubtotal: line.lineSubtotal,
+      lineDiscountAmount: line.lineDiscountAmount,
+      lineTaxAmount: line.lineTaxAmount,
+      lineTotal: line.lineTotal,
+      notes: line.notes
+    });
+  }
+
+  await repo.insertDocumentEvent(client, {
+    organizationId: orgId,
+    documentType: 'SALES_ORDER',
+    documentId: order.id,
+    documentNumber: orderNumber,
+    eventType: 'ORDER_CREATED',
+    toStatus: initialStatus,
+    actorUserId: tenantContext.userId || null,
+    summary: `Created sales order ${orderNumber} (${initialStatus}) for ${customer.name}`,
+    metadata: {
+      requiresDiscountApproval: totals.requiresDiscountApproval,
+      quotationId
+    }
+  });
+
+  const fresh = await repo.findSalesOrderById(client, orgId, order.id);
+  const freshLines = await repo.listSalesOrderLines(client, orgId, order.id);
+  const serialized = domain.serializeSalesOrder(fresh, freshLines, []);
+
+  await emitSalesAuditAndOutbox(client, tenantContext, {
+    action: 'SALES_ORDER_CREATED',
+    entityType: 'SALES_ORDER',
+    entityId: order.id,
+    summary: `Created sales order ${orderNumber} totaling ${totals.totalAmount}`,
+    newState: serialized,
+    outboxEventType: 'sales.order.created',
+    outboxPayload: { salesOrderId: order.id, orderNumber, status: initialStatus },
+    context
+  });
+
+  return serialized;
+}
+
+async function createSalesOrder({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  payload,
+  context = {}
+}) {
+  const orgId = tenantContext.organizationId;
+  const meta = await withTenantTransaction(pool, tenantContext, async (c) => ({
+    src: await resolveSourceWarehouseAndLocation(c, orgId, {
+      sourceWarehouseId: payload.sourceWarehouseId,
+      sourceLocationId: payload.sourceLocationId
+    }),
+    customer: await repo.findCustomerById(c, orgId, payload.customerId)
+  }));
+
+  if (!meta.customer) throw new NotFoundError('Customer was not found.');
+  if (meta.customer.status !== 'ACTIVE') {
+    throw new BusinessRuleError(`Customer "${meta.customer.name}" is ${meta.customer.status}.`);
+  }
+
+  const scope = {
+    pool,
+    tenantContext,
+    tenantCache,
+    companyId: payload.companyId || meta.src.location.company_id,
+    branchId: payload.branchId || meta.src.location.branch_id,
+    locationId: meta.src.location.id
+  };
+  await assertSalesPermission({ ...scope, permissionCode: PERMISSIONS.SALES_ORDER_CREATE });
+
+  const hasPriceOverridePermission = await hasSalesPermission({
+    ...scope,
+    permissionCode: PERMISSIONS.SALES_PRICE_OVERRIDE
+  });
+  const hasDiscountApplyPermission = await hasSalesPermission({
+    ...scope,
+    permissionCode: PERMISSIONS.SALES_DISCOUNT_APPLY
+  });
+
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const { computedLines, totals } = await resolveAndPriceLines(client, orgId, payload.lines, {
+      hasPriceOverridePermission,
+      hasDiscountApplyPermission
+    });
+
+    return createSalesOrderInTx(client, tenantContext, {
+      customer: meta.customer,
+      src: meta.src,
+      payload,
+      computedLines,
+      totals,
+      quotationId: payload.quotationId || null,
+      context
+    });
+  });
+}
+
+async function convertQuotationToOrder({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  quotationId,
+  payload = {},
+  context = {}
+}) {
+  const orgId = tenantContext.organizationId;
+  const meta = await withTenantTransaction(pool, tenantContext, (c) =>
+    repo.findQuotationById(c, orgId, quotationId)
+  );
+  if (!meta) throw new NotFoundError('Sales quotation was not found.');
+
+  await assertSalesPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.SALES_QUOTATION_CONVERT,
+    companyId: meta.company_id,
+    branchId: meta.branch_id,
+    locationId: meta.source_location_id
+  });
+
+  const scope = {
+    pool,
+    tenantContext,
+    tenantCache,
+    companyId: meta.company_id,
+    branchId: meta.branch_id,
+    locationId: meta.source_location_id
+  };
+  const hasPriceOverridePermission = await hasSalesPermission({
+    ...scope,
+    permissionCode: PERMISSIONS.SALES_PRICE_OVERRIDE
+  });
+  const hasDiscountApplyPermission = await hasSalesPermission({
+    ...scope,
+    permissionCode: PERMISSIONS.SALES_DISCOUNT_APPLY
+  });
+
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const q = await repo.findQuotationById(client, orgId, quotationId, { forUpdate: true });
+    assertOptionalVersionLock(q.version, payload.expectedVersion, 'sales quotation');
+
+    if (!['SENT', 'ACCEPTED'].includes(q.status)) {
+      throw new BusinessRuleError(
+        `Quotation "${q.quotation_number}" must be SENT or ACCEPTED to convert (currently ${q.status}).`
+      );
+    }
+    const orderDate = payload.orderDate || new Date().toISOString().slice(0, 10);
+    if (q.valid_until && String(q.valid_until).slice(0, 10) < orderDate) {
+      throw new BusinessRuleError(
+        `Quotation "${q.quotation_number}" expired on ${String(q.valid_until).slice(0, 10)}.`
+      );
+    }
+
+    const qLines = await repo.listQuotationLines(client, orgId, q.id);
+    if (qLines.length === 0) {
+      throw new BusinessRuleError('Cannot convert an empty quotation.');
+    }
+
+    const customer = await repo.findCustomerById(client, orgId, q.customer_id);
+    if (!customer || customer.status !== 'ACTIVE') {
+      throw new BusinessRuleError('Customer must be ACTIVE to convert quotation.');
+    }
+    const src = await resolveSourceWarehouseAndLocation(client, orgId, {
+      sourceWarehouseId: q.source_warehouse_id,
+      sourceLocationId: q.source_location_id
+    });
+
+    const lineInputs = qLines.map((l) => ({
+      productId: l.product_id,
+      variantId: l.variant_id,
+      uomId: l.uom_id,
+      quantity: l.quantity,
+      unitPrice: l.unit_price,
+      discountPct: l.discount_pct,
+      taxRatePct: l.tax_rate_pct,
+      notes: l.notes
+    }));
+    const { computedLines, totals } = await resolveAndPriceLines(client, orgId, lineInputs, {
+      hasPriceOverridePermission,
+      hasDiscountApplyPermission
+    });
+
+    const createdOrder = await createSalesOrderInTx(client, tenantContext, {
+      customer,
+      src,
+      payload: {
+        companyId: q.company_id,
+        branchId: q.branch_id,
+        orderDate,
+        requestedDeliveryDate: payload.requestedDeliveryDate || null,
+        paymentTermId: q.payment_term_id,
+        currencyCode: q.currency_code,
+        exchangeRate: q.exchange_rate,
+        notes: payload.notes || q.notes
+      },
+      computedLines,
+      totals,
+      quotationId: q.id,
+      context
+    });
+
+    await repo.updateQuotationStatus(client, {
+      organizationId: orgId,
+      quotationId: q.id,
+      status: 'CONVERTED',
+      convertedOrderId: createdOrder.id,
+      updatedBy: tenantContext.userId || null
+    });
+
+    await repo.insertDocumentEvent(client, {
+      organizationId: orgId,
+      documentType: 'QUOTATION',
+      documentId: q.id,
+      documentNumber: q.quotation_number,
+      eventType: 'QUOTATION_CONVERTED',
+      fromStatus: q.status,
+      toStatus: 'CONVERTED',
+      actorUserId: tenantContext.userId || null,
+      summary: `Converted quotation ${q.quotation_number} to order ${createdOrder.orderNumber}`,
+      metadata: { salesOrderId: createdOrder.id }
+    });
+
+    return createdOrder;
+  });
+}
+
+async function updateSalesOrder({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  salesOrderId,
+  payload,
+  context = {}
+}) {
+  const orgId = tenantContext.organizationId;
+  const existingMeta = await withTenantTransaction(pool, tenantContext, (c) =>
+    repo.findSalesOrderById(c, orgId, salesOrderId)
+  );
+  if (!existingMeta) throw new NotFoundError('Sales order was not found.');
+
+  const scope = {
+    pool,
+    tenantContext,
+    tenantCache,
+    companyId: existingMeta.company_id,
+    branchId: existingMeta.branch_id,
+    locationId: existingMeta.source_location_id
+  };
+  await assertSalesPermission({ ...scope, permissionCode: PERMISSIONS.SALES_ORDER_MANAGE });
+
+  const hasPriceOverridePermission = await hasSalesPermission({
+    ...scope,
+    permissionCode: PERMISSIONS.SALES_PRICE_OVERRIDE
+  });
+  const hasDiscountApplyPermission = await hasSalesPermission({
+    ...scope,
+    permissionCode: PERMISSIONS.SALES_DISCOUNT_APPLY
+  });
+
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const order = await repo.findSalesOrderById(client, orgId, salesOrderId, { forUpdate: true });
+    assertOptionalVersionLock(order.version, payload.expectedVersion, 'sales order');
+
+    if (!['DRAFT', 'PENDING_APPROVAL'].includes(order.status)) {
+      throw new BusinessRuleError(
+        `Only DRAFT or PENDING_APPROVAL sales orders can be edited (currently ${order.status}).`
+      );
+    }
+
+    const nextSrc = await resolveSourceWarehouseAndLocation(client, orgId, {
+      sourceWarehouseId:
+        payload.sourceWarehouseId !== undefined
+          ? payload.sourceWarehouseId
+          : order.source_warehouse_id,
+      sourceLocationId:
+        payload.sourceLocationId !== undefined
+          ? payload.sourceLocationId
+          : order.source_location_id
+    });
+
+    let computedLines = null;
+    let totals = null;
+    if (Array.isArray(payload.lines) && payload.lines.length > 0) {
+      const priced = await resolveAndPriceLines(client, orgId, payload.lines, {
+        hasPriceOverridePermission,
+        hasDiscountApplyPermission
+      });
+      computedLines = priced.computedLines;
+      totals = priced.totals;
+      await repo.deleteSalesOrderLines(client, orgId, order.id);
+      for (const line of computedLines) {
+        await repo.insertSalesOrderLine(client, {
+          organizationId: orgId,
+          salesOrderId: order.id,
+          lineNumber: line.lineNumber,
+          productId: line.productId,
+          variantId: line.variantId,
+          uomId: line.uomId,
+          orderedQty: line.quantity,
+          listUnitPrice: line.listUnitPrice,
+          unitPrice: line.unitPrice,
+          priceOverridden: line.priceOverridden,
+          discountPct: line.discountPct,
+          taxRatePct: line.taxRatePct,
+          lineSubtotal: line.lineSubtotal,
+          lineDiscountAmount: line.lineDiscountAmount,
+          lineTaxAmount: line.lineTaxAmount,
+          lineTotal: line.lineTotal,
+          notes: line.notes
+        });
+      }
+    }
+
+    await repo.updateSalesOrderDraftHeader(client, {
+      organizationId: orgId,
+      salesOrderId: order.id,
+      sourceWarehouseId: nextSrc.warehouse?.id || null,
+      sourceLocationId: nextSrc.location.id,
+      requestedDeliveryDate:
+        payload.requestedDeliveryDate !== undefined
+          ? payload.requestedDeliveryDate
+          : order.requested_delivery_date,
+      paymentTermId:
+        payload.paymentTermId !== undefined ? payload.paymentTermId : order.payment_term_id,
+      subtotalAmount: totals ? totals.subtotalAmount : order.subtotal_amount,
+      discountAmount: totals ? totals.discountAmount : order.discount_amount,
+      taxAmount: totals ? totals.taxAmount : order.tax_amount,
+      totalAmount: totals ? totals.totalAmount : order.total_amount,
+      maxLineDiscountPct: totals ? totals.maxLineDiscountPct : order.max_line_discount_pct,
+      requiresDiscountApproval: totals
+        ? totals.requiresDiscountApproval
+        : order.requires_discount_approval,
+      notes: payload.notes !== undefined ? payload.notes : order.notes,
+      updatedBy: tenantContext.userId || null
+    });
+
+    if (totals) {
+      const nextStatus = totals.requiresDiscountApproval ? 'PENDING_APPROVAL' : 'DRAFT';
+      if (nextStatus !== order.status) {
+        await repo.updateSalesOrderStatus(client, {
+          organizationId: orgId,
+          salesOrderId: order.id,
+          status: nextStatus,
+          updatedBy: tenantContext.userId || null
+        });
+      }
+    }
+
+    const fresh = await repo.findSalesOrderById(client, orgId, order.id);
+    const freshLines = await repo.listSalesOrderLines(client, orgId, order.id);
+    const serialized = domain.serializeSalesOrder(fresh, freshLines, []);
+
+    await emitSalesAuditAndOutbox(client, tenantContext, {
+      action: 'SALES_ORDER_UPDATED',
+      entityType: 'SALES_ORDER',
+      entityId: order.id,
+      summary: `Updated sales order ${order.order_number}`,
+      newState: serialized,
+      context
+    });
+
+    return serialized;
+  });
+}
+
+async function decideSalesOrderApproval({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  salesOrderId,
+  payload,
+  context = {}
+}) {
+  const orgId = tenantContext.organizationId;
+  const meta = await withTenantTransaction(pool, tenantContext, (c) =>
+    repo.findSalesOrderById(c, orgId, salesOrderId)
+  );
+  if (!meta) throw new NotFoundError('Sales order was not found.');
+
+  await assertSalesPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.SALES_DISCOUNT_APPROVE,
+    companyId: meta.company_id,
+    branchId: meta.branch_id,
+    locationId: meta.source_location_id
+  });
+
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const order = await repo.findSalesOrderById(client, orgId, salesOrderId, { forUpdate: true });
+    assertOptionalVersionLock(order.version, payload.expectedVersion, 'sales order');
+
+    if (order.status !== 'PENDING_APPROVAL') {
+      throw new BusinessRuleError(
+        `Only PENDING_APPROVAL sales orders can be decided (currently ${order.status}).`
+      );
+    }
+
+    domain.assertMakerCheckerSoD({
+      actionLabel: 'approve or reject high discounts on',
+      actorUserId: tenantContext.userId,
+      creatorUserId: order.created_by
+    });
+
+    const isApprove = payload.decision === 'APPROVE';
+    const nextStatus = isApprove ? 'DRAFT' : 'REJECTED';
+
+    await repo.updateSalesOrderStatus(client, {
+      organizationId: orgId,
+      salesOrderId: order.id,
+      status: nextStatus,
+      decisionReason:
+        payload.reason ||
+        (isApprove ? 'High discount approved by authorized reviewer' : 'Discount rejected'),
+      approvedBy: isApprove ? tenantContext.userId || null : null,
+      updatedBy: tenantContext.userId || null
+    });
+
+    await repo.insertDocumentEvent(client, {
+      organizationId: orgId,
+      documentType: 'SALES_ORDER',
+      documentId: order.id,
+      documentNumber: order.order_number,
+      eventType: isApprove ? 'DISCOUNT_APPROVED' : 'DISCOUNT_REJECTED',
+      fromStatus: order.status,
+      toStatus: nextStatus,
+      actorUserId: tenantContext.userId || null,
+      summary: `${isApprove ? 'Approved' : 'Rejected'} discount override on order ${order.order_number}`
+    });
+
+    const fresh = await repo.findSalesOrderById(client, orgId, order.id);
+    const freshLines = await repo.listSalesOrderLines(client, orgId, order.id);
+    const serialized = domain.serializeSalesOrder(fresh, freshLines, []);
+
+    await emitSalesAuditAndOutbox(client, tenantContext, {
+      action: isApprove ? 'SALES_ORDER_DISCOUNT_APPROVED' : 'SALES_ORDER_REJECTED',
+      entityType: 'SALES_ORDER',
+      entityId: order.id,
+      summary: `Order ${order.order_number} discount ${isApprove ? 'approved' : 'rejected'}`,
+      newState: serialized,
+      context
+    });
+
+    return serialized;
+  });
+}
+
+async function listSalesOrders({ pool, tenantContext, tenantCache = null, query = {} }) {
+  await assertSalesPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.SALES_ORDER_VIEW
+  });
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const res = await repo.listSalesOrders(client, tenantContext.organizationId, query);
+    return {
+      ...res,
+      items: res.items.map((row) => domain.serializeSalesOrder(row, [], []))
+    };
+  });
+}
+
+async function getSalesOrderById({ pool, tenantContext, tenantCache = null, salesOrderId }) {
+  const orgId = tenantContext.organizationId;
+  const data = await withTenantTransaction(pool, tenantContext, async (client) => {
+    const order = await repo.findSalesOrderById(client, orgId, salesOrderId);
+    if (!order) return null;
+    const lines = await repo.listSalesOrderLines(client, orgId, order.id);
+    const deliveries = await repo.listDeliveriesByOrder(client, orgId, order.id);
+    const events = await repo.listDocumentEvents(client, orgId, 'SALES_ORDER', order.id);
+    return { order, lines, deliveries, events };
+  });
+  if (!data) throw new NotFoundError('Sales order was not found.');
+
+  await assertSalesPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.SALES_ORDER_VIEW,
+    companyId: data.order.company_id,
+    branchId: data.order.branch_id,
+    locationId: data.order.source_location_id
+  });
+
+  return {
+    ...domain.serializeSalesOrder(data.order, data.lines, data.deliveries),
+    history: data.events.map(domain.serializeDocumentEvent)
+  };
+}
+
 module.exports = {
   isStockTrackedProductType,
   assertOptionalVersionLock,
@@ -547,5 +1102,11 @@ module.exports = {
   createQuotation,
   listQuotations,
   getQuotationById,
-  updateQuotationStatus
+  updateQuotationStatus,
+  convertQuotationToOrder,
+  createSalesOrder,
+  updateSalesOrder,
+  decideSalesOrderApproval,
+  listSalesOrders,
+  getSalesOrderById
 };
