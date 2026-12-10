@@ -93,7 +93,7 @@ function buildPaymentTermSnapshot(supplier, paymentTerm) {
     name: paymentTerm?.name || null,
     netDays: paymentTerm?.due_days ?? null,
     discountDays: paymentTerm?.discount_days ?? null,
-    discountPct: paymentTerm?.discount_percentage ?? null,
+    discountPct: paymentTerm?.discount_percent ?? null,
     leadTimeDays: supplier?.lead_time_days ?? 0,
     supplierCode: supplier?.supplier_code || null,
     supplierName: supplier?.name || null
@@ -102,7 +102,10 @@ function buildPaymentTermSnapshot(supplier, paymentTerm) {
 
 function evaluateReceiptLineProgress({ poLine, lineInput, overDeliveryTolerancePct = '0.0000' }) {
   const orderedQty = toDecimal(poLine.ordered_qty);
+  const cancelledQty = toDecimal(poLine.cancelled_qty || '0');
+  const effectiveOrderedQty = orderedQty.minus(cancelledQty);
   const prevReceivedQty = toDecimal(poLine.received_qty || '0');
+  const prevAcceptedQty = toDecimal(poLine.accepted_qty || '0');
   const receivedQty = toDecimal(lineInput.receivedQty);
   const acceptedQty = toDecimal(lineInput.acceptedQty);
   const rejectedQty = toDecimal(lineInput.rejectedQty || '0');
@@ -119,13 +122,14 @@ function evaluateReceiptLineProgress({ poLine, lineInput, overDeliveryToleranceP
   }
 
   const tolPct = toDecimal(overDeliveryTolerancePct || '0');
-  const maxAllowedTotal = orderedQty.times(toDecimal('1').plus(tolPct.dividedBy(100)));
+  const maxAllowedTotal = effectiveOrderedQty.times(toDecimal('1').plus(tolPct.dividedBy(100)));
   const cumulativeReceived = prevReceivedQty.plus(receivedQty);
+  const cumulativeAccepted = prevAcceptedQty.plus(acceptedQty);
 
-  if (cumulativeReceived.gt(maxAllowedTotal)) {
-    const remainingAllowed = maxAllowedTotal.minus(prevReceivedQty);
+  if (cumulativeAccepted.gt(maxAllowedTotal)) {
+    const remainingAllowed = maxAllowedTotal.minus(prevAcceptedQty);
     throw new BusinessRuleError(
-      `Over-delivery blocked on PO line #${poLine.line_number}: cumulative received (${formatQuantity(cumulativeReceived)}) exceeds allowed tolerance cap (${formatQuantity(maxAllowedTotal)}); remaining receivable is ${formatQuantity(remainingAllowed.lt(0) ? 0 : remainingAllowed)}.`
+      `Over-delivery blocked on PO line #${poLine.line_number}: cumulative accepted (${formatQuantity(cumulativeAccepted)}) exceeds allowed tolerance cap (${formatQuantity(maxAllowedTotal)}); remaining receivable is ${formatQuantity(remainingAllowed.lt(0) ? 0 : remainingAllowed)}.`
     );
   }
 
@@ -135,16 +139,16 @@ function evaluateReceiptLineProgress({ poLine, lineInput, overDeliveryToleranceP
   if (discrepancyType === 'NONE' && rejectedQty.gt(0)) {
     discrepancyType = 'DAMAGED';
   }
-  if (cumulativeReceived.gt(orderedQty) && discrepancyType === 'NONE') {
+  if (cumulativeAccepted.gt(effectiveOrderedQty) && discrepancyType === 'NONE') {
     discrepancyType = 'OVER_DELIVERY';
   }
 
   if (discrepancyType === 'OVER_DELIVERY') {
-    discrepancyQty = cumulativeReceived.gt(orderedQty)
-      ? cumulativeReceived.minus(orderedQty)
+    discrepancyQty = cumulativeAccepted.gt(effectiveOrderedQty)
+      ? cumulativeAccepted.minus(effectiveOrderedQty)
       : toDecimal('0');
   } else if (discrepancyType === 'SHORT_DELIVERY') {
-    const shortfall = orderedQty.minus(cumulativeReceived);
+    const shortfall = effectiveOrderedQty.minus(cumulativeAccepted);
     discrepancyQty = shortfall.gt(0) ? shortfall : toDecimal('0');
   } else if (
     discrepancyType === 'DAMAGED' ||
@@ -165,7 +169,7 @@ function evaluateReceiptLineProgress({ poLine, lineInput, overDeliveryToleranceP
     acceptedQty: formatQuantity(acceptedQty),
     rejectedQty: formatQuantity(rejectedQty),
     nextPoReceivedQty: formatQuantity(cumulativeReceived),
-    nextPoAcceptedQty: formatQuantity(toDecimal(poLine.accepted_qty || '0').plus(acceptedQty)),
+    nextPoAcceptedQty: formatQuantity(cumulativeAccepted),
     nextPoRejectedQty: formatQuantity(toDecimal(poLine.rejected_qty || '0').plus(rejectedQty)),
     unitCost: formatMoney(unitCost),
     lineAcceptedAmount,

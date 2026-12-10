@@ -15,8 +15,19 @@ const { withTenantTransaction, executeWithDeadlockRetry } = require('../../../da
 const { assertAuthorized } = require('../../../authorization');
 const { recordAuditEvent } = require('../../../audit');
 const { TenantOutboxRunner } = require('../../../tenancy');
-const { assertOptimisticLock } = require('../../../utils/concurrency');
 const { BusinessRuleError, ConflictError, NotFoundError } = require('../../../utils/errors');
+
+function assertOptionalVersionLock(currentVersion, expectedVersion, resourceName = 'record') {
+  if (expectedVersion !== undefined && expectedVersion !== null) {
+    if (Number(expectedVersion) !== Number(currentVersion)) {
+      throw new ConflictError(
+        `The ${resourceName} was modified by another request. Refresh and retry.`,
+        ERROR_CODES.STALE_VERSION,
+        [{ expectedVersion: Number(expectedVersion), currentVersion: Number(currentVersion) }]
+      );
+    }
+  }
+}
 const { inventoryService } = require('../../inventory');
 const { warehouseService } = require('../../warehouse');
 const domain = require('../domain/engine');
@@ -474,7 +485,7 @@ async function decideRequisition({
     const pr = await repo.findRequisitionById(client, orgId, requisitionId, { forUpdate: true });
     if (!pr) throw new NotFoundError('Purchase requisition was not found.');
 
-    assertOptimisticLock(pr.version, payload.expectedVersion, 'purchase requisition');
+    assertOptionalVersionLock(pr.version, payload.expectedVersion, 'purchase requisition');
     if (pr.status !== 'PENDING_APPROVAL') {
       throw new BusinessRuleError(
         `Purchase requisition "${pr.requisition_number}" is ${pr.status} and not awaiting approval.`
@@ -554,7 +565,7 @@ async function cancelRequisition({
     const pr = await repo.findRequisitionById(client, orgId, requisitionId, { forUpdate: true });
     if (!pr) throw new NotFoundError('Purchase requisition was not found.');
 
-    assertOptimisticLock(pr.version, payload.expectedVersion, 'purchase requisition');
+    assertOptionalVersionLock(pr.version, payload.expectedVersion, 'purchase requisition');
     if (['PARTIALLY_CONVERTED', 'CONVERTED', 'CANCELLED'].includes(pr.status)) {
       throw new BusinessRuleError(
         `Purchase requisition "${pr.requisition_number}" in status ${pr.status} cannot be cancelled.`
@@ -643,7 +654,7 @@ async function createPurchaseOrderInTx(client, tenantContext, { payload, context
     const defaultTaxPct =
       inputLine.taxRatePct !== undefined
         ? inputLine.taxRatePct
-        : taxProfile?.rate_percentage || '0.0000';
+        : taxProfile?.rate_percent || '0.0000';
     const totals = domain.computePurchaseLineTotals({
       orderedQty: inputLine.orderedQty,
       unitPrice: inputLine.unitPrice,
@@ -997,7 +1008,11 @@ async function updatePurchaseOrder({
     });
     if (!po) throw new NotFoundError('Purchase order was not found.');
 
-    assertOptimisticLock(po.version, expectedVersion ?? payload.expectedVersion, 'purchase order');
+    assertOptionalVersionLock(
+      po.version,
+      expectedVersion ?? payload.expectedVersion,
+      'purchase order'
+    );
 
     if (!['DRAFT', 'PENDING_APPROVAL', 'REJECTED', 'APPROVED'].includes(po.status)) {
       throw new BusinessRuleError(
@@ -1060,7 +1075,7 @@ async function updatePurchaseOrder({
         const taxPct =
           inputLine.taxRatePct !== undefined
             ? inputLine.taxRatePct
-            : taxProfile?.rate_percentage || '0.0000';
+            : taxProfile?.rate_percent || '0.0000';
         const lt = domain.computePurchaseLineTotals({
           orderedQty: inputLine.orderedQty,
           unitPrice: inputLine.unitPrice,
@@ -1268,7 +1283,7 @@ async function decidePurchaseOrder({
     });
     if (!po) throw new NotFoundError('Purchase order was not found.');
 
-    assertOptimisticLock(po.version, payload.expectedVersion, 'purchase order');
+    assertOptionalVersionLock(po.version, payload.expectedVersion, 'purchase order');
     if (po.status !== 'PENDING_APPROVAL') {
       throw new BusinessRuleError(
         `Purchase order "${po.po_number}" is ${po.status} and not awaiting approval.`
@@ -1371,7 +1386,7 @@ async function cancelPurchaseOrder({
     });
     if (!po) throw new NotFoundError('Purchase order was not found.');
 
-    assertOptimisticLock(po.version, payload.expectedVersion, 'purchase order');
+    assertOptionalVersionLock(po.version, payload.expectedVersion, 'purchase order');
     if (['PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED', 'CANCELLED'].includes(po.status)) {
       throw new BusinessRuleError(
         `Purchase order "${po.po_number}" in status ${po.status} cannot be cancelled (use Close Short if partially received).`
@@ -1475,7 +1490,7 @@ async function closePurchaseOrder({
     });
     if (!po) throw new NotFoundError('Purchase order was not found.');
 
-    assertOptimisticLock(po.version, payload.expectedVersion, 'purchase order');
+    assertOptionalVersionLock(po.version, payload.expectedVersion, 'purchase order');
     if (!['APPROVED', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(po.status)) {
       throw new BusinessRuleError(
         `Purchase order "${po.po_number}" in status ${po.status} cannot be closed.`
@@ -2227,7 +2242,7 @@ async function decidePurchaseReturn({
     const prt = await repo.findPurchaseReturnById(client, orgId, returnId, { forUpdate: true });
     if (!prt) throw new NotFoundError('Purchase return was not found.');
 
-    assertOptimisticLock(prt.version, payload.expectedVersion, 'purchase return');
+    assertOptionalVersionLock(prt.version, payload.expectedVersion, 'purchase return');
     if (prt.status !== 'PENDING_APPROVAL') {
       throw new BusinessRuleError(
         `Purchase return "${prt.return_number}" is ${prt.status} and not awaiting approval.`
