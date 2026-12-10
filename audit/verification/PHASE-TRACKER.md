@@ -33,8 +33,9 @@
 | **Phase 20** | **Universal Search, Favorites, Recents & Command Palette** | **CLOSED** | `audit/PHASE-20-VERIFICATION-REPORT.md` | `audit/verification/test_phase_20.js` | 2026-12-08 | Verified & Merged (PR #1) |
 | **Phase 21** | **Inventory Transaction Engine** | **CLOSED** | `audit/PHASE-21-VERIFICATION-REPORT.md` | `audit/verification/test_phase_21.js` | 2026-12-08 | Verified & Merged (PR #3) |
 | **Phase 22** | **Warehouse and Location Management** | **CLOSED** | `audit/PHASE-22-VERIFICATION-REPORT.md` | `audit/verification/test_phase_22.js` | 2026-12-09 | Verified & Merged (PR #4) |
-| **Phase 23** | **Purchasing and Procurement** | **VERIFIED** | `audit/PHASE-23-VERIFICATION-REPORT.md` | `audit/verification/test_phase_23.js` | 2026-12-10 | Ready for PR / Approval |
-| **Phase 24+** | **Supplier Management, Sales, POS, Accounting, Verticals** | *PLANNED (Next)* | — | — | — | — |
+| **Phase 23** | **Purchasing and Procurement** | **CLOSED** | `audit/PHASE-23-VERIFICATION-REPORT.md` | `audit/verification/test_phase_23.js` | 2026-12-10 | Verified & Merged (PR #5) |
+| **Phase 24** | **Supplier Management** | **VERIFIED** | `audit/PHASE-24-VERIFICATION-REPORT.md` | `audit/verification/test_phase_24.js` | 2026-12-10 | Verified on `main` (Local Gates) |
+| **Phase 25+** | **Sales Orders, POS, Accounting, HR, Verticals** | *PLANNED (Next)* | — | — | — | — |
 
 ---
 
@@ -326,11 +327,12 @@
 | :--- | :--- | :--- |
 | Phase 21 — Inventory Transaction Engine (`0015`) | Closed | `ADR-019`, `server/src/modules/inventory/`, `client/src/app/inventory/`, `test_phase_21.js`, `PHASE-21-VERIFICATION-REPORT.md` |
 | Phase 22 — Warehouse & Location Management (`0016`) | Closed | `ADR-020`, `server/src/modules/warehouse/`, `client/src/app/warehouses/`, `test_phase_22.js` (`21/21`), `PHASE-22-VERIFICATION-REPORT.md` |
-| Phase 23 — Purchasing & Procurement (`0017`) | Verified | `ADR-021`, `server/src/modules/purchasing/`, `client/src/app/purchasing/`, `test_phase_23.js` (`21/21`), `purchasingLifecycle.test.js` (`1/1`), `PHASE-23-VERIFICATION-REPORT.md` |
+| Phase 23 — Purchasing & Procurement (`0017`) | Closed | `ADR-021`, `server/src/modules/purchasing/`, `client/src/app/purchasing/`, `test_phase_23.js` (`21/21`), `purchasingLifecycle.test.js` (`1/1`), `PHASE-23-VERIFICATION-REPORT.md` |
+| Phase 24 — Supplier Management (`0018`) | Verified | `ADR-022`, `server/src/modules/suppliers/`, `client/src/app/suppliers/`, `test_phase_24.js` (`21/21`), `supplierGovernance.test.js` (`1/1`), `PHASE-24-VERIFICATION-REPORT.md` |
 
 ---
 
-## 24. What Needs to Be Done Next (Phase 24: Supplier Management)
+## 24. What Needs to Be Done Next (Phase 25: Sales Order and Fulfillment Management)
 
-1. Review and merge **Phase 23 PR** (`feat/phase-23-purchasing-and-procurement` -> `main`).
-2. Branch cleanly from updated `main` for **Phase 24 — Supplier Management** (`docs/PHASES.md` Phase 24): supplier profiles, contacts, addresses, payment/credit terms, status governance, duplicate detection, restricted-field controls, and performance KPIs connected cleanly to Purchasing and AP handoffs.
+1. Proceed directly on `main` (per owner workflow pause on PRs/CI until Phase 35+) to **Phase 25 — Sales Order and Fulfillment Management** (`docs/PHASES.md` Phase 25).
+2. Implement quotations, sales orders, pricing/discounts, stock reservations via Phase 21/22 primitives, fulfillment/delivery handoff, invoicing handoff contracts, returns, cancellation, and customer history.
