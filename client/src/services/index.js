@@ -15,3 +15,4 @@ export * as inventoryService from './inventoryService';
 export * as warehouseService from './warehouseService';
 export * as purchasingService from './purchasingService';
 export * as supplierService from './supplierService';
+export * as salesService from './salesService';
