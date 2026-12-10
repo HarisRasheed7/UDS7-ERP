@@ -1129,13 +1129,14 @@ async function confirmSalesOrderInTx(
       context
     });
 
+    const reservationId = resOut.reservationId || resOut.body?.id || null;
     await repo.updateSalesOrderLineReservation(client, {
       organizationId: orgId,
       lineId: line.id,
       reservedQty: line.ordered_qty,
-      inventoryReservationId: resOut.reservationId
+      inventoryReservationId: reservationId
     });
-    reservationIds.push(resOut.reservationId);
+    reservationIds.push(reservationId);
   }
 
   await repo.updateSalesOrderStatus(client, {
