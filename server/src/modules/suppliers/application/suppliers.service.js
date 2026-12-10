@@ -158,15 +158,18 @@ async function upsertSupplierGovernance({
   payload,
   context = {}
 }) {
-  await assertAuthorized({
-    pool,
-    tenantContext,
-    permissionCode: PERMISSIONS.SUPPLIERS_PROFILE_EDIT,
-    tenantCache
-  });
   const permSet = await resolveCallerPermissionSet({ pool, tenantContext, tenantCache });
   const canViewFinancial = permSet.has(PERMISSIONS.SUPPLIERS_FINANCIAL_VIEW);
   const canManageFinancial = permSet.has(PERMISSIONS.SUPPLIERS_FINANCIAL_MANAGE);
+
+  await assertAuthorized({
+    pool,
+    tenantContext,
+    permissionCode: canManageFinancial
+      ? PERMISSIONS.SUPPLIERS_FINANCIAL_MANAGE
+      : PERMISSIONS.SUPPLIERS_PROFILE_EDIT,
+    tenantCache
+  });
 
   const touchedRestricted = domain.assertRestrictedFinancialWriteAllowed(
     payload,

@@ -241,13 +241,22 @@ async function listSupplierAddresses(client, organizationId, supplierId) {
 }
 
 async function insertAndAttachContact(client, organizationId, supplierId, actorUserId, input) {
+  const nameParts = String(input.fullName || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const firstName = nameParts[0] || 'Contact';
+  const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : null;
+
   const { rows: contactRows } = await client.query(
     `INSERT INTO master_contacts (
-       organization_id, full_name, email, phone, job_title, created_by, updated_by
-     ) VALUES ($1, $2, $3, $4, $5, $6, $6)
+       organization_id, first_name, last_name, full_name, email, phone, job_title, created_by, updated_by
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
      RETURNING *`,
     [
       organizationId,
+      firstName,
+      lastName,
       input.fullName,
       input.email || null,
       input.phone || null,
@@ -290,7 +299,7 @@ async function insertAndAttachAddress(client, organizationId, supplierId, actorU
     [
       organizationId,
       input.label,
-      input.addressType || 'BOTH',
+      input.addressType || 'OFFICE',
       input.line1,
       input.line2 || null,
       input.city,

@@ -120,7 +120,9 @@ const attachSupplierContactSchema = z.object({
 
 const attachSupplierAddressSchema = z.object({
   label: z.string().trim().min(2).max(120),
-  addressType: z.enum(['BILLING', 'SHIPPING', 'BOTH', 'OFFICE', 'WAREHOUSE']).default('BOTH'),
+  addressType: z
+    .enum(['BILLING', 'SHIPPING', 'OFFICE', 'HOME', 'WAREHOUSE', 'BRANCH', 'DELIVERY'])
+    .default('OFFICE'),
   line1: z.string().trim().min(2).max(200),
   line2: z.string().trim().max(200).nullable().optional(),
   city: z.string().trim().min(1).max(120),
