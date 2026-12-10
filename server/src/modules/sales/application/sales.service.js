@@ -1209,6 +1209,116 @@ async function confirmSalesOrder({
   });
 }
 
+async function cancelSalesOrder({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  salesOrderId,
+  payload,
+  context = {}
+}) {
+  return executeWithDeadlockRetry(async () => {
+    const orgId = tenantContext.organizationId;
+    const meta = await withTenantTransaction(pool, tenantContext, (c) =>
+      repo.findSalesOrderById(c, orgId, salesOrderId)
+    );
+    if (!meta) throw new NotFoundError('Sales order was not found.');
+
+    await assertSalesPermission({
+      pool,
+      tenantContext,
+      tenantCache,
+      permissionCode: PERMISSIONS.SALES_ORDER_CANCEL,
+      companyId: meta.company_id,
+      branchId: meta.branch_id,
+      locationId: meta.source_location_id
+    });
+
+    return withTenantTransaction(pool, tenantContext, async (client) => {
+      const order = await repo.findSalesOrderById(client, orgId, salesOrderId, { forUpdate: true });
+      assertOptionalVersionLock(order.version, payload.expectedVersion, 'sales order');
+
+      if (!['DRAFT', 'PENDING_APPROVAL', 'CONFIRMED', 'PARTIALLY_FULFILLED'].includes(order.status)) {
+        throw new BusinessRuleError(
+          `Sales order "${order.order_number}" cannot be cancelled from ${order.status}.`
+        );
+      }
+
+      const orderLines = await repo.listSalesOrderLines(client, orgId, order.id, {
+        forUpdate: true
+      });
+      const releasedReservationIds = [];
+
+      for (const line of orderLines) {
+        const remainingToCancel = toDecimal(line.ordered_qty)
+          .minus(toDecimal(line.delivered_qty || '0'))
+          .minus(toDecimal(line.cancelled_qty || '0'));
+
+        if (line.inventory_reservation_id && toDecimal(line.reserved_qty || '0').gt(0)) {
+          await inventoryService.releaseReservationInTx(client, tenantContext, {
+            reservationId: line.inventory_reservation_id,
+            payload: { reason: `Sales order ${order.order_number} cancelled: ${payload.reason}` },
+            context
+          });
+          releasedReservationIds.push(line.inventory_reservation_id);
+        }
+
+        if (remainingToCancel.gt(0) || toDecimal(line.reserved_qty || '0').gt(0)) {
+          await repo.updateSalesOrderLineFulfillment(client, {
+            organizationId: orgId,
+            lineId: line.id,
+            reservedQty: '0.0000',
+            cancelledQty: formatQuantity(
+              toDecimal(line.ordered_qty).minus(toDecimal(line.delivered_qty || '0'))
+            )
+          });
+        }
+      }
+
+      await repo.updateSalesOrderStatus(client, {
+        organizationId: orgId,
+        salesOrderId: order.id,
+        status: 'CANCELLED',
+        cancellationReason: payload.reason,
+        cancelledBy: tenantContext.userId || null,
+        updatedBy: tenantContext.userId || null
+      });
+
+      await repo.insertDocumentEvent(client, {
+        organizationId: orgId,
+        documentType: 'SALES_ORDER',
+        documentId: order.id,
+        documentNumber: order.order_number,
+        eventType: 'ORDER_CANCELLED',
+        fromStatus: order.status,
+        toStatus: 'CANCELLED',
+        actorUserId: tenantContext.userId || null,
+        summary: `Cancelled order ${order.order_number}: ${payload.reason}`,
+        metadata: { releasedReservationIds }
+      });
+
+      const fresh = await repo.findSalesOrderById(client, orgId, order.id);
+      const freshLines = await repo.listSalesOrderLines(client, orgId, order.id);
+      const deliveries = await repo.listDeliveriesByOrder(client, orgId, order.id);
+      const serialized = domain.serializeSalesOrder(fresh, freshLines, deliveries);
+
+      await emitSalesAuditAndOutbox(client, tenantContext, {
+        action: 'SALES_ORDER_CANCELLED',
+        entityType: 'SALES_ORDER',
+        entityId: order.id,
+        summary: `Cancelled sales order ${order.order_number} (released ${releasedReservationIds.length} reservations)`,
+        newState: serialized,
+        metadata: { releasedReservationIds, reason: payload.reason },
+        outboxEventType: 'sales.order.cancelled',
+        outboxPayload: { salesOrderId: order.id, releasedReservationIds },
+        context
+      });
+
+      return serialized;
+    });
+  });
+}
+
 async function listSalesOrders({ pool, tenantContext, tenantCache = null, query = {} }) {
   await assertSalesPermission({
     pool,
@@ -1625,6 +1735,7 @@ module.exports = {
   decideSalesOrderApproval,
   confirmSalesOrder,
   confirmSalesOrderInTx,
+  cancelSalesOrder,
   listSalesOrders,
   getSalesOrderById,
   createDelivery,
