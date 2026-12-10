@@ -1753,6 +1753,96 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Live supplier KPI report and scorecards' } }
         }
+      },
+      '/sales/quotations': {
+        get: {
+          summary: 'List tenant sales quotations with customer and validity filters',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated sales quotations list' } }
+        },
+        post: {
+          summary: 'Create a customer sales quotation with catalog pricing and tax calculation',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Sales quotation created cleanly' } }
+        }
+      },
+      '/sales/quotations/{id}': {
+        get: {
+          summary: 'Inspect sales quotation details, priced lines, and immutable event timeline',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Sales quotation detail payload' } }
+        }
+      },
+      '/sales/quotations/{id}/status': {
+        post: {
+          summary: 'Transition a sales quotation status (SENT, ACCEPTED, REJECTED, EXPIRED, CANCELLED)',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Quotation status updated cleanly' } }
+        }
+      },
+      '/sales/quotations/{id}/convert': {
+        post: {
+          summary: 'Convert an accepted or sent quotation into a linked sales order',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Sales order created from quotation cleanly' } }
+        }
+      },
+      '/sales/orders': {
+        get: {
+          summary: 'List sales orders with customer, location, status, and date filters',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated sales orders list' } }
+        },
+        post: {
+          summary: 'Create a draft sales order (or queue PENDING_APPROVAL above discount threshold)',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Sales order created cleanly' } }
+        }
+      },
+      '/sales/orders/{id}': {
+        get: {
+          summary: 'Inspect sales order detail, reservations, deliveries, and history events',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Sales order detail payload' } }
+        },
+        patch: {
+          summary: 'Update a draft or pending-approval sales order with optimistic concurrency lock',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Sales order updated cleanly' } }
+        }
+      },
+      '/sales/orders/{id}/decision': {
+        post: {
+          summary: 'Approve or reject high-discount sales orders (enforces SoD)',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Discount approval decision recorded cleanly' } }
+        }
+      },
+      '/sales/orders/{id}/confirm': {
+        post: {
+          summary: 'Confirm sales order, verify customer credit limit, and allocate atomic stock reservations',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Sales order confirmed with reservations' } }
+        }
+      },
+      '/sales/orders/{id}/cancel': {
+        post: {
+          summary: 'Cancel open or partially fulfilled sales order and release remaining reservations',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Sales order cancelled and reservations released' } }
+        }
       }
     }
   };
