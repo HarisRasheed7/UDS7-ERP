@@ -190,6 +190,184 @@ async function findUomById(client, organizationId, uomId) {
   return rows[0] || null;
 }
 
+async function insertQuotation(client, q) {
+  const { rows } = await client.query(
+    `INSERT INTO sales_quotations (
+       organization_id, company_id, branch_id, customer_id,
+       source_warehouse_id, source_location_id, quotation_number, quote_date,
+       valid_until, payment_term_id, currency_code, exchange_rate,
+       subtotal_amount, discount_amount, tax_amount, total_amount,
+       status, notes, created_by, updated_by
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+     RETURNING *`,
+    [
+      q.organizationId,
+      q.companyId || null,
+      q.branchId || null,
+      q.customerId,
+      q.sourceWarehouseId || null,
+      q.sourceLocationId,
+      q.quotationNumber,
+      q.quoteDate,
+      q.validUntil || null,
+      q.paymentTermId || null,
+      q.currencyCode || 'USD',
+      q.exchangeRate || 1,
+      q.subtotalAmount,
+      q.discountAmount,
+      q.taxAmount,
+      q.totalAmount,
+      q.status || 'DRAFT',
+      q.notes || null,
+      q.createdBy || null,
+      q.createdBy || null
+    ]
+  );
+  return rows[0];
+}
+
+async function insertQuotationLine(client, l) {
+  const { rows } = await client.query(
+    `INSERT INTO sales_quotation_lines (
+       organization_id, quotation_id, line_number, product_id, variant_id, uom_id,
+       quantity, list_unit_price, unit_price, discount_pct, tax_rate_pct,
+       line_subtotal, line_discount_amount, line_tax_amount, line_total, notes
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+     RETURNING *`,
+    [
+      l.organizationId,
+      l.quotationId,
+      l.lineNumber,
+      l.productId,
+      l.variantId || null,
+      l.uomId,
+      l.quantity,
+      l.listUnitPrice,
+      l.unitPrice,
+      l.discountPct || '0.0000',
+      l.taxRatePct || '0.0000',
+      l.lineSubtotal,
+      l.lineDiscountAmount,
+      l.lineTaxAmount,
+      l.lineTotal,
+      l.notes || null
+    ]
+  );
+  return rows[0];
+}
+
+async function findQuotationById(client, organizationId, quotationId, { forUpdate = false } = {}) {
+  const lockClause = forUpdate ? ' FOR UPDATE OF sq' : '';
+  const { rows } = await client.query(
+    `SELECT sq.*,
+            c.customer_code, c.name AS customer_name,
+            loc.code AS location_code, loc.name AS location_name
+     FROM sales_quotations sq
+     LEFT JOIN customers c
+       ON c.organization_id = sq.organization_id AND c.id = sq.customer_id
+     LEFT JOIN locations loc
+       ON loc.organization_id = sq.organization_id AND loc.id = sq.source_location_id
+     WHERE sq.organization_id = $1 AND sq.id = $2${lockClause}`,
+    [organizationId, quotationId]
+  );
+  return rows[0] || null;
+}
+
+async function listQuotationLines(client, organizationId, quotationId) {
+  const { rows } = await client.query(
+    `SELECT sql.*,
+            p.sku AS product_sku, p.name AS product_name,
+            u.code AS uom_code
+     FROM sales_quotation_lines sql
+     LEFT JOIN products p
+       ON p.organization_id = sql.organization_id AND p.id = sql.product_id
+     LEFT JOIN units_of_measure u
+       ON u.organization_id = sql.organization_id AND u.id = sql.uom_id
+     WHERE sql.organization_id = $1 AND sql.quotation_id = $2
+     ORDER BY sql.line_number ASC`,
+    [organizationId, quotationId]
+  );
+  return rows;
+}
+
+async function updateQuotationStatus(
+  client,
+  { organizationId, quotationId, status, convertedOrderId = undefined, notes = undefined, updatedBy }
+) {
+  const { rows } = await client.query(
+    `UPDATE sales_quotations
+     SET status = $3,
+         converted_order_id = COALESCE($4, converted_order_id),
+         notes = COALESCE($5, notes),
+         updated_by = $6,
+         version = version + 1
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [
+      organizationId,
+      quotationId,
+      status,
+      convertedOrderId === undefined ? null : convertedOrderId,
+      notes === undefined ? null : notes,
+      updatedBy || null
+    ]
+  );
+  return rows[0] || null;
+}
+
+async function listQuotations(client, organizationId, query = {}) {
+  const { limit, offset } = buildLimitOffset(query);
+  const params = [organizationId];
+  const conditions = ['sq.organization_id = $1'];
+
+  if (query.status) {
+    params.push(query.status);
+    conditions.push(`sq.status = $${params.length}`);
+  }
+  if (query.customerId) {
+    params.push(query.customerId);
+    conditions.push(`sq.customer_id = $${params.length}`);
+  }
+  if (query.locationId) {
+    params.push(query.locationId);
+    conditions.push(`sq.source_location_id = $${params.length}`);
+  }
+  if (query.search) {
+    params.push(`%${query.search}%`);
+    conditions.push(
+      `(sq.quotation_number ILIKE $${params.length} OR c.name ILIKE $${params.length} OR c.customer_code ILIKE $${params.length})`
+    );
+  }
+
+  const whereClause = conditions.join(' AND ');
+  const { rows: countRows } = await client.query(
+    `SELECT COUNT(*)::INTEGER AS total
+     FROM sales_quotations sq
+     LEFT JOIN customers c
+       ON c.organization_id = sq.organization_id AND c.id = sq.customer_id
+     WHERE ${whereClause}`,
+    params
+  );
+
+  params.push(limit, offset);
+  const { rows } = await client.query(
+    `SELECT sq.*,
+            c.customer_code, c.name AS customer_name,
+            loc.code AS location_code, loc.name AS location_name
+     FROM sales_quotations sq
+     LEFT JOIN customers c
+       ON c.organization_id = sq.organization_id AND c.id = sq.customer_id
+     LEFT JOIN locations loc
+       ON loc.organization_id = sq.organization_id AND loc.id = sq.source_location_id
+     WHERE ${whereClause}
+     ORDER BY sq.quote_date DESC, sq.created_at DESC
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
+  );
+
+  return { total: countRows[0]?.total || 0, limit, offset, items: rows };
+}
+
 module.exports = {
   buildLimitOffset,
   allocateSequenceNumber,
@@ -203,5 +381,11 @@ module.exports = {
   findLocationById,
   findProductWithTaxById,
   findVariantById,
-  findUomById
+  findUomById,
+  insertQuotation,
+  insertQuotationLine,
+  findQuotationById,
+  listQuotationLines,
+  updateQuotationStatus,
+  listQuotations
 };
