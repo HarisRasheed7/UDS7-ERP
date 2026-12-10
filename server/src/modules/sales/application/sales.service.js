@@ -1716,6 +1716,486 @@ async function getDeliveryById({ pool, tenantContext, tenantCache = null, delive
   };
 }
 
+// ---------------------------------------------------------------------------
+// 4. Sales Returns, SoD Approval & Restock Receipt + Credit Note Handoff
+// ---------------------------------------------------------------------------
+
+async function createSalesReturn({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  payload,
+  context = {}
+}) {
+  const orgId = tenantContext.organizationId;
+  const meta = await withTenantTransaction(pool, tenantContext, (c) =>
+    repo.findSalesOrderById(c, orgId, payload.salesOrderId)
+  );
+  if (!meta) throw new NotFoundError('Sales order was not found.');
+
+  await assertSalesPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.SALES_RETURN_CREATE,
+    companyId: meta.company_id,
+    branchId: meta.branch_id,
+    warehouseId: payload.warehouseId || meta.source_warehouse_id,
+    locationId: payload.locationId || meta.source_location_id
+  });
+
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const order = await repo.findSalesOrderById(client, orgId, payload.salesOrderId, {
+      forUpdate: true
+    });
+    if (!['PARTIALLY_FULFILLED', 'FULFILLED'].includes(order.status)) {
+      throw new BusinessRuleError(
+        `Returns require a PARTIALLY_FULFILLED or FULFILLED sales order (currently ${order.status}).`
+      );
+    }
+
+    if (payload.deliveryId) {
+      const del = await repo.findDeliveryById(client, orgId, payload.deliveryId);
+      if (!del || del.sales_order_id !== order.id) {
+        throw new BusinessRuleError('Delivery does not belong to this sales order.');
+      }
+    }
+
+    const src = await resolveSourceWarehouseAndLocation(client, orgId, {
+      sourceWarehouseId:
+        payload.warehouseId !== undefined ? payload.warehouseId : order.source_warehouse_id,
+      sourceLocationId:
+        payload.locationId !== undefined ? payload.locationId : order.source_location_id
+    });
+
+    const orderLines = await repo.listSalesOrderLines(client, orgId, order.id, { forUpdate: true });
+    const deliveryLines = await repo.listDeliveryLinesForOrder(client, orgId, order.id, {
+      forUpdate: true
+    });
+    const deliveryLinesById = new Map(deliveryLines.map((dl) => [dl.id, dl]));
+
+    const plan = domain.planSalesReturnLines({
+      orderLines,
+      deliveryLinesById,
+      requestedLines: payload.lines
+    });
+
+    const returnNumber = await repo.allocateSequenceNumber(client, orgId, 'SALES_RETURN', 'SR');
+    const createdReturn = await repo.insertSalesReturn(client, {
+      organizationId: orgId,
+      companyId: order.company_id,
+      branchId: order.branch_id,
+      salesOrderId: order.id,
+      deliveryId: payload.deliveryId || null,
+      customerId: order.customer_id,
+      warehouseId: src.warehouse?.id || null,
+      locationId: src.location.id,
+      returnNumber,
+      returnDate: payload.returnDate || new Date().toISOString().slice(0, 10),
+      returnReason: payload.returnReason,
+      restockInventory: payload.restockInventory !== false,
+      status: 'PENDING_APPROVAL',
+      totalRefundAmount: plan.totalGrossRefund,
+      createdBy: tenantContext.userId || null
+    });
+
+    for (const line of plan.lines) {
+      await repo.insertSalesReturnLine(client, {
+        organizationId: orgId,
+        salesReturnId: createdReturn.id,
+        salesOrderLineId: line.salesOrderLineId,
+        deliveryLineId: line.deliveryLineId,
+        lineNumber: line.lineNumber,
+        productId: line.productId,
+        variantId: line.variantId,
+        uomId: line.uomId,
+        binId: line.binId,
+        returnQty: line.returnQty,
+        unitPrice: line.unitPrice,
+        lineTotal: line.lineTotal,
+        batchNumber: line.batchNumber,
+        serialNumbers: line.serialNumbers,
+        reason: line.reason
+      });
+    }
+
+    await repo.insertDocumentEvent(client, {
+      organizationId: orgId,
+      documentType: 'SALES_RETURN',
+      documentId: createdReturn.id,
+      documentNumber: returnNumber,
+      eventType: 'RETURN_CREATED',
+      toStatus: 'PENDING_APPROVAL',
+      actorUserId: tenantContext.userId || null,
+      summary: `Created sales return ${returnNumber} awaiting SoD approval`
+    });
+
+    const fresh = await repo.findSalesReturnById(client, orgId, createdReturn.id);
+    const freshLines = await repo.listSalesReturnLines(client, orgId, createdReturn.id);
+    const serialized = domain.serializeSalesReturn(fresh, freshLines);
+
+    await emitSalesAuditAndOutbox(client, tenantContext, {
+      action: 'SALES_RETURN_CREATED',
+      entityType: 'SALES_RETURN',
+      entityId: createdReturn.id,
+      summary: `Created sales return ${returnNumber} (${plan.totalGrossRefund} ${order.currency_code})`,
+      newState: serialized,
+      outboxEventType: 'sales.return.created',
+      outboxPayload: { salesReturnId: createdReturn.id, salesOrderId: order.id },
+      context
+    });
+
+    return serialized;
+  });
+}
+
+async function decideSalesReturn({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  salesReturnId,
+  payload,
+  context = {}
+}) {
+  return executeWithDeadlockRetry(async () => {
+    const orgId = tenantContext.organizationId;
+    const meta = await withTenantTransaction(pool, tenantContext, (c) =>
+      repo.findSalesReturnById(c, orgId, salesReturnId)
+    );
+    if (!meta) throw new NotFoundError('Sales return was not found.');
+
+    await assertSalesPermission({
+      pool,
+      tenantContext,
+      tenantCache,
+      permissionCode: PERMISSIONS.SALES_RETURN_APPROVE,
+      companyId: meta.company_id,
+      branchId: meta.branch_id,
+      warehouseId: meta.warehouse_id,
+      locationId: meta.location_id
+    });
+
+    return withTenantTransaction(pool, tenantContext, async (client) => {
+      const sr = await repo.findSalesReturnById(client, orgId, salesReturnId, { forUpdate: true });
+      assertOptionalVersionLock(sr.version, payload.expectedVersion, 'sales return');
+
+      if (sr.status !== 'PENDING_APPROVAL') {
+        throw new BusinessRuleError(
+          `Only PENDING_APPROVAL sales returns can be decided (currently ${sr.status}).`
+        );
+      }
+
+      domain.assertMakerCheckerSoD({
+        actionLabel: 'approve or reject',
+        actorUserId: tenantContext.userId,
+        creatorUserId: sr.created_by
+      });
+
+      if (payload.decision === 'REJECT') {
+        await repo.updateSalesReturnPosted(client, {
+          organizationId: orgId,
+          salesReturnId: sr.id,
+          status: 'REJECTED',
+          decisionReason: payload.reason || 'Rejected by approver',
+          actorUserId: tenantContext.userId || null
+        });
+
+        await repo.insertDocumentEvent(client, {
+          organizationId: orgId,
+          documentType: 'SALES_RETURN',
+          documentId: sr.id,
+          documentNumber: sr.return_number,
+          eventType: 'RETURN_REJECTED',
+          fromStatus: sr.status,
+          toStatus: 'REJECTED',
+          actorUserId: tenantContext.userId || null,
+          summary: `Rejected sales return ${sr.return_number}`
+        });
+
+        const rejected = await repo.findSalesReturnById(client, orgId, sr.id);
+        const rLines = await repo.listSalesReturnLines(client, orgId, sr.id);
+        const serialized = domain.serializeSalesReturn(rejected, rLines);
+
+        await emitSalesAuditAndOutbox(client, tenantContext, {
+          action: 'SALES_RETURN_REJECTED',
+          entityType: 'SALES_RETURN',
+          entityId: sr.id,
+          summary: `Rejected sales return ${sr.return_number}`,
+          newState: serialized,
+          context
+        });
+        return serialized;
+      }
+
+      const order = await repo.findSalesOrderById(client, orgId, sr.sales_order_id, {
+        forUpdate: true
+      });
+      const orderLines = await repo.listSalesOrderLines(client, orgId, order.id, {
+        forUpdate: true
+      });
+      const orderLineMap = new Map(orderLines.map((l) => [l.id, l]));
+      const deliveryLines = await repo.listDeliveryLinesForOrder(client, orgId, order.id, {
+        forUpdate: true
+      });
+      const deliveryLinesById = new Map(deliveryLines.map((dl) => [dl.id, dl]));
+      const srLines = await repo.listSalesReturnLines(client, orgId, sr.id);
+
+      const plan = domain.planSalesReturnLines({
+        orderLines,
+        deliveryLinesById,
+        requestedLines: srLines.map((l) => ({
+          salesOrderLineId: l.sales_order_line_id,
+          deliveryLineId: l.delivery_line_id || null,
+          returnQty: l.return_qty,
+          binId: l.bin_id || null,
+          batchNumber: l.batch_number || null,
+          serialNumbers: Array.isArray(l.serial_numbers) ? l.serial_numbers : [],
+          reason: l.reason || null
+        }))
+      });
+
+      const returnedByOrderLine = new Map();
+      const returnedByDelLine = new Map();
+      for (const l of srLines) {
+        returnedByOrderLine.set(
+          l.sales_order_line_id,
+          (returnedByOrderLine.get(l.sales_order_line_id) || toDecimal('0')).plus(
+            toDecimal(l.return_qty)
+          )
+        );
+        if (l.delivery_line_id) {
+          returnedByDelLine.set(
+            l.delivery_line_id,
+            (returnedByDelLine.get(l.delivery_line_id) || toDecimal('0')).plus(
+              toDecimal(l.return_qty)
+            )
+          );
+        }
+      }
+
+      for (const [soLineId, addQty] of returnedByOrderLine.entries()) {
+        const orderLine = orderLineMap.get(soLineId);
+        await repo.updateSalesOrderLineFulfillment(client, {
+          organizationId: orgId,
+          lineId: soLineId,
+          returnedQty: formatQuantity(toDecimal(orderLine.returned_qty || '0').plus(addQty))
+        });
+      }
+
+      const touchedDeliveryIds = new Set();
+      for (const [dLineId, addQty] of returnedByDelLine.entries()) {
+        const dLine = deliveryLinesById.get(dLineId);
+        await repo.updateDeliveryLineReturnedQty(client, {
+          organizationId: orgId,
+          deliveryLineId: dLineId,
+          returnedQty: formatQuantity(toDecimal(dLine.returned_qty || '0').plus(addQty))
+        });
+        touchedDeliveryIds.add(dLine.delivery_id);
+      }
+
+      for (const delId of touchedDeliveryIds) {
+        const delLinesNow = await repo.listDeliveryLines(client, orgId, delId);
+        const fullyReturned = delLinesNow.every((dl) =>
+          toDecimal(dl.returned_qty || '0').gte(toDecimal(dl.delivered_qty || '0'))
+        );
+        await repo.updateDeliveryStatus(client, {
+          organizationId: orgId,
+          deliveryId: delId,
+          status: fullyReturned ? 'RETURNED' : 'PARTIALLY_RETURNED'
+        });
+      }
+
+      let inventoryTxId = null;
+      if (sr.restock_inventory) {
+        const stockRestockLines = [];
+        for (const l of srLines) {
+          const orderLine = orderLineMap.get(l.sales_order_line_id);
+          if (!isStockTrackedProductType(orderLine.product_type)) continue;
+          const prod = await repo.findProductWithTaxById(client, orgId, l.product_id);
+          stockRestockLines.push({
+            productId: l.product_id,
+            variantId: l.variant_id || undefined,
+            uomId: l.uom_id,
+            quantity: l.return_qty,
+            unitCost: prod?.standard_cost || '0.0000',
+            binId: l.bin_id || undefined,
+            batchNumber: l.batch_number || undefined,
+            serialNumbers: Array.isArray(l.serial_numbers) ? l.serial_numbers : []
+          });
+        }
+
+        if (stockRestockLines.length > 0) {
+          if (sr.warehouse_id) {
+            const whRes = await warehouseService.receiveIntoWarehouseInTx(client, {
+              pool,
+              tenantContext,
+              tenantCache,
+              warehouseId: sr.warehouse_id,
+              permissionCode: PERMISSIONS.SALES_RETURN_APPROVE,
+              payload: {
+                referenceType: 'SALES_RETURN',
+                referenceId: sr.id,
+                referenceCode: sr.return_number,
+                reasonCode: 'SALES_RETURN',
+                notes: payload.reason || `Sales return restock ${sr.return_number}`,
+                lines: stockRestockLines
+              },
+              context
+            });
+            inventoryTxId = whRes.transaction?.id || null;
+          } else {
+            const invRes = await inventoryService.postReceiptInTx(client, tenantContext, {
+              payload: {
+                destinationLocationId: sr.location_id,
+                referenceType: 'SALES_RETURN',
+                referenceId: sr.id,
+                referenceCode: sr.return_number,
+                reasonCode: 'SALES_RETURN',
+                notes: payload.reason || `Sales return restock ${sr.return_number}`,
+                lines: stockRestockLines.map((s) => ({
+                  productId: s.productId,
+                  variantId: s.variantId,
+                  uomId: s.uomId,
+                  quantity: s.quantity,
+                  unitCost: s.unitCost,
+                  batchNumber: s.batchNumber,
+                  serialNumbers: s.serialNumbers
+                }))
+              },
+              context
+            });
+            inventoryTxId = invRes.body?.id || invRes.transactionId || null;
+          }
+        }
+      }
+
+      await repo.updateSalesReturnPosted(client, {
+        organizationId: orgId,
+        salesReturnId: sr.id,
+        status: 'POSTED',
+        decisionReason: payload.reason || 'Approved and posted',
+        inventoryTxId,
+        actorUserId: tenantContext.userId || null
+      });
+
+      const postedReturn = await repo.findSalesReturnById(client, orgId, sr.id);
+      const postedLines = await repo.listSalesReturnLines(client, orgId, sr.id);
+
+      const handoffNumber = await repo.allocateSequenceNumber(client, orgId, 'AR_HANDOFF', 'ARH');
+      const creditHandoff = await repo.insertInvoicingHandoff(client, {
+        organizationId: orgId,
+        companyId: order.company_id,
+        branchId: order.branch_id,
+        handoffNumber,
+        handoffType: 'CREDIT_NOTE',
+        salesOrderId: order.id,
+        deliveryId: sr.delivery_id || null,
+        salesReturnId: sr.id,
+        customerId: order.customer_id,
+        currencyCode: order.currency_code,
+        exchangeRate: order.exchange_rate,
+        netAmount: toDecimal(plan.totalNetRefund).eq(0) ? '0.0000' : `-${plan.totalNetRefund}`,
+        taxAmount: toDecimal(plan.totalTaxRefund).eq(0) ? '0.0000' : `-${plan.totalTaxRefund}`,
+        grossAmount: toDecimal(plan.totalGrossRefund).eq(0)
+          ? '0.0000'
+          : `-${plan.totalGrossRefund}`,
+        invoicingPayload: domain.buildCreditNotePayload({
+          order,
+          salesReturn: postedReturn,
+          plan
+        }),
+        status: 'READY_TO_INVOICE'
+      });
+
+      await repo.insertDocumentEvent(client, {
+        organizationId: orgId,
+        documentType: 'SALES_RETURN',
+        documentId: sr.id,
+        documentNumber: sr.return_number,
+        eventType: 'RETURN_POSTED',
+        fromStatus: sr.status,
+        toStatus: 'POSTED',
+        actorUserId: tenantContext.userId || null,
+        summary: `Approved and posted sales return ${sr.return_number}`,
+        metadata: { inventoryTxId, handoffId: creditHandoff.id }
+      });
+
+      await repo.insertDocumentEvent(client, {
+        organizationId: orgId,
+        documentType: 'SALES_ORDER',
+        documentId: order.id,
+        documentNumber: order.order_number,
+        eventType: 'ORDER_RETURN_POSTED',
+        actorUserId: tenantContext.userId || null,
+        summary: `Posted sales return ${sr.return_number} against order ${order.order_number}`,
+        metadata: { salesReturnId: sr.id, inventoryTxId }
+      });
+
+      const serialized = {
+        ...domain.serializeSalesReturn(postedReturn, postedLines),
+        creditHandoff: domain.serializeInvoicingHandoff(creditHandoff)
+      };
+
+      await emitSalesAuditAndOutbox(client, tenantContext, {
+        action: 'SALES_RETURN_POSTED',
+        entityType: 'SALES_RETURN',
+        entityId: sr.id,
+        summary: `Posted sales return ${sr.return_number} (credit ${plan.totalGrossRefund})`,
+        newState: serialized,
+        outboxEventType: 'sales.return.posted',
+        outboxPayload: { salesReturnId: sr.id, salesOrderId: order.id, handoffId: creditHandoff.id },
+        context
+      });
+
+      return serialized;
+    });
+  });
+}
+
+async function listSalesReturns({ pool, tenantContext, tenantCache = null, query = {} }) {
+  await assertSalesPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.SALES_RETURN_VIEW
+  });
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const res = await repo.listSalesReturns(client, tenantContext.organizationId, query);
+    return {
+      ...res,
+      items: res.items.map((row) => domain.serializeSalesReturn(row, []))
+    };
+  });
+}
+
+async function getSalesReturnById({ pool, tenantContext, tenantCache = null, salesReturnId }) {
+  const orgId = tenantContext.organizationId;
+  const data = await withTenantTransaction(pool, tenantContext, async (client) => {
+    const sr = await repo.findSalesReturnById(client, orgId, salesReturnId);
+    if (!sr) return null;
+    const lines = await repo.listSalesReturnLines(client, orgId, sr.id);
+    const events = await repo.listDocumentEvents(client, orgId, 'SALES_RETURN', sr.id);
+    return { sr, lines, events };
+  });
+  if (!data) throw new NotFoundError('Sales return was not found.');
+
+  await assertSalesPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.SALES_RETURN_VIEW,
+    companyId: data.sr.company_id,
+    branchId: data.sr.branch_id,
+    warehouseId: data.sr.warehouse_id,
+    locationId: data.sr.location_id
+  });
+
+  return {
+    ...domain.serializeSalesReturn(data.sr, data.lines),
+    history: data.events.map(domain.serializeDocumentEvent)
+  };
+}
+
 module.exports = {
   isStockTrackedProductType,
   assertOptionalVersionLock,
@@ -1740,5 +2220,9 @@ module.exports = {
   getSalesOrderById,
   createDelivery,
   listDeliveries,
-  getDeliveryById
+  getDeliveryById,
+  createSalesReturn,
+  decideSalesReturn,
+  listSalesReturns,
+  getSalesReturnById
 };
