@@ -142,6 +142,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['purchase.order.view', 'purchase.requisition.view']
   },
   {
+    path: '/suppliers',
+    title: 'Supplier Relationship & Governance',
+    section: 'Operations',
+    description:
+      'Supplier onboarding approvals, credit holds, restricted banking access, catalog pricing, compliance, and live scorecards.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['suppliers.profile.view']
+  },
+  {
     path: '/modules/inventory',
     title: 'Inventory & Stock',
     section: 'Operations',

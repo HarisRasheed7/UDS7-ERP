@@ -110,6 +110,16 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-suppliers-governance',
+        label: 'Suppliers & Scorecards',
+        href: '/suppliers',
+        shortCode: 'SU',
+        description:
+          'Supplier onboarding approvals, credit holds, restricted banking, catalog contracts, and performance KPIs',
+        anyPermissions: [PERMISSIONS.SUPPLIERS_PROFILE_VIEW],
+        requiresOrg: true
+      },
+      {
         id: 'nav-master-data',
         label: 'Master Data Hub',
         href: '/master-data',
