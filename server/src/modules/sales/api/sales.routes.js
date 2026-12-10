@@ -4,10 +4,14 @@ const {
   cancelSalesOrderSchema,
   confirmSalesOrderSchema,
   convertQuotationToOrderSchema,
+  createSalesDeliverySchema,
   createSalesOrderSchema,
   createSalesQuotationSchema,
+  createSalesReturnSchema,
   salesListQuerySchema,
   salesOrderDecisionSchema,
+  salesReturnDecisionSchema,
+  updateSalesHandoffSchema,
   updateSalesOrderSchema,
   updateSalesQuotationStatusSchema,
   uuidParamSchema
@@ -36,6 +40,16 @@ function ensurePool(pool, request) {
     throw new ServiceUnavailableError('Database pool is not configured for sales.');
   }
   return activePool;
+}
+
+function extractIdempotencyKey(request) {
+  const headerVal = request.headers && request.headers['idempotency-key'];
+  if (typeof headerVal === 'string' && headerVal.trim()) {
+    return headerVal.trim();
+  }
+  return request.body && request.body.idempotencyKey
+    ? String(request.body.idempotencyKey).trim()
+    : null;
 }
 
 function extractExpectedVersion(request) {
@@ -309,6 +323,196 @@ async function registerSalesRoutes(fastify, options = {}) {
       });
       reply.header('ETag', formatEtag(cancelled.version));
       return sendSuccess(reply, request, cancelled);
+    }
+  );
+
+  // 3. Deliveries & Fulfillment
+  fastify.post(
+    '/sales/orders/:id/deliveries',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenant,
+        validateRequest({ params: uuidParamSchema, body: createSalesDeliverySchema })
+      ]
+    },
+    async (request, reply) => {
+      const created = await salesService.createDelivery({
+        pool: ensurePool(pool, request),
+        tenantContext: request.tenantContext,
+        tenantCache,
+        salesOrderId: request.params.id,
+        payload: request.body,
+        idempotencyKey: extractIdempotencyKey(request),
+        context: requestMeta(request)
+      });
+      return sendCreated(reply, request, created);
+    }
+  );
+
+  fastify.get(
+    '/sales/deliveries',
+    { preHandler: [requireAuth, requireTenant, validateRequest({ query: salesListQuerySchema })] },
+    async (request, reply) => {
+      const result = await salesService.listDeliveries({
+        pool: ensurePool(pool, request),
+        tenantContext: request.tenantContext,
+        tenantCache,
+        query: request.query
+      });
+      return sendPaginated(reply, request, toPageArgs(result));
+    }
+  );
+
+  fastify.get(
+    '/sales/deliveries/:id',
+    { preHandler: [requireAuth, requireTenant, validateRequest({ params: uuidParamSchema })] },
+    async (request, reply) => {
+      const delivery = await salesService.getDeliveryById({
+        pool: ensurePool(pool, request),
+        tenantContext: request.tenantContext,
+        tenantCache,
+        deliveryId: request.params.id
+      });
+      reply.header('ETag', formatEtag(delivery.version));
+      return sendSuccess(reply, request, delivery);
+    }
+  );
+
+  // 4. Sales Returns
+  fastify.get(
+    '/sales/returns',
+    { preHandler: [requireAuth, requireTenant, validateRequest({ query: salesListQuerySchema })] },
+    async (request, reply) => {
+      const result = await salesService.listSalesReturns({
+        pool: ensurePool(pool, request),
+        tenantContext: request.tenantContext,
+        tenantCache,
+        query: request.query
+      });
+      return sendPaginated(reply, request, toPageArgs(result));
+    }
+  );
+
+  fastify.post(
+    '/sales/returns',
+    { preHandler: [requireAuth, requireTenant, validateRequest({ body: createSalesReturnSchema })] },
+    async (request, reply) => {
+      const created = await salesService.createSalesReturn({
+        pool: ensurePool(pool, request),
+        tenantContext: request.tenantContext,
+        tenantCache,
+        payload: request.body,
+        context: requestMeta(request)
+      });
+      reply.header('ETag', formatEtag(created.version));
+      return sendCreated(reply, request, created);
+    }
+  );
+
+  fastify.get(
+    '/sales/returns/:id',
+    { preHandler: [requireAuth, requireTenant, validateRequest({ params: uuidParamSchema })] },
+    async (request, reply) => {
+      const ret = await salesService.getSalesReturnById({
+        pool: ensurePool(pool, request),
+        tenantContext: request.tenantContext,
+        tenantCache,
+        salesReturnId: request.params.id
+      });
+      reply.header('ETag', formatEtag(ret.version));
+      return sendSuccess(reply, request, ret);
+    }
+  );
+
+  fastify.post(
+    '/sales/returns/:id/decision',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenant,
+        validateRequest({ params: uuidParamSchema, body: salesReturnDecisionSchema })
+      ]
+    },
+    async (request, reply) => {
+      const updated = await salesService.decideSalesReturn({
+        pool: ensurePool(pool, request),
+        tenantContext: request.tenantContext,
+        tenantCache,
+        salesReturnId: request.params.id,
+        payload: {
+          ...request.body,
+          expectedVersion: extractExpectedVersion(request)
+        },
+        context: requestMeta(request)
+      });
+      reply.header('ETag', formatEtag(updated.version));
+      return sendSuccess(reply, request, updated);
+    }
+  );
+
+  // 5. AR Invoicing Handoffs & Customer Sales History
+  fastify.get(
+    '/sales/invoicing-handoffs',
+    { preHandler: [requireAuth, requireTenant, validateRequest({ query: salesListQuerySchema })] },
+    async (request, reply) => {
+      const result = await salesService.listInvoicingHandoffs({
+        pool: ensurePool(pool, request),
+        tenantContext: request.tenantContext,
+        tenantCache,
+        query: request.query
+      });
+      return sendPaginated(reply, request, toPageArgs(result));
+    }
+  );
+
+  fastify.get(
+    '/sales/invoicing-handoffs/:id',
+    { preHandler: [requireAuth, requireTenant, validateRequest({ params: uuidParamSchema })] },
+    async (request, reply) => {
+      const handoff = await salesService.getInvoicingHandoffById({
+        pool: ensurePool(pool, request),
+        tenantContext: request.tenantContext,
+        tenantCache,
+        handoffId: request.params.id
+      });
+      return sendSuccess(reply, request, handoff);
+    }
+  );
+
+  fastify.post(
+    '/sales/invoicing-handoffs/:id/status',
+    {
+      preHandler: [
+        requireAuth,
+        requireTenant,
+        validateRequest({ params: uuidParamSchema, body: updateSalesHandoffSchema })
+      ]
+    },
+    async (request, reply) => {
+      const updated = await salesService.updateInvoicingHandoffStatus({
+        pool: ensurePool(pool, request),
+        tenantContext: request.tenantContext,
+        tenantCache,
+        handoffId: request.params.id,
+        payload: request.body,
+        context: requestMeta(request)
+      });
+      return sendSuccess(reply, request, updated);
+    }
+  );
+
+  fastify.get(
+    '/sales/customers/:id/history',
+    { preHandler: [requireAuth, requireTenant, validateRequest({ params: uuidParamSchema })] },
+    async (request, reply) => {
+      const history = await salesService.getCustomerSalesHistory({
+        pool: ensurePool(pool, request),
+        tenantContext: request.tenantContext,
+        tenantCache,
+        customerId: request.params.id
+      });
+      return sendSuccess(reply, request, history);
     }
   );
 }
