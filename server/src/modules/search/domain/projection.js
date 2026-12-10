@@ -413,6 +413,16 @@ function buildCommandCenterCatalog() {
       href: '/purchasing',
       sectionLabel: 'Quick Create',
       requiredPermission: PERMISSIONS.PURCHASE_ORDER_CREATE
+    },
+    {
+      id: 'action-open-suppliers',
+      kind: 'NAVIGATION',
+      label: 'Open Supplier Governance & Scorecards',
+      description:
+        'Manage supplier onboarding approvals, restricted banking, credit holds, catalog pricing, compliance, and KPIs',
+      href: '/suppliers',
+      sectionLabel: 'Operations',
+      requiredPermission: PERMISSIONS.SUPPLIERS_PROFILE_VIEW
     }
   ];
 }

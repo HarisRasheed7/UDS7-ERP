@@ -1685,6 +1685,74 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Paginated AP handoff contracts' } }
         }
+      },
+      '/suppliers': {
+        get: {
+          summary: 'List unified supplier profiles with onboarding, risk, and credit hold state',
+          tags: ['Supplier Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated supplier governance profiles' } }
+        }
+      },
+      '/suppliers/duplicate-check': {
+        post: {
+          summary: 'Detect duplicate supplier code, name, tax ID, email, IBAN, or bank accounts',
+          tags: ['Supplier Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Duplicate supplier candidate evaluation' } }
+        }
+      },
+      '/suppliers/{id}': {
+        get: {
+          summary:
+            'Inspect unified supplier detail, contacts, addresses, catalog terms, compliance docs, KPIs, and immutable history (financial fields gated)',
+          tags: ['Supplier Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Supplier relationship 360 profile' } }
+        }
+      },
+      '/suppliers/{id}/governance': {
+        put: {
+          summary:
+            'Update supplier risk tier, credit hold/limit, or restricted bank/tax settlement details',
+          tags: ['Supplier Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Supplier governance profile updated cleanly' } }
+        }
+      },
+      '/suppliers/{id}/decision': {
+        post: {
+          summary:
+            'Approve, reject, suspend, or reactivate supplier onboarding (enforces SoD maker-checker)',
+          tags: ['Supplier Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Supplier lifecycle decision recorded cleanly' } }
+        }
+      },
+      '/suppliers/{id}/catalog-items': {
+        put: {
+          summary: 'Upsert supplier-specific SKU contract price, MOQ, and lead time',
+          tags: ['Supplier Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Supplier catalog term saved cleanly' } }
+        }
+      },
+      '/suppliers/{id}/compliance-documents': {
+        post: {
+          summary: 'Register supplier compliance certificate, tax doc, SLA, or insurance record',
+          tags: ['Supplier Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Compliance document recorded cleanly' } }
+        }
+      },
+      '/suppliers/{id}/performance': {
+        get: {
+          summary:
+            'Retrieve live supplier delivery/quality/return KPIs aggregated from Purchasing & GRN plus scorecards',
+          tags: ['Supplier Management'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Live supplier KPI report and scorecards' } }
+        }
       }
     }
   };
