@@ -13,3 +13,4 @@ export * as jobService from './jobService';
 export * as searchService from './searchService';
 export * as inventoryService from './inventoryService';
 export * as warehouseService from './warehouseService';
+export * as purchasingService from './purchasingService';
