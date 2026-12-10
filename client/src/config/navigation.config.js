@@ -120,6 +120,16 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-sales',
+        label: 'Sales & Fulfillment',
+        href: '/sales',
+        shortCode: 'SO',
+        description:
+          'Quotations, sales orders, discount approvals, stock reservations, deliveries, returns, and AR handoffs',
+        anyPermissions: [PERMISSIONS.SALES_ORDER_VIEW, PERMISSIONS.SALES_QUOTATION_VIEW],
+        requiresOrg: true
+      },
+      {
         id: 'nav-master-data',
         label: 'Master Data Hub',
         href: '/master-data',

@@ -26,7 +26,8 @@ const SEGMENT_LABELS = Object.freeze({
   inventory: 'Inventory & Stock',
   warehouses: 'Warehouse & Location Management',
   purchasing: 'Purchasing & Procurement',
-  procurement: 'Purchasing & Orders'
+  procurement: 'Purchasing & Orders',
+  sales: 'Sales & Fulfillment'
 });
 
 /**

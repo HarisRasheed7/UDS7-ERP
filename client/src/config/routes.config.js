@@ -152,6 +152,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['suppliers.profile.view']
   },
   {
+    path: '/sales',
+    title: 'Sales Order & Fulfillment Management',
+    section: 'Operations',
+    description:
+      'Quotations, sales orders, discount approvals, inventory reservations, partial/full deliveries, sales returns, and AR handoffs.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['sales.order.view', 'sales.quotation.view']
+  },
+  {
     path: '/modules/inventory',
     title: 'Inventory & Stock',
     section: 'Operations',
