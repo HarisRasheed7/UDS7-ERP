@@ -346,7 +346,11 @@ async function registerSalesRoutes(fastify, options = {}) {
         idempotencyKey: extractIdempotencyKey(request),
         context: requestMeta(request)
       });
-      return sendCreated(reply, request, created);
+      const body = created.body || created;
+      if (body.version) {
+        reply.header('ETag', formatEtag(body.version));
+      }
+      return sendCreated(reply, request, body);
     }
   );
 
