@@ -683,6 +683,522 @@ async function listSalesOrders(client, organizationId, query = {}) {
   return { total: countRows[0]?.total || 0, limit, offset, items: rows };
 }
 
+async function insertDelivery(client, d) {
+  const { rows } = await client.query(
+    `INSERT INTO sales_deliveries (
+       organization_id, company_id, branch_id, sales_order_id, customer_id,
+       warehouse_id, location_id, delivery_number, delivery_date,
+       carrier_name, tracking_reference, status, inventory_tx_id, idempotency_key,
+       total_delivered_amount, total_tax_amount, notes, dispatched_by
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+     RETURNING *`,
+    [
+      d.organizationId,
+      d.companyId || null,
+      d.branchId || null,
+      d.salesOrderId,
+      d.customerId,
+      d.warehouseId || null,
+      d.locationId,
+      d.deliveryNumber,
+      d.deliveryDate,
+      d.carrierName || null,
+      d.trackingReference || null,
+      d.status || 'DISPATCHED',
+      d.inventoryTxId || null,
+      d.idempotencyKey || null,
+      d.totalDeliveredAmount,
+      d.totalTaxAmount,
+      d.notes || null,
+      d.dispatchedBy || null
+    ]
+  );
+  return rows[0];
+}
+
+async function insertDeliveryLine(client, l) {
+  const { rows } = await client.query(
+    `INSERT INTO sales_delivery_lines (
+       organization_id, delivery_id, sales_order_line_id, line_number,
+       product_id, variant_id, uom_id, bin_id, delivered_qty, returned_qty,
+       unit_price, line_total, batch_number, serial_numbers
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10,$11,$12,$13::jsonb)
+     RETURNING *`,
+    [
+      l.organizationId,
+      l.deliveryId,
+      l.salesOrderLineId,
+      l.lineNumber,
+      l.productId,
+      l.variantId || null,
+      l.uomId,
+      l.binId || null,
+      l.deliveredQty,
+      l.unitPrice,
+      l.lineTotal,
+      l.batchNumber || null,
+      JSON.stringify(l.serialNumbers || [])
+    ]
+  );
+  return rows[0];
+}
+
+async function findDeliveryById(client, organizationId, deliveryId, { forUpdate = false } = {}) {
+  const lockClause = forUpdate ? ' FOR UPDATE OF sd' : '';
+  const { rows } = await client.query(
+    `SELECT sd.*,
+            so.order_number,
+            c.customer_code, c.name AS customer_name
+     FROM sales_deliveries sd
+     LEFT JOIN sales_orders so
+       ON so.organization_id = sd.organization_id AND so.id = sd.sales_order_id
+     LEFT JOIN customers c
+       ON c.organization_id = sd.organization_id AND c.id = sd.customer_id
+     WHERE sd.organization_id = $1 AND sd.id = $2${lockClause}`,
+    [organizationId, deliveryId]
+  );
+  return rows[0] || null;
+}
+
+async function listDeliveriesByOrder(client, organizationId, salesOrderId) {
+  const { rows } = await client.query(
+    `SELECT sd.*, so.order_number, c.customer_code, c.name AS customer_name
+     FROM sales_deliveries sd
+     LEFT JOIN sales_orders so
+       ON so.organization_id = sd.organization_id AND so.id = sd.sales_order_id
+     LEFT JOIN customers c
+       ON c.organization_id = sd.organization_id AND c.id = sd.customer_id
+     WHERE sd.organization_id = $1 AND sd.sales_order_id = $2
+     ORDER BY sd.delivery_date DESC, sd.created_at DESC`,
+    [organizationId, salesOrderId]
+  );
+  return rows;
+}
+
+async function listDeliveryLines(client, organizationId, deliveryId, { forUpdate = false } = {}) {
+  const lockClause = forUpdate ? ' FOR UPDATE OF sdl' : '';
+  const { rows } = await client.query(
+    `SELECT sdl.*,
+            p.sku AS product_sku, p.name AS product_name,
+            u.code AS uom_code
+     FROM sales_delivery_lines sdl
+     LEFT JOIN products p
+       ON p.organization_id = sdl.organization_id AND p.id = sdl.product_id
+     LEFT JOIN units_of_measure u
+       ON u.organization_id = sdl.organization_id AND u.id = sdl.uom_id
+     WHERE sdl.organization_id = $1 AND sdl.delivery_id = $2
+     ORDER BY sdl.line_number ASC${lockClause}`,
+    [organizationId, deliveryId]
+  );
+  return rows;
+}
+
+async function listDeliveryLinesForOrder(
+  client,
+  organizationId,
+  salesOrderId,
+  { forUpdate = false } = {}
+) {
+  const lockClause = forUpdate ? ' FOR UPDATE OF sdl' : '';
+  const { rows } = await client.query(
+    `SELECT sdl.*
+     FROM sales_delivery_lines sdl
+     INNER JOIN sales_deliveries sd
+       ON sd.organization_id = sdl.organization_id AND sd.id = sdl.delivery_id
+     WHERE sdl.organization_id = $1 AND sd.sales_order_id = $2${lockClause}`,
+    [organizationId, salesOrderId]
+  );
+  return rows;
+}
+
+async function updateDeliveryLineReturnedQty(client, { organizationId, deliveryLineId, returnedQty }) {
+  const { rows } = await client.query(
+    `UPDATE sales_delivery_lines
+     SET returned_qty = $3
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [organizationId, deliveryLineId, returnedQty]
+  );
+  return rows[0] || null;
+}
+
+async function updateDeliveryStatus(client, { organizationId, deliveryId, status }) {
+  const { rows } = await client.query(
+    `UPDATE sales_deliveries
+     SET status = $3, version = version + 1
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [organizationId, deliveryId, status]
+  );
+  return rows[0] || null;
+}
+
+async function listDeliveries(client, organizationId, query = {}) {
+  const { limit, offset } = buildLimitOffset(query);
+  const params = [organizationId];
+  const conditions = ['sd.organization_id = $1'];
+
+  if (query.status) {
+    params.push(query.status);
+    conditions.push(`sd.status = $${params.length}`);
+  }
+  if (query.customerId) {
+    params.push(query.customerId);
+    conditions.push(`sd.customer_id = $${params.length}`);
+  }
+  if (query.search) {
+    params.push(`%${query.search}%`);
+    conditions.push(
+      `(sd.delivery_number ILIKE $${params.length} OR so.order_number ILIKE $${params.length} OR c.name ILIKE $${params.length})`
+    );
+  }
+
+  const whereClause = conditions.join(' AND ');
+  const { rows: countRows } = await client.query(
+    `SELECT COUNT(*)::INTEGER AS total
+     FROM sales_deliveries sd
+     LEFT JOIN sales_orders so
+       ON so.organization_id = sd.organization_id AND so.id = sd.sales_order_id
+     LEFT JOIN customers c
+       ON c.organization_id = sd.organization_id AND c.id = sd.customer_id
+     WHERE ${whereClause}`,
+    params
+  );
+
+  params.push(limit, offset);
+  const { rows } = await client.query(
+    `SELECT sd.*, so.order_number, c.customer_code, c.name AS customer_name
+     FROM sales_deliveries sd
+     LEFT JOIN sales_orders so
+       ON so.organization_id = sd.organization_id AND so.id = sd.sales_order_id
+     LEFT JOIN customers c
+       ON c.organization_id = sd.organization_id AND c.id = sd.customer_id
+     WHERE ${whereClause}
+     ORDER BY sd.delivery_date DESC, sd.created_at DESC
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
+  );
+  return { total: countRows[0]?.total || 0, limit, offset, items: rows };
+}
+
+async function insertSalesReturn(client, r) {
+  const { rows } = await client.query(
+    `INSERT INTO sales_returns (
+       organization_id, company_id, branch_id, sales_order_id, delivery_id,
+       customer_id, warehouse_id, location_id, return_number, return_date,
+       return_reason, restock_inventory, status, total_refund_amount, created_by
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+     RETURNING *`,
+    [
+      r.organizationId,
+      r.companyId || null,
+      r.branchId || null,
+      r.salesOrderId,
+      r.deliveryId || null,
+      r.customerId,
+      r.warehouseId || null,
+      r.locationId,
+      r.returnNumber,
+      r.returnDate,
+      r.returnReason,
+      Boolean(r.restockInventory),
+      r.status || 'PENDING_APPROVAL',
+      r.totalRefundAmount,
+      r.createdBy || null
+    ]
+  );
+  return rows[0];
+}
+
+async function insertSalesReturnLine(client, l) {
+  const { rows } = await client.query(
+    `INSERT INTO sales_return_lines (
+       organization_id, sales_return_id, sales_order_line_id, delivery_line_id,
+       line_number, product_id, variant_id, uom_id, bin_id, return_qty,
+       unit_price, line_total, batch_number, serial_numbers, reason
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15)
+     RETURNING *`,
+    [
+      l.organizationId,
+      l.salesReturnId,
+      l.salesOrderLineId,
+      l.deliveryLineId || null,
+      l.lineNumber,
+      l.productId,
+      l.variantId || null,
+      l.uomId,
+      l.binId || null,
+      l.returnQty,
+      l.unitPrice,
+      l.lineTotal,
+      l.batchNumber || null,
+      JSON.stringify(l.serialNumbers || []),
+      l.reason || null
+    ]
+  );
+  return rows[0];
+}
+
+async function findSalesReturnById(client, organizationId, salesReturnId, { forUpdate = false } = {}) {
+  const lockClause = forUpdate ? ' FOR UPDATE OF sr' : '';
+  const { rows } = await client.query(
+    `SELECT sr.*,
+            so.order_number,
+            c.customer_code, c.name AS customer_name
+     FROM sales_returns sr
+     LEFT JOIN sales_orders so
+       ON so.organization_id = sr.organization_id AND so.id = sr.sales_order_id
+     LEFT JOIN customers c
+       ON c.organization_id = sr.organization_id AND c.id = sr.customer_id
+     WHERE sr.organization_id = $1 AND sr.id = $2${lockClause}`,
+    [organizationId, salesReturnId]
+  );
+  return rows[0] || null;
+}
+
+async function listSalesReturnLines(client, organizationId, salesReturnId) {
+  const { rows } = await client.query(
+    `SELECT srl.*,
+            p.sku AS product_sku, p.name AS product_name,
+            u.code AS uom_code
+     FROM sales_return_lines srl
+     LEFT JOIN products p
+       ON p.organization_id = srl.organization_id AND p.id = srl.product_id
+     LEFT JOIN units_of_measure u
+       ON u.organization_id = srl.organization_id AND u.id = srl.uom_id
+     WHERE srl.organization_id = $1 AND srl.sales_return_id = $2
+     ORDER BY srl.line_number ASC`,
+    [organizationId, salesReturnId]
+  );
+  return rows;
+}
+
+async function updateSalesReturnPosted(
+  client,
+  { organizationId, salesReturnId, status, decisionReason = null, inventoryTxId = null, actorUserId }
+) {
+  const { rows } = await client.query(
+    `UPDATE sales_returns
+     SET status = $3,
+         decision_reason = COALESCE($4, decision_reason),
+         inventory_tx_id = COALESCE($5, inventory_tx_id),
+         approved_by = CASE WHEN $3 IN ('POSTED', 'APPROVED', 'REJECTED') THEN $6 ELSE approved_by END,
+         approved_at = CASE WHEN $3 IN ('POSTED', 'APPROVED', 'REJECTED') THEN NOW() ELSE approved_at END,
+         posted_by = CASE WHEN $3 = 'POSTED' THEN $6 ELSE posted_by END,
+         posted_at = CASE WHEN $3 = 'POSTED' THEN NOW() ELSE posted_at END,
+         version = version + 1
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [organizationId, salesReturnId, status, decisionReason, inventoryTxId, actorUserId || null]
+  );
+  return rows[0] || null;
+}
+
+async function listSalesReturns(client, organizationId, query = {}) {
+  const { limit, offset } = buildLimitOffset(query);
+  const params = [organizationId];
+  const conditions = ['sr.organization_id = $1'];
+
+  if (query.status) {
+    params.push(query.status);
+    conditions.push(`sr.status = $${params.length}`);
+  }
+  if (query.customerId) {
+    params.push(query.customerId);
+    conditions.push(`sr.customer_id = $${params.length}`);
+  }
+  if (query.search) {
+    params.push(`%${query.search}%`);
+    conditions.push(
+      `(sr.return_number ILIKE $${params.length} OR so.order_number ILIKE $${params.length} OR c.name ILIKE $${params.length})`
+    );
+  }
+
+  const whereClause = conditions.join(' AND ');
+  const { rows: countRows } = await client.query(
+    `SELECT COUNT(*)::INTEGER AS total
+     FROM sales_returns sr
+     LEFT JOIN sales_orders so
+       ON so.organization_id = sr.organization_id AND so.id = sr.sales_order_id
+     LEFT JOIN customers c
+       ON c.organization_id = sr.organization_id AND c.id = sr.customer_id
+     WHERE ${whereClause}`,
+    params
+  );
+
+  params.push(limit, offset);
+  const { rows } = await client.query(
+    `SELECT sr.*, so.order_number, c.customer_code, c.name AS customer_name
+     FROM sales_returns sr
+     LEFT JOIN sales_orders so
+       ON so.organization_id = sr.organization_id AND so.id = sr.sales_order_id
+     LEFT JOIN customers c
+       ON c.organization_id = sr.organization_id AND c.id = sr.customer_id
+     WHERE ${whereClause}
+     ORDER BY sr.return_date DESC, sr.created_at DESC
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
+  );
+  return { total: countRows[0]?.total || 0, limit, offset, items: rows };
+}
+
+async function insertInvoicingHandoff(client, h) {
+  const { rows } = await client.query(
+    `INSERT INTO sales_invoicing_handoffs (
+       organization_id, company_id, branch_id, handoff_number, handoff_type,
+       sales_order_id, delivery_id, sales_return_id, customer_id,
+       currency_code, exchange_rate, net_amount, tax_amount, gross_amount,
+       invoicing_payload, status
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16)
+     RETURNING *`,
+    [
+      h.organizationId,
+      h.companyId || null,
+      h.branchId || null,
+      h.handoffNumber,
+      h.handoffType,
+      h.salesOrderId,
+      h.deliveryId || null,
+      h.salesReturnId || null,
+      h.customerId,
+      h.currencyCode || 'USD',
+      h.exchangeRate || 1,
+      h.netAmount,
+      h.taxAmount,
+      h.grossAmount,
+      JSON.stringify(h.invoicingPayload || {}),
+      h.status || 'READY_TO_INVOICE'
+    ]
+  );
+  return rows[0];
+}
+
+async function findInvoicingHandoffById(
+  client,
+  organizationId,
+  handoffId,
+  { forUpdate = false } = {}
+) {
+  const lockClause = forUpdate ? ' FOR UPDATE OF sh' : '';
+  const { rows } = await client.query(
+    `SELECT sh.*, so.order_number, c.customer_code, c.name AS customer_name
+     FROM sales_invoicing_handoffs sh
+     LEFT JOIN sales_orders so
+       ON so.organization_id = sh.organization_id AND so.id = sh.sales_order_id
+     LEFT JOIN customers c
+       ON c.organization_id = sh.organization_id AND c.id = sh.customer_id
+     WHERE sh.organization_id = $1 AND sh.id = $2${lockClause}`,
+    [organizationId, handoffId]
+  );
+  return rows[0] || null;
+}
+
+async function updateInvoicingHandoffStatus(
+  client,
+  { organizationId, handoffId, status, arInvoiceReference = null }
+) {
+  const { rows } = await client.query(
+    `UPDATE sales_invoicing_handoffs
+     SET status = $3,
+         ar_invoice_reference = COALESCE($4, ar_invoice_reference),
+         invoiced_at = CASE WHEN $3 IN ('INVOICED', 'POSTED_TO_AR') THEN COALESCE(invoiced_at, NOW()) ELSE invoiced_at END
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [organizationId, handoffId, status, arInvoiceReference]
+  );
+  return rows[0] || null;
+}
+
+async function listInvoicingHandoffs(client, organizationId, query = {}) {
+  const { limit, offset } = buildLimitOffset(query);
+  const params = [organizationId];
+  const conditions = ['sh.organization_id = $1'];
+
+  if (query.status) {
+    params.push(query.status);
+    conditions.push(`sh.status = $${params.length}`);
+  }
+  if (query.customerId) {
+    params.push(query.customerId);
+    conditions.push(`sh.customer_id = $${params.length}`);
+  }
+  if (query.search) {
+    params.push(`%${query.search}%`);
+    conditions.push(
+      `(sh.handoff_number ILIKE $${params.length} OR so.order_number ILIKE $${params.length} OR c.name ILIKE $${params.length})`
+    );
+  }
+
+  const whereClause = conditions.join(' AND ');
+  const { rows: countRows } = await client.query(
+    `SELECT COUNT(*)::INTEGER AS total
+     FROM sales_invoicing_handoffs sh
+     LEFT JOIN sales_orders so
+       ON so.organization_id = sh.organization_id AND so.id = sh.sales_order_id
+     LEFT JOIN customers c
+       ON c.organization_id = sh.organization_id AND c.id = sh.customer_id
+     WHERE ${whereClause}`,
+    params
+  );
+
+  params.push(limit, offset);
+  const { rows } = await client.query(
+    `SELECT sh.*, so.order_number, c.customer_code, c.name AS customer_name
+     FROM sales_invoicing_handoffs sh
+     LEFT JOIN sales_orders so
+       ON so.organization_id = sh.organization_id AND so.id = sh.sales_order_id
+     LEFT JOIN customers c
+       ON c.organization_id = sh.organization_id AND c.id = sh.customer_id
+     WHERE ${whereClause}
+     ORDER BY sh.created_at DESC
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
+  );
+  return { total: countRows[0]?.total || 0, limit, offset, items: rows };
+}
+
+async function getCustomerSalesSummary(client, organizationId, customerId) {
+  const { rows: statsRows } = await client.query(
+    `SELECT
+       COUNT(*)::INTEGER AS total_orders,
+       COALESCE(SUM(CASE WHEN status NOT IN ('CANCELLED', 'REJECTED') THEN total_amount ELSE 0 END), 0)::NUMERIC(20, 4) AS lifetime_order_value,
+       COALESCE(SUM(CASE WHEN status IN ('CONFIRMED', 'PARTIALLY_FULFILLED') THEN total_amount ELSE 0 END), 0)::NUMERIC(20, 4) AS active_order_value,
+       MAX(order_date) AS last_order_date
+     FROM sales_orders
+     WHERE organization_id = $1 AND customer_id = $2`,
+    [organizationId, customerId]
+  );
+
+  const { rows: quoteStats } = await client.query(
+    `SELECT COUNT(*)::INTEGER AS total_quotations
+     FROM sales_quotations
+     WHERE organization_id = $1 AND customer_id = $2`,
+    [organizationId, customerId]
+  );
+
+  const { rows: returnStats } = await client.query(
+    `SELECT
+       COUNT(*)::INTEGER AS total_returns,
+       COALESCE(SUM(CASE WHEN status = 'POSTED' THEN total_refund_amount ELSE 0 END), 0)::NUMERIC(20, 4) AS total_refunded_amount
+     FROM sales_returns
+     WHERE organization_id = $1 AND customer_id = $2`,
+    [organizationId, customerId]
+  );
+
+  const openExposure = await computeCustomerOpenOrderExposure(client, organizationId, customerId);
+
+  return {
+    totalOrders: statsRows[0]?.total_orders || 0,
+    totalQuotations: quoteStats[0]?.total_quotations || 0,
+    totalReturns: returnStats[0]?.total_returns || 0,
+    lifetimeOrderValue: statsRows[0]?.lifetime_order_value || '0.0000',
+    activeOrderValue: statsRows[0]?.active_order_value || '0.0000',
+    openOrderExposure: openExposure,
+    totalRefundedAmount: returnStats[0]?.total_refunded_amount || '0.0000',
+    lastOrderDate: statsRows[0]?.last_order_date || null
+  };
+}
+
 module.exports = {
   buildLimitOffset,
   allocateSequenceNumber,
@@ -712,5 +1228,25 @@ module.exports = {
   updateSalesOrderStatus,
   updateSalesOrderLineReservation,
   updateSalesOrderLineFulfillment,
-  listSalesOrders
+  listSalesOrders,
+  insertDelivery,
+  insertDeliveryLine,
+  findDeliveryById,
+  listDeliveriesByOrder,
+  listDeliveryLines,
+  listDeliveryLinesForOrder,
+  updateDeliveryLineReturnedQty,
+  updateDeliveryStatus,
+  listDeliveries,
+  insertSalesReturn,
+  insertSalesReturnLine,
+  findSalesReturnById,
+  listSalesReturnLines,
+  updateSalesReturnPosted,
+  listSalesReturns,
+  insertInvoicingHandoff,
+  findInvoicingHandoffById,
+  updateInvoicingHandoffStatus,
+  listInvoicingHandoffs,
+  getCustomerSalesSummary
 };
