@@ -207,7 +207,9 @@ async function resolveSourceWarehouseAndLocation(
     const explicitLoc = await repo.findLocationById(client, orgId, sourceLocationId);
     if (!explicitLoc) throw new NotFoundError('Source location was not found.');
     if (explicitLoc.status !== 'ACTIVE') {
-      throw new BusinessRuleError(`Source location "${explicitLoc.code}" is ${explicitLoc.status}.`);
+      throw new BusinessRuleError(
+        `Source location "${explicitLoc.code}" is ${explicitLoc.status}.`
+      );
     }
     if (warehouse && warehouse.location_id !== explicitLoc.id) {
       throw new BusinessRuleError(
@@ -302,13 +304,7 @@ async function resolveAndPriceLines(
 // 1. Sales Quotations Lifecycle
 // ---------------------------------------------------------------------------
 
-async function createQuotation({
-  pool,
-  tenantContext,
-  tenantCache = null,
-  payload,
-  context = {}
-}) {
+async function createQuotation({ pool, tenantContext, tenantCache = null, payload, context = {} }) {
   const orgId = tenantContext.organizationId;
   const meta = await withTenantTransaction(pool, tenantContext, async (c) => ({
     src: await resolveSourceWarehouseAndLocation(c, orgId, {
@@ -546,15 +542,7 @@ async function updateQuotationStatus({
 async function createSalesOrderInTx(
   client,
   tenantContext,
-  {
-    customer,
-    src,
-    payload,
-    computedLines,
-    totals,
-    quotationId = null,
-    context = {}
-  }
+  { customer, src, payload, computedLines, totals, quotationId = null, context = {} }
 ) {
   const orgId = tenantContext.organizationId;
   const orderNumber = await repo.allocateSequenceNumber(client, orgId, 'SALES_ORDER', 'SO');
@@ -891,9 +879,7 @@ async function updateSalesOrder({
           ? payload.sourceWarehouseId
           : order.source_warehouse_id,
       sourceLocationId:
-        payload.sourceLocationId !== undefined
-          ? payload.sourceLocationId
-          : order.source_location_id
+        payload.sourceLocationId !== undefined ? payload.sourceLocationId : order.source_location_id
     });
 
     let computedLines = null;
@@ -1091,7 +1077,9 @@ async function confirmSalesOrderInTx(
     );
   }
 
-  const customer = await repo.findCustomerById(client, orgId, order.customer_id, { forUpdate: true });
+  const customer = await repo.findCustomerById(client, orgId, order.customer_id, {
+    forUpdate: true
+  });
   const openOrderExposureAmount = await repo.computeCustomerOpenOrderExposure(
     client,
     orgId,
@@ -1124,7 +1112,8 @@ async function confirmSalesOrderInTx(
         referenceType: 'SALES_ORDER',
         referenceId: order.id,
         referenceCode: order.order_number,
-        notes: payload.notes || `Reserved for Sales Order ${order.order_number} line ${line.line_number}`
+        notes:
+          payload.notes || `Reserved for Sales Order ${order.order_number} line ${line.line_number}`
       },
       context
     });
@@ -1239,7 +1228,9 @@ async function cancelSalesOrder({
       const order = await repo.findSalesOrderById(client, orgId, salesOrderId, { forUpdate: true });
       assertOptionalVersionLock(order.version, payload.expectedVersion, 'sales order');
 
-      if (!['DRAFT', 'PENDING_APPROVAL', 'CONFIRMED', 'PARTIALLY_FULFILLED'].includes(order.status)) {
+      if (
+        !['DRAFT', 'PENDING_APPROVAL', 'CONFIRMED', 'PARTIALLY_FULFILLED'].includes(order.status)
+      ) {
         throw new BusinessRuleError(
           `Sales order "${order.order_number}" cannot be cancelled from ${order.status}.`
         );
@@ -1485,7 +1476,9 @@ async function createDelivery({
           }
 
           const stockIssueLines = plan.lines
-            .filter((l) => isStockTrackedProductType(orderLineMap.get(l.salesOrderLineId).product_type))
+            .filter((l) =>
+              isStockTrackedProductType(orderLineMap.get(l.salesOrderLineId).product_type)
+            )
             .map((l) => ({
               productId: l.productId,
               variantId: l.variantId || undefined,
@@ -2144,7 +2137,11 @@ async function decideSalesReturn({
         summary: `Posted sales return ${sr.return_number} (credit ${plan.totalGrossRefund})`,
         newState: serialized,
         outboxEventType: 'sales.return.posted',
-        outboxPayload: { salesReturnId: sr.id, salesOrderId: order.id, handoffId: creditHandoff.id },
+        outboxPayload: {
+          salesReturnId: sr.id,
+          salesOrderId: order.id,
+          handoffId: creditHandoff.id
+        },
         context
       });
 

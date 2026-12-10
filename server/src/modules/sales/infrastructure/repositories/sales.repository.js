@@ -292,7 +292,14 @@ async function listQuotationLines(client, organizationId, quotationId) {
 
 async function updateQuotationStatus(
   client,
-  { organizationId, quotationId, status, convertedOrderId = undefined, notes = undefined, updatedBy }
+  {
+    organizationId,
+    quotationId,
+    status,
+    convertedOrderId = undefined,
+    notes = undefined,
+    updatedBy
+  }
 ) {
   const { rows } = await client.query(
     `UPDATE sales_quotations
@@ -447,7 +454,12 @@ async function deleteSalesOrderLines(client, organizationId, salesOrderId) {
   );
 }
 
-async function findSalesOrderById(client, organizationId, salesOrderId, { forUpdate = false } = {}) {
+async function findSalesOrderById(
+  client,
+  organizationId,
+  salesOrderId,
+  { forUpdate = false } = {}
+) {
   const lockClause = forUpdate ? ' FOR UPDATE OF so' : '';
   const { rows } = await client.query(
     `SELECT so.*,
@@ -464,7 +476,12 @@ async function findSalesOrderById(client, organizationId, salesOrderId, { forUpd
   return rows[0] || null;
 }
 
-async function listSalesOrderLines(client, organizationId, salesOrderId, { forUpdate = false } = {}) {
+async function listSalesOrderLines(
+  client,
+  organizationId,
+  salesOrderId,
+  { forUpdate = false } = {}
+) {
   const lockClause = forUpdate ? ' FOR UPDATE OF sol' : '';
   const { rows } = await client.query(
     `SELECT sol.*,
@@ -811,7 +828,10 @@ async function listDeliveryLinesForOrder(
   return rows;
 }
 
-async function updateDeliveryLineReturnedQty(client, { organizationId, deliveryLineId, returnedQty }) {
+async function updateDeliveryLineReturnedQty(
+  client,
+  { organizationId, deliveryLineId, returnedQty }
+) {
   const { rows } = await client.query(
     `UPDATE sales_delivery_lines
      SET returned_qty = $3
@@ -950,7 +970,12 @@ async function insertSalesReturnLine(client, l) {
   return rows[0];
 }
 
-async function findSalesReturnById(client, organizationId, salesReturnId, { forUpdate = false } = {}) {
+async function findSalesReturnById(
+  client,
+  organizationId,
+  salesReturnId,
+  { forUpdate = false } = {}
+) {
   const lockClause = forUpdate ? ' FOR UPDATE OF sr' : '';
   const { rows } = await client.query(
     `SELECT sr.*,
@@ -986,7 +1011,14 @@ async function listSalesReturnLines(client, organizationId, salesReturnId) {
 
 async function updateSalesReturnPosted(
   client,
-  { organizationId, salesReturnId, status, decisionReason = null, inventoryTxId = null, actorUserId }
+  {
+    organizationId,
+    salesReturnId,
+    status,
+    decisionReason = null,
+    inventoryTxId = null,
+    actorUserId
+  }
 ) {
   const { rows } = await client.query(
     `UPDATE sales_returns

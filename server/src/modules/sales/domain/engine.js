@@ -114,8 +114,7 @@ function assertPriceAndDiscountPermissions({
     throw new AppError({
       statusCode: HTTP_STATUS.FORBIDDEN,
       code: ERROR_CODES.FORBIDDEN,
-      message:
-        'Missing sales.price.override permission to override catalog selling price.'
+      message: 'Missing sales.price.override permission to override catalog selling price.'
     });
   }
 
@@ -158,7 +157,11 @@ function assertCustomerCreditCapacity({
   }
   const limitRaw = customer.credit_limit;
   if (limitRaw === null || limitRaw === undefined) {
-    return { checked: false, creditLimit: null, projectedExposure: formatMoney(candidateOrderAmount) };
+    return {
+      checked: false,
+      creditLimit: null,
+      projectedExposure: formatMoney(candidateOrderAmount)
+    };
   }
 
   const limit = toDecimal(limitRaw);

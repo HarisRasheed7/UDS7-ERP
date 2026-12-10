@@ -94,7 +94,11 @@ async function registerSalesRoutes(fastify, options = {}) {
   fastify.post(
     '/sales/quotations',
     {
-      preHandler: [requireAuth, requireTenant, validateRequest({ body: createSalesQuotationSchema })]
+      preHandler: [
+        requireAuth,
+        requireTenant,
+        validateRequest({ body: createSalesQuotationSchema })
+      ]
     },
     async (request, reply) => {
       const created = await salesService.createQuotation({
@@ -400,7 +404,9 @@ async function registerSalesRoutes(fastify, options = {}) {
 
   fastify.post(
     '/sales/returns',
-    { preHandler: [requireAuth, requireTenant, validateRequest({ body: createSalesReturnSchema })] },
+    {
+      preHandler: [requireAuth, requireTenant, validateRequest({ body: createSalesReturnSchema })]
+    },
     async (request, reply) => {
       const created = await salesService.createSalesReturn({
         pool: ensurePool(pool, request),

@@ -158,26 +158,34 @@ function SalesWorkspaceBody() {
     setLoading(true);
     setErrorBanner(null);
     try {
-      const [qtRes, soRes, delRes, retRes, handoffRes, custRes, prodRes, whRes] = await Promise.all([
-        salesService
-          .listQuotations(tenantContext, { limit: 50, search: searchQuery || undefined })
-          .catch(() => ({ items: [] })),
-        salesService
-          .listSalesOrders(tenantContext, { limit: 50, search: searchQuery || undefined })
-          .catch(() => ({ items: [] })),
-        salesService
-          .listDeliveries(tenantContext, { limit: 50, search: searchQuery || undefined })
-          .catch(() => ({ items: [] })),
-        salesService
-          .listSalesReturns(tenantContext, { limit: 50, search: searchQuery || undefined })
-          .catch(() => ({ items: [] })),
-        salesService
-          .listInvoicingHandoffs(tenantContext, { limit: 50, search: searchQuery || undefined })
-          .catch(() => ({ items: [] })),
-        masterDataService.listCustomers(tenantContext, { pageSize: 100 }).catch(() => ({ customers: [] })),
-        masterDataService.listProducts(tenantContext, { pageSize: 100 }).catch(() => ({ products: [] })),
-        warehouseService.listWarehouses(tenantContext, { pageSize: 50 }).catch(() => ({ items: [] }))
-      ]);
+      const [qtRes, soRes, delRes, retRes, handoffRes, custRes, prodRes, whRes] = await Promise.all(
+        [
+          salesService
+            .listQuotations(tenantContext, { limit: 50, search: searchQuery || undefined })
+            .catch(() => ({ items: [] })),
+          salesService
+            .listSalesOrders(tenantContext, { limit: 50, search: searchQuery || undefined })
+            .catch(() => ({ items: [] })),
+          salesService
+            .listDeliveries(tenantContext, { limit: 50, search: searchQuery || undefined })
+            .catch(() => ({ items: [] })),
+          salesService
+            .listSalesReturns(tenantContext, { limit: 50, search: searchQuery || undefined })
+            .catch(() => ({ items: [] })),
+          salesService
+            .listInvoicingHandoffs(tenantContext, { limit: 50, search: searchQuery || undefined })
+            .catch(() => ({ items: [] })),
+          masterDataService
+            .listCustomers(tenantContext, { pageSize: 100 })
+            .catch(() => ({ customers: [] })),
+          masterDataService
+            .listProducts(tenantContext, { pageSize: 100 })
+            .catch(() => ({ products: [] })),
+          warehouseService
+            .listWarehouses(tenantContext, { pageSize: 50 })
+            .catch(() => ({ items: [] }))
+        ]
+      );
 
       setQuotations(unwrapItems(qtRes));
       setOrders(unwrapItems(soRes));
@@ -268,7 +276,9 @@ function SalesWorkspaceBody() {
         expectedVersion: quotation.version,
         autoConfirm: false
       });
-      notify.success(`Converted ${quotation.quotationNumber} to order ${createdOrder.orderNumber}.`);
+      notify.success(
+        `Converted ${quotation.quotationNumber} to order ${createdOrder.orderNumber}.`
+      );
       setActiveTab('orders');
       await loadWorkspaceData();
     } catch (err) {
@@ -369,7 +379,8 @@ function SalesWorkspaceBody() {
     try {
       await salesService.decideSalesOrderDiscount(tenantContext, order.id, {
         decision,
-        reason: decision === 'APPROVE' ? 'Approved discount in sales workspace' : 'Discount rejected',
+        reason:
+          decision === 'APPROVE' ? 'Approved discount in sales workspace' : 'Discount rejected',
         expectedVersion: order.version
       });
       notify.success(`Order ${order.orderNumber} discount ${decision.toLowerCase()}ed.`);
@@ -405,7 +416,8 @@ function SalesWorkspaceBody() {
       const detail = await salesService.getSalesOrderDetail(tenantContext, order.id);
       setOrderDetail(detail);
       const openLine =
-        (detail.lines || []).find((l) => Number(l.remainingDeliverableQty) > 0) || detail.lines?.[0];
+        (detail.lines || []).find((l) => Number(l.remainingDeliverableQty) > 0) ||
+        detail.lines?.[0];
       if (!openLine) return;
       setDelForm({
         salesOrderId: detail.id,
@@ -539,10 +551,22 @@ function SalesWorkspaceBody() {
   }, [orders, quotations, handoffs, returnsList]);
 
   const quotationColumns = [
-    { key: 'quotationNumber', header: 'Quotation #', render: (row) => <strong>{row.quotationNumber}</strong> },
+    {
+      key: 'quotationNumber',
+      header: 'Quotation #',
+      render: (row) => <strong>{row.quotationNumber}</strong>
+    },
     { key: 'customerName', header: 'Customer', render: (row) => row.customerName || 'Customer' },
-    { key: 'quoteDate', header: 'Quote Date', render: (row) => String(row.quoteDate || '').slice(0, 10) },
-    { key: 'totalAmount', header: 'Total', render: (row) => `${row.totalAmount} ${row.currencyCode}` },
+    {
+      key: 'quoteDate',
+      header: 'Quote Date',
+      render: (row) => String(row.quoteDate || '').slice(0, 10)
+    },
+    {
+      key: 'totalAmount',
+      header: 'Total',
+      render: (row) => `${row.totalAmount} ${row.currencyCode}`
+    },
     {
       key: 'status',
       header: 'Status',
@@ -585,7 +609,11 @@ function SalesWorkspaceBody() {
   const orderColumns = [
     { key: 'orderNumber', header: 'Order #', render: (row) => <strong>{row.orderNumber}</strong> },
     { key: 'customerName', header: 'Customer', render: (row) => row.customerName || 'Customer' },
-    { key: 'orderDate', header: 'Order Date', render: (row) => String(row.orderDate || '').slice(0, 10) },
+    {
+      key: 'orderDate',
+      header: 'Order Date',
+      render: (row) => String(row.orderDate || '').slice(0, 10)
+    },
     {
       key: 'totalAmount',
       header: 'Total',
@@ -640,7 +668,9 @@ function SalesWorkspaceBody() {
               </Button>
             </PermissionGate>
           ) : null}
-          {['DRAFT', 'PENDING_APPROVAL', 'CONFIRMED', 'PARTIALLY_FULFILLED'].includes(row.status) ? (
+          {['DRAFT', 'PENDING_APPROVAL', 'CONFIRMED', 'PARTIALLY_FULFILLED'].includes(
+            row.status
+          ) ? (
             <PermissionGate anyPermissions={[PERMISSIONS.SALES_ORDER_CANCEL]}>
               <Button
                 size="sm"
@@ -658,11 +688,23 @@ function SalesWorkspaceBody() {
   ];
 
   const deliveryColumns = [
-    { key: 'deliveryNumber', header: 'Delivery #', render: (row) => <strong>{row.deliveryNumber}</strong> },
+    {
+      key: 'deliveryNumber',
+      header: 'Delivery #',
+      render: (row) => <strong>{row.deliveryNumber}</strong>
+    },
     { key: 'orderNumber', header: 'Order #', render: (row) => row.orderNumber || '-' },
     { key: 'customerName', header: 'Customer', render: (row) => row.customerName || 'Customer' },
-    { key: 'deliveryDate', header: 'Date', render: (row) => String(row.deliveryDate || '').slice(0, 10) },
-    { key: 'totalDeliveredAmount', header: 'Net Delivered', render: (row) => row.totalDeliveredAmount },
+    {
+      key: 'deliveryDate',
+      header: 'Date',
+      render: (row) => String(row.deliveryDate || '').slice(0, 10)
+    },
+    {
+      key: 'totalDeliveredAmount',
+      header: 'Net Delivered',
+      render: (row) => row.totalDeliveredAmount
+    },
     {
       key: 'status',
       header: 'Status',
@@ -671,7 +713,11 @@ function SalesWorkspaceBody() {
   ];
 
   const returnColumns = [
-    { key: 'returnNumber', header: 'Return #', render: (row) => <strong>{row.returnNumber}</strong> },
+    {
+      key: 'returnNumber',
+      header: 'Return #',
+      render: (row) => <strong>{row.returnNumber}</strong>
+    },
     { key: 'orderNumber', header: 'Order #', render: (row) => row.orderNumber || '-' },
     { key: 'customerName', header: 'Customer', render: (row) => row.customerName || 'Customer' },
     { key: 'totalRefundAmount', header: 'Refund Total', render: (row) => row.totalRefundAmount },
@@ -711,7 +757,11 @@ function SalesWorkspaceBody() {
   ];
 
   const handoffColumns = [
-    { key: 'handoffNumber', header: 'Handoff #', render: (row) => <strong>{row.handoffNumber}</strong> },
+    {
+      key: 'handoffNumber',
+      header: 'Handoff #',
+      render: (row) => <strong>{row.handoffNumber}</strong>
+    },
     { key: 'handoffType', header: 'Type', render: (row) => row.handoffType },
     { key: 'orderNumber', header: 'Order #', render: (row) => row.orderNumber || '-' },
     { key: 'customerName', header: 'Customer', render: (row) => row.customerName || 'Customer' },
@@ -769,10 +819,26 @@ function SalesWorkspaceBody() {
       }
       metrics={
         <div className={salesStyles.kpiGrid}>
-          <MetricCard label="Sales Orders" value={String(kpis.totalOrders)} hint={`${kpis.openOrders} active/open`} />
-          <MetricCard label="Quotations" value={String(kpis.totalQuotations)} hint="Customer quotes & conversions" />
-          <MetricCard label="AR Handoffs Ready" value={String(kpis.readyHandoffs)} hint="Invoice & credit memo contracts" />
-          <MetricCard label="Returns Pending Approval" value={String(kpis.pendingReturns)} hint="Maker-checker SoD review" />
+          <MetricCard
+            label="Sales Orders"
+            value={String(kpis.totalOrders)}
+            hint={`${kpis.openOrders} active/open`}
+          />
+          <MetricCard
+            label="Quotations"
+            value={String(kpis.totalQuotations)}
+            hint="Customer quotes & conversions"
+          />
+          <MetricCard
+            label="AR Handoffs Ready"
+            value={String(kpis.readyHandoffs)}
+            hint="Invoice & credit memo contracts"
+          />
+          <MetricCard
+            label="Returns Pending Approval"
+            value={String(kpis.pendingReturns)}
+            hint="Maker-checker SoD review"
+          />
         </div>
       }
       filters={
@@ -820,7 +886,12 @@ function SalesWorkspaceBody() {
               description="Convert an accepted quotation or create a draft sales order cleanly."
             />
           ) : (
-            <DataTable columns={orderColumns} rows={orders} rowKey={(r) => r.id} loading={loading} />
+            <DataTable
+              columns={orderColumns}
+              rows={orders}
+              rowKey={(r) => r.id}
+              loading={loading}
+            />
           )
         ) : null}
 
@@ -831,7 +902,12 @@ function SalesWorkspaceBody() {
               description="Draft a quotation with customer pricing and convert it cleanly to an order."
             />
           ) : (
-            <DataTable columns={quotationColumns} rows={quotations} rowKey={(r) => r.id} loading={loading} />
+            <DataTable
+              columns={quotationColumns}
+              rows={quotations}
+              rowKey={(r) => r.id}
+              loading={loading}
+            />
           )
         ) : null}
 
@@ -842,7 +918,12 @@ function SalesWorkspaceBody() {
               description="Post partial or full deliveries on confirmed sales orders."
             />
           ) : (
-            <DataTable columns={deliveryColumns} rows={deliveries} rowKey={(r) => r.id} loading={loading} />
+            <DataTable
+              columns={deliveryColumns}
+              rows={deliveries}
+              rowKey={(r) => r.id}
+              loading={loading}
+            />
           )
         ) : null}
 
@@ -853,7 +934,12 @@ function SalesWorkspaceBody() {
               description="Inspect a fulfilled order to submit a bounded customer return."
             />
           ) : (
-            <DataTable columns={returnColumns} rows={returnsList} rowKey={(r) => r.id} loading={loading} />
+            <DataTable
+              columns={returnColumns}
+              rows={returnsList}
+              rowKey={(r) => r.id}
+              loading={loading}
+            />
           )
         ) : null}
 
@@ -864,7 +950,12 @@ function SalesWorkspaceBody() {
               description="Deliveries and approved returns automatically emit AR invoice/credit memo contracts."
             />
           ) : (
-            <DataTable columns={handoffColumns} rows={handoffs} rowKey={(r) => r.id} loading={loading} />
+            <DataTable
+              columns={handoffColumns}
+              rows={handoffs}
+              rowKey={(r) => r.id}
+              loading={loading}
+            />
           )
         ) : null}
 
@@ -929,21 +1020,27 @@ function SalesWorkspaceBody() {
         {orderDetail ? (
           <div className={salesStyles.panelCard}>
             <div className={salesStyles.actionRow}>
-              <StatusBadge status={orderDetail.status} variant={statusVariant(orderDetail.status)} />
+              <StatusBadge
+                status={orderDetail.status}
+                variant={statusVariant(orderDetail.status)}
+              />
               <span>
                 Customer: <strong>{orderDetail.customerName}</strong>
               </span>
               <span>
-                Total: <strong>{orderDetail.totalAmount} {orderDetail.currencyCode}</strong>
+                Total:{' '}
+                <strong>
+                  {orderDetail.totalAmount} {orderDetail.currencyCode}
+                </strong>
               </span>
             </div>
             <h4 className={salesStyles.panelTitle}>Order Lines</h4>
             <ul className={salesStyles.timelineList}>
               {(orderDetail.lines || []).map((line) => (
                 <li key={line.id} className={salesStyles.timelineItem}>
-                  Line {line.lineNumber}: <strong>{line.productSku || line.productId}</strong> — Ordered{' '}
-                  {line.orderedQty}, Reserved {line.reservedQty}, Delivered {line.deliveredQty}, Cancelled{' '}
-                  {line.cancelledQty} ({line.lineTotal})
+                  Line {line.lineNumber}: <strong>{line.productSku || line.productId}</strong> —
+                  Ordered {line.orderedQty}, Reserved {line.reservedQty}, Delivered{' '}
+                  {line.deliveredQty}, Cancelled {line.cancelledQty} ({line.lineTotal})
                 </li>
               ))}
             </ul>
@@ -1038,11 +1135,7 @@ function SalesWorkspaceBody() {
         </form>
       </Modal>
 
-      <Modal
-        open={soModalOpen}
-        onClose={() => setSoModalOpen(false)}
-        title="Create Sales Order"
-      >
+      <Modal open={soModalOpen} onClose={() => setSoModalOpen(false)} title="Create Sales Order">
         <form className={salesStyles.panelCard} onSubmit={handleCreateSalesOrder}>
           <div className={salesStyles.formGrid}>
             <FormField label="Customer" required>
@@ -1123,7 +1216,8 @@ function SalesWorkspaceBody() {
               >
                 {(orderDetail?.lines || []).map((l) => (
                   <option key={l.id} value={l.id}>
-                    Line {l.lineNumber}: {l.productSku || l.productId} (Remaining {l.remainingDeliverableQty})
+                    Line {l.lineNumber}: {l.productSku || l.productId} (Remaining{' '}
+                    {l.remainingDeliverableQty})
                   </option>
                 ))}
               </SelectInput>

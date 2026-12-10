@@ -1823,9 +1823,7 @@ async function releaseReservationInTx(
     baseUomId: resRow.base_uom_id
   });
 
-  const nextReservedOnBal = formatQuantity(
-    toDecimal(lockedBalance.reserved_qty).minus(releaseDec)
-  );
+  const nextReservedOnBal = formatQuantity(toDecimal(lockedBalance.reserved_qty).minus(releaseDec));
   if (toDecimal(nextReservedOnBal).lt(0)) {
     await repo.disableEngineBalanceWrite(client);
     throw new BusinessRuleError('Reserved balance invariant cannot drop below zero.');
@@ -1840,9 +1838,7 @@ async function releaseReservationInTx(
   });
   await repo.disableEngineBalanceWrite(client);
 
-  const nextReleased = formatQuantity(
-    toDecimal(resRow.released_base_qty || '0').plus(releaseDec)
-  );
+  const nextReleased = formatQuantity(toDecimal(resRow.released_base_qty || '0').plus(releaseDec));
   const nextRemaining = remainingDec.minus(releaseDec);
   const nextStatus = nextRemaining.eq(0)
     ? toDecimal(resRow.fulfilled_base_qty || '0').gt(0)

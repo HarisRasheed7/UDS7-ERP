@@ -438,7 +438,8 @@ function buildCommandCenterCatalog() {
       id: 'action-create-sales-order',
       kind: 'QUICK_CREATE',
       label: 'Create Sales Order',
-      description: 'Draft a customer sales order with catalog pricing, discounts, and reservation confirmation',
+      description:
+        'Draft a customer sales order with catalog pricing, discounts, and reservation confirmation',
       href: '/sales',
       sectionLabel: 'Quick Create',
       requiredPermission: PERMISSIONS.SALES_ORDER_CREATE

@@ -532,18 +532,24 @@ describe('Phase 25 Live PostgreSQL Sales Order & Fulfillment Lifecycle', () => {
       expect(handoffMarkRes.json().data.status).toBe('INVOICED');
 
       // 8. Append-only SQL immutability (role privilege block + trigger block) + Cross-Tenant RLS Isolation
-      await withTenantTransaction(pool, { organizationId: orgId, userId: owner.userId }, async (c) => {
-        await expect(
-          c.query(`UPDATE sales_document_events SET summary = 'TAMPERED' WHERE organization_id = $1`, [
-            orgId
-          ])
-        ).rejects.toThrow(/permission denied|append-only/);
-      });
+      await withTenantTransaction(
+        pool,
+        { organizationId: orgId, userId: owner.userId },
+        async (c) => {
+          await expect(
+            c.query(
+              `UPDATE sales_document_events SET summary = 'TAMPERED' WHERE organization_id = $1`,
+              [orgId]
+            )
+          ).rejects.toThrow(/permission denied|append-only/);
+        }
+      );
       await withTransaction(pool, async (c) => {
         await expect(
-          c.query(`UPDATE sales_document_events SET summary = 'TAMPERED' WHERE organization_id = $1`, [
-            orgId
-          ])
+          c.query(
+            `UPDATE sales_document_events SET summary = 'TAMPERED' WHERE organization_id = $1`,
+            [orgId]
+          )
         ).rejects.toThrow(/append-only/);
       });
 

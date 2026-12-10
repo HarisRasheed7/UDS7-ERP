@@ -1778,7 +1778,8 @@ function buildOpenApiSpec() {
       },
       '/sales/quotations/{id}/status': {
         post: {
-          summary: 'Transition a sales quotation status (SENT, ACCEPTED, REJECTED, EXPIRED, CANCELLED)',
+          summary:
+            'Transition a sales quotation status (SENT, ACCEPTED, REJECTED, EXPIRED, CANCELLED)',
           tags: ['Sales Order & Fulfillment'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Quotation status updated cleanly' } }
@@ -1800,7 +1801,8 @@ function buildOpenApiSpec() {
           responses: { 200: { description: 'Paginated sales orders list' } }
         },
         post: {
-          summary: 'Create a draft sales order (or queue PENDING_APPROVAL above discount threshold)',
+          summary:
+            'Create a draft sales order (or queue PENDING_APPROVAL above discount threshold)',
           tags: ['Sales Order & Fulfillment'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 201: { description: 'Sales order created cleanly' } }
@@ -1814,7 +1816,8 @@ function buildOpenApiSpec() {
           responses: { 200: { description: 'Sales order detail payload' } }
         },
         patch: {
-          summary: 'Update a draft or pending-approval sales order with optimistic concurrency lock',
+          summary:
+            'Update a draft or pending-approval sales order with optimistic concurrency lock',
           tags: ['Sales Order & Fulfillment'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Sales order updated cleanly' } }
@@ -1830,7 +1833,8 @@ function buildOpenApiSpec() {
       },
       '/sales/orders/{id}/confirm': {
         post: {
-          summary: 'Confirm sales order, verify customer credit limit, and allocate atomic stock reservations',
+          summary:
+            'Confirm sales order, verify customer credit limit, and allocate atomic stock reservations',
           tags: ['Sales Order & Fulfillment'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Sales order confirmed with reservations' } }
@@ -1838,7 +1842,8 @@ function buildOpenApiSpec() {
       },
       '/sales/orders/{id}/cancel': {
         post: {
-          summary: 'Cancel open or partially fulfilled sales order and release remaining reservations',
+          summary:
+            'Cancel open or partially fulfilled sales order and release remaining reservations',
           tags: ['Sales Order & Fulfillment'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Sales order cancelled and reservations released' } }
@@ -1846,7 +1851,8 @@ function buildOpenApiSpec() {
       },
       '/sales/orders/{id}/deliveries': {
         post: {
-          summary: 'Post partial or full delivery issuing reserved inventory and queuing AR invoice handoff',
+          summary:
+            'Post partial or full delivery issuing reserved inventory and queuing AR invoice handoff',
           tags: ['Sales Order & Fulfillment'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 201: { description: 'Sales delivery posted cleanly' } }
@@ -1892,7 +1898,8 @@ function buildOpenApiSpec() {
       },
       '/sales/returns/{id}/decision': {
         post: {
-          summary: 'Approve or reject sales return (SoD), restock inventory and emit AR credit handoff',
+          summary:
+            'Approve or reject sales return (SoD), restock inventory and emit AR credit handoff',
           tags: ['Sales Order & Fulfillment'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Sales return decision recorded cleanly' } }
@@ -1900,7 +1907,8 @@ function buildOpenApiSpec() {
       },
       '/sales/invoicing-handoffs': {
         get: {
-          summary: 'List AR invoicing and credit memo handoff contracts emitted by sales fulfillment and returns',
+          summary:
+            'List AR invoicing and credit memo handoff contracts emitted by sales fulfillment and returns',
           tags: ['Sales Order & Fulfillment'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Paginated AR invoicing handoffs list' } }
@@ -1924,7 +1932,8 @@ function buildOpenApiSpec() {
       },
       '/sales/customers/{id}/history': {
         get: {
-          summary: 'Retrieve customer lifetime sales stats, open exposure, quotations, orders, and returns',
+          summary:
+            'Retrieve customer lifetime sales stats, open exposure, quotations, orders, and returns',
           tags: ['Sales Order & Fulfillment'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Customer sales history report' } }
