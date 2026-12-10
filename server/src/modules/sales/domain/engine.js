@@ -389,6 +389,337 @@ function planSalesReturnLines({ orderLines, deliveryLinesById = new Map(), reque
   };
 }
 
+function serializeQuotationLine(row) {
+  return {
+    id: row.id,
+    lineNumber: row.line_number,
+    productId: row.product_id,
+    productSku: row.product_sku || null,
+    productName: row.product_name || null,
+    variantId: row.variant_id || null,
+    uomId: row.uom_id,
+    uomCode: row.uom_code || null,
+    quantity: row.quantity,
+    listUnitPrice: row.list_unit_price,
+    unitPrice: row.unit_price,
+    discountPct: row.discount_pct,
+    taxRatePct: row.tax_rate_pct,
+    lineSubtotal: row.line_subtotal,
+    lineDiscountAmount: row.line_discount_amount,
+    lineTaxAmount: row.line_tax_amount,
+    lineTotal: row.line_total,
+    notes: row.notes || null
+  };
+}
+
+function serializeQuotation(row, lines = []) {
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    companyId: row.company_id || null,
+    branchId: row.branch_id || null,
+    customerId: row.customer_id,
+    customerCode: row.customer_code || null,
+    customerName: row.customer_name || null,
+    sourceWarehouseId: row.source_warehouse_id || null,
+    sourceLocationId: row.source_location_id,
+    locationCode: row.location_code || null,
+    locationName: row.location_name || null,
+    quotationNumber: row.quotation_number,
+    quoteDate: row.quote_date,
+    validUntil: row.valid_until || null,
+    paymentTermId: row.payment_term_id || null,
+    currencyCode: row.currency_code,
+    exchangeRate: row.exchange_rate,
+    subtotalAmount: row.subtotal_amount,
+    discountAmount: row.discount_amount,
+    taxAmount: row.tax_amount,
+    totalAmount: row.total_amount,
+    status: row.status,
+    notes: row.notes || null,
+    convertedOrderId: row.converted_order_id || null,
+    version: row.version,
+    createdBy: row.created_by || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    lines: lines.map(serializeQuotationLine)
+  };
+}
+
+function serializeSalesOrderLine(row) {
+  const remainingDeliverable = formatQuantity(
+    toDecimal(row.ordered_qty)
+      .minus(toDecimal(row.delivered_qty || '0'))
+      .minus(toDecimal(row.cancelled_qty || '0'))
+  );
+  return {
+    id: row.id,
+    lineNumber: row.line_number,
+    productId: row.product_id,
+    productSku: row.product_sku || null,
+    productName: row.product_name || null,
+    variantId: row.variant_id || null,
+    uomId: row.uom_id,
+    uomCode: row.uom_code || null,
+    orderedQty: row.ordered_qty,
+    reservedQty: row.reserved_qty,
+    deliveredQty: row.delivered_qty,
+    returnedQty: row.returned_qty,
+    cancelledQty: row.cancelled_qty,
+    remainingDeliverableQty: remainingDeliverable,
+    listUnitPrice: row.list_unit_price,
+    unitPrice: row.unit_price,
+    priceOverridden: Boolean(row.price_overridden),
+    discountPct: row.discount_pct,
+    taxRatePct: row.tax_rate_pct,
+    lineSubtotal: row.line_subtotal,
+    lineDiscountAmount: row.line_discount_amount,
+    lineTaxAmount: row.line_tax_amount,
+    lineTotal: row.line_total,
+    inventoryReservationId: row.inventory_reservation_id || null,
+    notes: row.notes || null
+  };
+}
+
+function serializeSalesOrder(row, lines = [], deliveries = []) {
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    companyId: row.company_id || null,
+    branchId: row.branch_id || null,
+    quotationId: row.quotation_id || null,
+    customerId: row.customer_id,
+    customerCode: row.customer_code || null,
+    customerName: row.customer_name || null,
+    sourceWarehouseId: row.source_warehouse_id || null,
+    sourceLocationId: row.source_location_id,
+    locationCode: row.location_code || null,
+    locationName: row.location_name || null,
+    orderNumber: row.order_number,
+    orderDate: row.order_date,
+    requestedDeliveryDate: row.requested_delivery_date || null,
+    paymentTermId: row.payment_term_id || null,
+    currencyCode: row.currency_code,
+    exchangeRate: row.exchange_rate,
+    subtotalAmount: row.subtotal_amount,
+    discountAmount: row.discount_amount,
+    taxAmount: row.tax_amount,
+    totalAmount: row.total_amount,
+    maxLineDiscountPct: row.max_line_discount_pct,
+    requiresDiscountApproval: Boolean(row.requires_discount_approval),
+    status: row.status,
+    decisionReason: row.decision_reason || null,
+    cancellationReason: row.cancellation_reason || null,
+    notes: row.notes || null,
+    approvedBy: row.approved_by || null,
+    approvedAt: row.approved_at || null,
+    confirmedBy: row.confirmed_by || null,
+    confirmedAt: row.confirmed_at || null,
+    cancelledBy: row.cancelled_by || null,
+    cancelledAt: row.cancelled_at || null,
+    version: row.version,
+    createdBy: row.created_by || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    lines: lines.map(serializeSalesOrderLine),
+    deliveries: deliveries.map((d) => serializeDelivery(d, []))
+  };
+}
+
+function serializeDeliveryLine(row) {
+  return {
+    id: row.id,
+    lineNumber: row.line_number,
+    salesOrderLineId: row.sales_order_line_id,
+    productId: row.product_id,
+    productSku: row.product_sku || null,
+    productName: row.product_name || null,
+    variantId: row.variant_id || null,
+    uomId: row.uom_id,
+    uomCode: row.uom_code || null,
+    binId: row.bin_id || null,
+    deliveredQty: row.delivered_qty,
+    returnedQty: row.returned_qty,
+    unitPrice: row.unit_price,
+    lineTotal: row.line_total,
+    batchNumber: row.batch_number || null,
+    serialNumbers: Array.isArray(row.serial_numbers) ? row.serial_numbers : []
+  };
+}
+
+function serializeDelivery(row, lines = []) {
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    companyId: row.company_id || null,
+    branchId: row.branch_id || null,
+    salesOrderId: row.sales_order_id,
+    orderNumber: row.order_number || null,
+    customerId: row.customer_id,
+    customerCode: row.customer_code || null,
+    customerName: row.customer_name || null,
+    warehouseId: row.warehouse_id || null,
+    locationId: row.location_id,
+    deliveryNumber: row.delivery_number,
+    deliveryDate: row.delivery_date,
+    carrierName: row.carrier_name || null,
+    trackingReference: row.tracking_reference || null,
+    status: row.status,
+    inventoryTxId: row.inventory_tx_id || null,
+    totalDeliveredAmount: row.total_delivered_amount,
+    totalTaxAmount: row.total_tax_amount,
+    notes: row.notes || null,
+    dispatchedBy: row.dispatched_by || null,
+    dispatchedAt: row.dispatched_at,
+    version: row.version,
+    lines: lines.map(serializeDeliveryLine)
+  };
+}
+
+function serializeSalesReturnLine(row) {
+  return {
+    id: row.id,
+    lineNumber: row.line_number,
+    salesOrderLineId: row.sales_order_line_id,
+    deliveryLineId: row.delivery_line_id || null,
+    productId: row.product_id,
+    productSku: row.product_sku || null,
+    productName: row.product_name || null,
+    variantId: row.variant_id || null,
+    uomId: row.uom_id,
+    uomCode: row.uom_code || null,
+    binId: row.bin_id || null,
+    returnQty: row.return_qty,
+    unitPrice: row.unit_price,
+    lineTotal: row.line_total,
+    batchNumber: row.batch_number || null,
+    serialNumbers: Array.isArray(row.serial_numbers) ? row.serial_numbers : [],
+    reason: row.reason || null
+  };
+}
+
+function serializeSalesReturn(row, lines = []) {
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    companyId: row.company_id || null,
+    branchId: row.branch_id || null,
+    salesOrderId: row.sales_order_id,
+    orderNumber: row.order_number || null,
+    deliveryId: row.delivery_id || null,
+    customerId: row.customer_id,
+    customerCode: row.customer_code || null,
+    customerName: row.customer_name || null,
+    warehouseId: row.warehouse_id || null,
+    locationId: row.location_id,
+    returnNumber: row.return_number,
+    returnDate: row.return_date,
+    returnReason: row.return_reason,
+    restockInventory: Boolean(row.restock_inventory),
+    status: row.status,
+    inventoryTxId: row.inventory_tx_id || null,
+    totalRefundAmount: row.total_refund_amount,
+    decisionReason: row.decision_reason || null,
+    createdBy: row.created_by || null,
+    approvedBy: row.approved_by || null,
+    approvedAt: row.approved_at || null,
+    postedBy: row.posted_by || null,
+    postedAt: row.posted_at || null,
+    version: row.version,
+    lines: lines.map(serializeSalesReturnLine)
+  };
+}
+
+function serializeInvoicingHandoff(row) {
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    companyId: row.company_id || null,
+    branchId: row.branch_id || null,
+    handoffNumber: row.handoff_number,
+    handoffType: row.handoff_type,
+    salesOrderId: row.sales_order_id,
+    orderNumber: row.order_number || null,
+    deliveryId: row.delivery_id || null,
+    salesReturnId: row.sales_return_id || null,
+    customerId: row.customer_id,
+    customerCode: row.customer_code || null,
+    customerName: row.customer_name || null,
+    currencyCode: row.currency_code,
+    exchangeRate: row.exchange_rate,
+    netAmount: row.net_amount,
+    taxAmount: row.tax_amount,
+    grossAmount: row.gross_amount,
+    invoicingPayload: row.invoicing_payload || {},
+    status: row.status,
+    arInvoiceReference: row.ar_invoice_reference || null,
+    invoicedAt: row.invoiced_at || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  };
+}
+
+function serializeDocumentEvent(row) {
+  return {
+    id: row.id,
+    sequenceNo: Number(row.sequence_no),
+    documentType: row.document_type,
+    documentId: row.document_id,
+    documentNumber: row.document_number,
+    eventType: row.event_type,
+    fromStatus: row.from_status || null,
+    toStatus: row.to_status || null,
+    actorUserId: row.actor_user_id || null,
+    summary: row.summary,
+    metadata: row.metadata || {},
+    occurredAt: row.occurred_at
+  };
+}
+
+function buildSaleInvoicePayload({ order, delivery, plan }) {
+  return {
+    contractVersion: 'ar-invoicing-v1',
+    documentKind: 'CUSTOMER_INVOICE',
+    orderNumber: order.order_number,
+    deliveryNumber: delivery.delivery_number,
+    deliveryDate: delivery.delivery_date,
+    paymentTermId: order.payment_term_id || null,
+    inventoryTxId: delivery.inventory_tx_id || null,
+    lines: plan.lines.map((l) => ({
+      salesOrderLineId: l.salesOrderLineId,
+      productId: l.productId,
+      uomId: l.uomId,
+      quantity: l.deliveredQty,
+      unitPrice: l.effectiveUnitPrice,
+      netAmount: l.netAmount,
+      taxAmount: l.taxAmount,
+      lineTotal: l.lineTotal
+    }))
+  };
+}
+
+function buildCreditNotePayload({ order, salesReturn, plan }) {
+  return {
+    contractVersion: 'ar-invoicing-v1',
+    documentKind: 'CUSTOMER_CREDIT_NOTE',
+    orderNumber: order.order_number,
+    returnNumber: salesReturn.return_number,
+    returnDate: salesReturn.return_date,
+    restockInventory: Boolean(salesReturn.restock_inventory),
+    inventoryTxId: salesReturn.inventory_tx_id || null,
+    lines: plan.lines.map((l) => ({
+      salesOrderLineId: l.salesOrderLineId,
+      productId: l.productId,
+      uomId: l.uomId,
+      quantity: l.returnQty,
+      unitPrice: l.unitPrice,
+      netAmount: l.netAmount,
+      taxAmount: l.taxAmount,
+      lineTotal: l.lineTotal
+    }))
+  };
+}
+
 module.exports = {
   assertMakerCheckerSoD,
   computeSalesLinePricing,
@@ -398,5 +729,17 @@ module.exports = {
   assertCustomerCreditCapacity,
   planOrderDeliveryAllocations,
   resolveOrderStatusAfterDelivery,
-  planSalesReturnLines
+  planSalesReturnLines,
+  serializeQuotation,
+  serializeQuotationLine,
+  serializeSalesOrder,
+  serializeSalesOrderLine,
+  serializeDelivery,
+  serializeDeliveryLine,
+  serializeSalesReturn,
+  serializeSalesReturnLine,
+  serializeInvoicingHandoff,
+  serializeDocumentEvent,
+  buildSaleInvoicePayload,
+  buildCreditNotePayload
 };
