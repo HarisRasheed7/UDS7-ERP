@@ -122,6 +122,27 @@ function SalesWorkspaceBody() {
     notes: ''
   });
 
+  const [delModalOpen, setDelModalOpen] = useState(false);
+  const [delForm, setDelForm] = useState({
+    salesOrderId: '',
+    salesOrderLineId: '',
+    deliveredQty: '1',
+    carrierName: '',
+    trackingReference: ''
+  });
+
+  const [retModalOpen, setRetModalOpen] = useState(false);
+  const [retForm, setRetForm] = useState({
+    salesOrderId: '',
+    salesOrderLineId: '',
+    returnQty: '1',
+    returnReason: 'Customer return / damaged in transit',
+    restockInventory: true
+  });
+
+  const [selectedHistoryCustomerId, setSelectedHistoryCustomerId] = useState('');
+  const [customerHistory, setCustomerHistory] = useState(null);
+
   const findProductUom = (productId) => {
     const p = products.find((item) => item.id === productId);
     return p?.defaultUomId || p?.default_uom_id || '';
@@ -174,6 +195,7 @@ function SalesWorkspaceBody() {
       if (nextCustomers.length > 0) {
         setQtForm((p) => (p.customerId ? p : { ...p, customerId: nextCustomers[0].id }));
         setSoForm((p) => (p.customerId ? p : { ...p, customerId: nextCustomers[0].id }));
+        setSelectedHistoryCustomerId((prev) => prev || nextCustomers[0].id);
       }
       if (nextProducts.length > 0) {
         setQtForm((p) => (p.productId ? p : { ...p, productId: nextProducts[0].id }));
@@ -200,6 +222,21 @@ function SalesWorkspaceBody() {
     try {
       const detail = await salesService.getSalesOrderDetail(tenantContext, orderRow.id);
       setOrderDetail(detail);
+      if (detail?.lines?.length > 0) {
+        const openLine =
+          detail.lines.find((l) => Number(l.remainingDeliverableQty) > 0) || detail.lines[0];
+        setDelForm((p) => ({
+          ...p,
+          salesOrderId: detail.id,
+          salesOrderLineId: openLine.id,
+          deliveredQty: openLine.remainingDeliverableQty || '1'
+        }));
+        setRetForm((p) => ({
+          ...p,
+          salesOrderId: detail.id,
+          salesOrderLineId: detail.lines[0].id
+        }));
+      }
       setDetailModalOpen(true);
     } catch (err) {
       setErrorBanner(err.message || 'Failed to load sales order details.');
@@ -362,6 +399,130 @@ function SalesWorkspaceBody() {
     }
   };
 
+  const handleOpenDeliveryForOrder = async (order) => {
+    if (!tenantContext) return;
+    try {
+      const detail = await salesService.getSalesOrderDetail(tenantContext, order.id);
+      setOrderDetail(detail);
+      const openLine =
+        (detail.lines || []).find((l) => Number(l.remainingDeliverableQty) > 0) || detail.lines?.[0];
+      if (!openLine) return;
+      setDelForm({
+        salesOrderId: detail.id,
+        salesOrderLineId: openLine.id,
+        deliveredQty: openLine.remainingDeliverableQty || '1',
+        carrierName: '',
+        trackingReference: ''
+      });
+      setDelModalOpen(true);
+    } catch (err) {
+      setErrorBanner(err.message || 'Unable to prepare delivery form.');
+    }
+  };
+
+  const handlePostDelivery = async (e) => {
+    e.preventDefault();
+    if (!tenantContext || !delForm.salesOrderId) return;
+    setSubmitting(true);
+    setErrorBanner(null);
+    try {
+      const created = await salesService.createDelivery(tenantContext, delForm.salesOrderId, {
+        carrierName: delForm.carrierName || null,
+        trackingReference: delForm.trackingReference || null,
+        lines: [
+          {
+            salesOrderLineId: delForm.salesOrderLineId,
+            deliveredQty: delForm.deliveredQty
+          }
+        ]
+      });
+      notify.success(`Posted delivery ${created.deliveryNumber}.`);
+      setDelModalOpen(false);
+      setActiveTab('deliveries');
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'Failed to post delivery.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCreateReturn = async (e) => {
+    e.preventDefault();
+    if (!tenantContext || !retForm.salesOrderId) return;
+    setSubmitting(true);
+    setErrorBanner(null);
+    try {
+      const created = await salesService.createSalesReturn(tenantContext, {
+        salesOrderId: retForm.salesOrderId,
+        returnReason: retForm.returnReason,
+        restockInventory: Boolean(retForm.restockInventory),
+        lines: [
+          {
+            salesOrderLineId: retForm.salesOrderLineId,
+            returnQty: retForm.returnQty
+          }
+        ]
+      });
+      notify.success(`Created sales return ${created.returnNumber} awaiting SoD approval.`);
+      setRetModalOpen(false);
+      setDetailModalOpen(false);
+      setActiveTab('returns');
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'Failed to create sales return.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDecideReturn = async (retRow, decision) => {
+    if (!tenantContext) return;
+    setSubmitting(true);
+    setErrorBanner(null);
+    try {
+      await salesService.decideSalesReturn(tenantContext, retRow.id, {
+        decision,
+        reason: decision === 'APPROVE' ? 'Approved return and posted credit handoff' : 'Rejected',
+        expectedVersion: retRow.version
+      });
+      notify.success(`Sales return ${retRow.returnNumber} ${decision.toLowerCase()}ed.`);
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'Failed to decide sales return.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleMarkHandoffInvoiced = async (handoffRow) => {
+    if (!tenantContext) return;
+    setSubmitting(true);
+    try {
+      await salesService.updateInvoicingHandoffStatus(tenantContext, handoffRow.id, {
+        status: 'INVOICED',
+        arInvoiceReference: `INV-${handoffRow.handoffNumber}`
+      });
+      notify.success(`Handoff ${handoffRow.handoffNumber} marked INVOICED.`);
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'Unable to update invoicing handoff.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleLoadCustomerHistory = async (custId) => {
+    if (!tenantContext || !custId) return;
+    setSelectedHistoryCustomerId(custId);
+    try {
+      const history = await salesService.getCustomerSalesHistory(tenantContext, custId);
+      setCustomerHistory(history);
+    } catch (err) {
+      setErrorBanner(err.message || 'Unable to load customer sales history.');
+    }
+  };
+
   const kpis = useMemo(() => {
     const openOrders = orders.filter((o) =>
       ['CONFIRMED', 'PARTIALLY_FULFILLED', 'PENDING_APPROVAL'].includes(o.status)
@@ -467,6 +628,18 @@ function SalesWorkspaceBody() {
               </Button>
             </PermissionGate>
           ) : null}
+          {['CONFIRMED', 'PARTIALLY_FULFILLED'].includes(row.status) ? (
+            <PermissionGate anyPermissions={[PERMISSIONS.SALES_FULFILLMENT_EXECUTE]}>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={submitting}
+                onClick={() => handleOpenDeliveryForOrder(row)}
+              >
+                Post Delivery
+              </Button>
+            </PermissionGate>
+          ) : null}
           {['DRAFT', 'PENDING_APPROVAL', 'CONFIRMED', 'PARTIALLY_FULFILLED'].includes(row.status) ? (
             <PermissionGate anyPermissions={[PERMISSIONS.SALES_ORDER_CANCEL]}>
               <Button
@@ -481,6 +654,95 @@ function SalesWorkspaceBody() {
           ) : null}
         </div>
       )
+    }
+  ];
+
+  const deliveryColumns = [
+    { key: 'deliveryNumber', header: 'Delivery #', render: (row) => <strong>{row.deliveryNumber}</strong> },
+    { key: 'orderNumber', header: 'Order #', render: (row) => row.orderNumber || '-' },
+    { key: 'customerName', header: 'Customer', render: (row) => row.customerName || 'Customer' },
+    { key: 'deliveryDate', header: 'Date', render: (row) => String(row.deliveryDate || '').slice(0, 10) },
+    { key: 'totalDeliveredAmount', header: 'Net Delivered', render: (row) => row.totalDeliveredAmount },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (row) => <StatusBadge status={row.status} variant={statusVariant(row.status)} />
+    }
+  ];
+
+  const returnColumns = [
+    { key: 'returnNumber', header: 'Return #', render: (row) => <strong>{row.returnNumber}</strong> },
+    { key: 'orderNumber', header: 'Order #', render: (row) => row.orderNumber || '-' },
+    { key: 'customerName', header: 'Customer', render: (row) => row.customerName || 'Customer' },
+    { key: 'totalRefundAmount', header: 'Refund Total', render: (row) => row.totalRefundAmount },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (row) => <StatusBadge status={row.status} variant={statusVariant(row.status)} />
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (row) => (
+        <div className={salesStyles.actionRow}>
+          {row.status === 'PENDING_APPROVAL' ? (
+            <PermissionGate anyPermissions={[PERMISSIONS.SALES_RETURN_APPROVE]}>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={submitting}
+                onClick={() => handleDecideReturn(row, 'APPROVE')}
+              >
+                Approve & Restock
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={submitting}
+                onClick={() => handleDecideReturn(row, 'REJECT')}
+              >
+                Reject
+              </Button>
+            </PermissionGate>
+          ) : null}
+        </div>
+      )
+    }
+  ];
+
+  const handoffColumns = [
+    { key: 'handoffNumber', header: 'Handoff #', render: (row) => <strong>{row.handoffNumber}</strong> },
+    { key: 'handoffType', header: 'Type', render: (row) => row.handoffType },
+    { key: 'orderNumber', header: 'Order #', render: (row) => row.orderNumber || '-' },
+    { key: 'customerName', header: 'Customer', render: (row) => row.customerName || 'Customer' },
+    {
+      key: 'grossAmount',
+      header: 'Gross Amount',
+      render: (row) => `${row.grossAmount} ${row.currencyCode}`
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (row) => <StatusBadge status={row.status} variant={statusVariant(row.status)} />
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (row) =>
+        row.status === 'READY_TO_INVOICE' ? (
+          <PermissionGate anyPermissions={[PERMISSIONS.SALES_HANDOFF_MANAGE]}>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={submitting}
+              onClick={() => handleMarkHandoffInvoiced(row)}
+            >
+              Mark Invoiced
+            </Button>
+          </PermissionGate>
+        ) : (
+          <span>{row.arInvoiceReference || '-'}</span>
+        )
     }
   ];
 
@@ -534,7 +796,8 @@ function SalesWorkspaceBody() {
           { id: 'quotations', label: `Quotations (${quotations.length})` },
           { id: 'deliveries', label: `Deliveries (${deliveries.length})` },
           { id: 'returns', label: `Sales Returns (${returnsList.length})` },
-          { id: 'handoffs', label: `AR Handoffs (${handoffs.length})` }
+          { id: 'handoffs', label: `AR Handoffs (${handoffs.length})` },
+          { id: 'history', label: 'Customer History' }
         ].map((tab) => (
           <button
             key={tab.id}
@@ -570,6 +833,91 @@ function SalesWorkspaceBody() {
           ) : (
             <DataTable columns={quotationColumns} rows={quotations} rowKey={(r) => r.id} loading={loading} />
           )
+        ) : null}
+
+        {activeTab === 'deliveries' ? (
+          deliveries.length === 0 ? (
+            <EmptyState
+              title="No deliveries posted yet"
+              description="Post partial or full deliveries on confirmed sales orders."
+            />
+          ) : (
+            <DataTable columns={deliveryColumns} rows={deliveries} rowKey={(r) => r.id} loading={loading} />
+          )
+        ) : null}
+
+        {activeTab === 'returns' ? (
+          returnsList.length === 0 ? (
+            <EmptyState
+              title="No sales returns recorded"
+              description="Inspect a fulfilled order to submit a bounded customer return."
+            />
+          ) : (
+            <DataTable columns={returnColumns} rows={returnsList} rowKey={(r) => r.id} loading={loading} />
+          )
+        ) : null}
+
+        {activeTab === 'handoffs' ? (
+          handoffs.length === 0 ? (
+            <EmptyState
+              title="No AR invoicing handoffs"
+              description="Deliveries and approved returns automatically emit AR invoice/credit memo contracts."
+            />
+          ) : (
+            <DataTable columns={handoffColumns} rows={handoffs} rowKey={(r) => r.id} loading={loading} />
+          )
+        ) : null}
+
+        {activeTab === 'history' ? (
+          <div className={salesStyles.panelCard}>
+            <div className={salesStyles.actionRow}>
+              <SelectInput
+                value={selectedHistoryCustomerId}
+                onChange={(e) => handleLoadCustomerHistory(e.target.value)}
+              >
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.customerCode} — {c.name}
+                  </option>
+                ))}
+              </SelectInput>
+              <Button
+                variant="primary"
+                onClick={() => handleLoadCustomerHistory(selectedHistoryCustomerId)}
+              >
+                Load Sales History
+              </Button>
+            </div>
+            {customerHistory ? (
+              <div className={salesStyles.kpiGrid}>
+                <MetricCard
+                  label="Total Orders"
+                  value={String(customerHistory.summary.totalOrders)}
+                  hint={`Quotes: ${customerHistory.summary.totalQuotations}`}
+                />
+                <MetricCard
+                  label="Lifetime Order Value"
+                  value={customerHistory.summary.lifetimeOrderValue}
+                  hint={customerHistory.customer.currencyCode}
+                />
+                <MetricCard
+                  label="Open Credit Exposure"
+                  value={customerHistory.summary.openOrderExposure}
+                  hint={`Limit: ${customerHistory.customer.creditLimit ?? 'Unlimited'}`}
+                />
+                <MetricCard
+                  label="Refunded Returns"
+                  value={customerHistory.summary.totalRefundedAmount}
+                  hint={`Returns: ${customerHistory.summary.totalReturns}`}
+                />
+              </div>
+            ) : (
+              <EmptyState
+                title="Select a customer"
+                description="Choose a customer above and click Load Sales History."
+              />
+            )}
+          </div>
         ) : null}
       </div>
 
@@ -607,6 +955,15 @@ function SalesWorkspaceBody() {
                 </li>
               ))}
             </ul>
+            {['PARTIALLY_FULFILLED', 'FULFILLED'].includes(orderDetail.status) ? (
+              <PermissionGate anyPermissions={[PERMISSIONS.SALES_RETURN_CREATE]}>
+                <div className={salesStyles.actionRow}>
+                  <Button variant="secondary" onClick={() => setRetModalOpen(true)}>
+                    Create Customer Return
+                  </Button>
+                </div>
+              </PermissionGate>
+            ) : null}
           </div>
         ) : null}
       </Modal>
@@ -747,6 +1104,100 @@ function SalesWorkspaceBody() {
           <div className={salesStyles.actionRow}>
             <Button type="submit" variant="primary" disabled={submitting}>
               Create Sales Order
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={delModalOpen}
+        onClose={() => setDelModalOpen(false)}
+        title="Post Partial or Full Delivery"
+      >
+        <form className={salesStyles.panelCard} onSubmit={handlePostDelivery}>
+          <div className={salesStyles.formGrid}>
+            <FormField label="Order Line" required>
+              <SelectInput
+                value={delForm.salesOrderLineId}
+                onChange={(e) => setDelForm((p) => ({ ...p, salesOrderLineId: e.target.value }))}
+              >
+                {(orderDetail?.lines || []).map((l) => (
+                  <option key={l.id} value={l.id}>
+                    Line {l.lineNumber}: {l.productSku || l.productId} (Remaining {l.remainingDeliverableQty})
+                  </option>
+                ))}
+              </SelectInput>
+            </FormField>
+            <FormField label="Delivered Quantity" required>
+              <TextInput
+                value={delForm.deliveredQty}
+                onChange={(e) => setDelForm((p) => ({ ...p, deliveredQty: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="Carrier Name">
+              <TextInput
+                value={delForm.carrierName}
+                onChange={(e) => setDelForm((p) => ({ ...p, carrierName: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="Tracking Reference">
+              <TextInput
+                value={delForm.trackingReference}
+                onChange={(e) => setDelForm((p) => ({ ...p, trackingReference: e.target.value }))}
+              />
+            </FormField>
+          </div>
+          <div className={salesStyles.actionRow}>
+            <Button type="submit" variant="primary" disabled={submitting}>
+              Dispatch & Issue Stock
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={retModalOpen}
+        onClose={() => setRetModalOpen(false)}
+        title="Create Customer Sales Return"
+      >
+        <form className={salesStyles.panelCard} onSubmit={handleCreateReturn}>
+          <div className={salesStyles.formGrid}>
+            <FormField label="Order Line" required>
+              <SelectInput
+                value={retForm.salesOrderLineId}
+                onChange={(e) => setRetForm((p) => ({ ...p, salesOrderLineId: e.target.value }))}
+              >
+                {(orderDetail?.lines || []).map((l) => (
+                  <option key={l.id} value={l.id}>
+                    Line {l.lineNumber}: {l.productSku || l.productId} (Delivered {l.deliveredQty})
+                  </option>
+                ))}
+              </SelectInput>
+            </FormField>
+            <FormField label="Return Quantity" required>
+              <TextInput
+                value={retForm.returnQty}
+                onChange={(e) => setRetForm((p) => ({ ...p, returnQty: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="Reason" required>
+              <TextInput
+                value={retForm.returnReason}
+                onChange={(e) => setRetForm((p) => ({ ...p, returnReason: e.target.value }))}
+              />
+            </FormField>
+          </div>
+          <label className={salesStyles.checkboxLabel}>
+            <input
+              type="checkbox"
+              checked={retForm.restockInventory}
+              onChange={(e) => setRetForm((p) => ({ ...p, restockInventory: e.target.checked }))}
+            />
+            Restock returned goods into inventory on approval
+          </label>
+          <div className={salesStyles.actionRow}>
+            <Button type="submit" variant="primary" disabled={submitting}>
+              Submit Return for SoD Approval
             </Button>
           </div>
         </form>
