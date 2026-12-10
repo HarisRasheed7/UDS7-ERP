@@ -555,16 +555,16 @@ async function updateSalesOrderStatus(
 ) {
   const { rows } = await client.query(
     `UPDATE sales_orders
-     SET status = $3,
-         decision_reason = COALESCE($4, decision_reason),
-         cancellation_reason = COALESCE($5, cancellation_reason),
-         approved_by = COALESCE($6, approved_by),
-         approved_at = CASE WHEN $6 IS NOT NULL THEN NOW() ELSE approved_at END,
-         confirmed_by = COALESCE($7, confirmed_by),
-         confirmed_at = CASE WHEN $7 IS NOT NULL THEN NOW() ELSE confirmed_at END,
-         cancelled_by = COALESCE($8, cancelled_by),
-         cancelled_at = CASE WHEN $8 IS NOT NULL THEN NOW() ELSE cancelled_at END,
-         updated_by = $9,
+     SET status = $3::varchar,
+         decision_reason = COALESCE($4::text, decision_reason),
+         cancellation_reason = COALESCE($5::text, cancellation_reason),
+         approved_by = COALESCE($6::uuid, approved_by),
+         approved_at = CASE WHEN $6::uuid IS NOT NULL THEN NOW() ELSE approved_at END,
+         confirmed_by = COALESCE($7::uuid, confirmed_by),
+         confirmed_at = CASE WHEN $7::uuid IS NOT NULL THEN NOW() ELSE confirmed_at END,
+         cancelled_by = COALESCE($8::uuid, cancelled_by),
+         cancelled_at = CASE WHEN $8::uuid IS NOT NULL THEN NOW() ELSE cancelled_at END,
+         updated_by = $9::uuid,
          version = version + 1
      WHERE organization_id = $1 AND id = $2
      RETURNING *`,
@@ -990,13 +990,13 @@ async function updateSalesReturnPosted(
 ) {
   const { rows } = await client.query(
     `UPDATE sales_returns
-     SET status = $3,
-         decision_reason = COALESCE($4, decision_reason),
-         inventory_tx_id = COALESCE($5, inventory_tx_id),
-         approved_by = CASE WHEN $3 IN ('POSTED', 'APPROVED', 'REJECTED') THEN $6 ELSE approved_by END,
-         approved_at = CASE WHEN $3 IN ('POSTED', 'APPROVED', 'REJECTED') THEN NOW() ELSE approved_at END,
-         posted_by = CASE WHEN $3 = 'POSTED' THEN $6 ELSE posted_by END,
-         posted_at = CASE WHEN $3 = 'POSTED' THEN NOW() ELSE posted_at END,
+     SET status = $3::varchar,
+         decision_reason = COALESCE($4::text, decision_reason),
+         inventory_tx_id = COALESCE($5::uuid, inventory_tx_id),
+         approved_by = CASE WHEN $3::varchar IN ('POSTED', 'APPROVED', 'REJECTED') THEN $6::uuid ELSE approved_by END,
+         approved_at = CASE WHEN $3::varchar IN ('POSTED', 'APPROVED', 'REJECTED') THEN NOW() ELSE approved_at END,
+         posted_by = CASE WHEN $3::varchar = 'POSTED' THEN $6::uuid ELSE posted_by END,
+         posted_at = CASE WHEN $3::varchar = 'POSTED' THEN NOW() ELSE posted_at END,
          version = version + 1
      WHERE organization_id = $1 AND id = $2
      RETURNING *`,
@@ -1110,9 +1110,9 @@ async function updateInvoicingHandoffStatus(
 ) {
   const { rows } = await client.query(
     `UPDATE sales_invoicing_handoffs
-     SET status = $3,
-         ar_invoice_reference = COALESCE($4, ar_invoice_reference),
-         invoiced_at = CASE WHEN $3 IN ('INVOICED', 'POSTED_TO_AR') THEN COALESCE(invoiced_at, NOW()) ELSE invoiced_at END
+     SET status = $3::varchar,
+         ar_invoice_reference = COALESCE($4::varchar, ar_invoice_reference),
+         invoiced_at = CASE WHEN $3::varchar IN ('INVOICED', 'POSTED_TO_AR') THEN COALESCE(invoiced_at, NOW()) ELSE invoiced_at END
      WHERE organization_id = $1 AND id = $2
      RETURNING *`,
     [organizationId, handoffId, status, arInvoiceReference]
