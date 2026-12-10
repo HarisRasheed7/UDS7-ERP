@@ -1843,6 +1843,92 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Sales order cancelled and reservations released' } }
         }
+      },
+      '/sales/orders/{id}/deliveries': {
+        post: {
+          summary: 'Post partial or full delivery issuing reserved inventory and queuing AR invoice handoff',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Sales delivery posted cleanly' } }
+        }
+      },
+      '/sales/deliveries': {
+        get: {
+          summary: 'List dispatched and delivered shipments across tenant organization',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated sales deliveries list' } }
+        }
+      },
+      '/sales/deliveries/{id}': {
+        get: {
+          summary: 'Inspect delivery shipment lines, inventory link, and event history',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Sales delivery detail payload' } }
+        }
+      },
+      '/sales/returns': {
+        get: {
+          summary: 'List customer sales returns with customer and status filtering',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated sales returns list' } }
+        },
+        post: {
+          summary: 'Create customer sales return bounded by delivered quantities',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Sales return created cleanly awaiting SoD approval' } }
+        }
+      },
+      '/sales/returns/{id}': {
+        get: {
+          summary: 'Inspect sales return lines, restock option, and event history',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Sales return detail payload' } }
+        }
+      },
+      '/sales/returns/{id}/decision': {
+        post: {
+          summary: 'Approve or reject sales return (SoD), restock inventory and emit AR credit handoff',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Sales return decision recorded cleanly' } }
+        }
+      },
+      '/sales/invoicing-handoffs': {
+        get: {
+          summary: 'List AR invoicing and credit memo handoff contracts emitted by sales fulfillment and returns',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated AR invoicing handoffs list' } }
+        }
+      },
+      '/sales/invoicing-handoffs/{id}': {
+        get: {
+          summary: 'Inspect structured AR invoicing or credit memo handoff payload',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AR invoicing handoff detail payload' } }
+        }
+      },
+      '/sales/invoicing-handoffs/{id}/status': {
+        post: {
+          summary: 'Update AR invoicing handoff status and external invoice reference',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AR invoicing handoff updated cleanly' } }
+        }
+      },
+      '/sales/customers/{id}/history': {
+        get: {
+          summary: 'Retrieve customer lifetime sales stats, open exposure, quotations, orders, and returns',
+          tags: ['Sales Order & Fulfillment'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Customer sales history report' } }
+        }
       }
     }
   };
