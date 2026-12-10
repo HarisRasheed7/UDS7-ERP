@@ -181,6 +181,73 @@ const confirmSalesOrderSchema = z.object({
   notes: z.string().trim().max(1000).optional().nullable()
 });
 
+const cancelSalesOrderSchema = z.object({
+  reason: z.string().trim().min(3).max(1000),
+  expectedVersion: z.coerce.number().int().min(1).optional()
+});
+
+const salesDeliveryLineSchema = z.object({
+  salesOrderLineId: uuidSchema,
+  deliveredQty: positiveDecimalField,
+  binId: uuidSchema.optional().nullable(),
+  batchNumber: z.string().trim().max(100).optional().nullable(),
+  serialNumbers: z.array(z.string().trim().min(1).max(100)).max(500).optional().default([])
+});
+
+const createSalesDeliverySchema = z.object({
+  warehouseId: uuidSchema.optional().nullable(),
+  locationId: uuidSchema.optional().nullable(),
+  deliveryDate: optionalDateString,
+  carrierName: z.string().trim().max(120).optional().nullable(),
+  trackingReference: z.string().trim().max(120).optional().nullable(),
+  notes: z.string().trim().max(2000).optional().nullable(),
+  expectedOrderVersion: z.coerce.number().int().min(1).optional(),
+  lines: z.array(salesDeliveryLineSchema).min(1).max(200)
+});
+
+const salesReturnLineSchema = z.object({
+  salesOrderLineId: uuidSchema,
+  deliveryLineId: uuidSchema.optional().nullable(),
+  returnQty: positiveDecimalField,
+  binId: uuidSchema.optional().nullable(),
+  batchNumber: z.string().trim().max(100).optional().nullable(),
+  serialNumbers: z.array(z.string().trim().min(1).max(100)).max(500).optional().default([]),
+  reason: z.string().trim().max(500).optional().nullable()
+});
+
+const createSalesReturnSchema = z.object({
+  salesOrderId: uuidSchema,
+  deliveryId: uuidSchema.optional().nullable(),
+  warehouseId: uuidSchema.optional().nullable(),
+  locationId: uuidSchema.optional().nullable(),
+  returnDate: optionalDateString,
+  returnReason: z.string().trim().min(3).max(1000),
+  restockInventory: z.boolean().optional().default(true),
+  lines: z.array(salesReturnLineSchema).min(1).max(200)
+});
+
+const salesReturnDecisionSchema = z.object({
+  decision: z.enum(['APPROVE', 'REJECT']),
+  reason: z.string().trim().min(2).max(1000).optional().nullable(),
+  expectedVersion: z.coerce.number().int().min(1).optional()
+});
+
+const updateSalesHandoffSchema = z.object({
+  status: z.enum(SALES_HANDOFF_STATUSES),
+  arInvoiceReference: z.string().trim().max(120).optional().nullable()
+});
+
+const salesListQuerySchema = z.object({
+  search: z.string().trim().max(120).optional(),
+  status: z.string().trim().max(40).optional(),
+  customerId: uuidSchema.optional(),
+  locationId: uuidSchema.optional(),
+  fromDate: optionalDateString,
+  toDate: optionalDateString,
+  limit: z.coerce.number().int().min(1).max(200).optional().default(50),
+  offset: z.coerce.number().int().min(0).optional().default(0)
+});
+
 module.exports = {
   SALES_QUOTATION_STATUSES,
   SALES_ORDER_STATUSES,
@@ -197,5 +264,13 @@ module.exports = {
   createSalesOrderSchema,
   updateSalesOrderSchema,
   salesOrderDecisionSchema,
-  confirmSalesOrderSchema
+  confirmSalesOrderSchema,
+  cancelSalesOrderSchema,
+  salesDeliveryLineSchema,
+  createSalesDeliverySchema,
+  salesReturnLineSchema,
+  createSalesReturnSchema,
+  salesReturnDecisionSchema,
+  updateSalesHandoffSchema,
+  salesListQuerySchema
 };
