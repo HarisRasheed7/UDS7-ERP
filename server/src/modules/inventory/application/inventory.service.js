@@ -1631,6 +1631,121 @@ async function reverseTransaction({
   });
 }
 
+async function createReservationInTx(
+  client,
+  tenantContext,
+  { payload, idempotencyKey = null, context = {} }
+) {
+  const orgId = tenantContext.organizationId;
+  const effectiveKey = payload.idempotencyKey || idempotencyKey || null;
+
+  return runWithIdempotency(
+    client,
+    orgId,
+    'RESERVATION',
+    effectiveKey,
+    payload,
+    async (key, reqHash) => {
+      const location = await assertLocationActive(
+        client,
+        orgId,
+        payload.locationId,
+        'Reservation location'
+      );
+      const ctx = await loadPolicyAndCalendarContext(client, orgId, location);
+      const product = await repo.findProductById(client, orgId, payload.productId);
+      domain.assertProductStockEligible(product, payload, ctx.effectivePolicy);
+
+      let variant = null;
+      if (payload.variantId) {
+        variant = await repo.findVariantById(client, orgId, payload.variantId, product.id);
+        if (!variant) throw new NotFoundError('Variant not found for product.');
+      }
+
+      const enteredUomId = payload.uomId || product.default_uom_id;
+      const conversion = domain.resolveUomConversion({
+        enteredQuantity: payload.quantity,
+        enteredUomId,
+        productBaseUomId: product.default_uom_id,
+        conversions: ctx.conversions
+      });
+
+      const trackingKey = domain.resolveTrackingKey({
+        batchNumber: payload.batchNumber || null
+      });
+      const lockedBalance = await repo.ensureAndLockBalance(client, {
+        organizationId: orgId,
+        locationId: location.id,
+        productId: product.id,
+        variantId: variant?.id || null,
+        trackingKey,
+        batchNumber: payload.batchNumber || null,
+        baseUomId: product.default_uom_id
+      });
+
+      const availDec = toDecimal(lockedBalance.on_hand_qty).minus(
+        toDecimal(lockedBalance.reserved_qty)
+      );
+      const reqDec = toDecimal(conversion.baseQuantity);
+      if (availDec.lt(reqDec)) {
+        await repo.disableEngineBalanceWrite(client);
+        throw new BusinessRuleError(
+          `Insufficient available stock to reserve "${product.sku}": requested ${conversion.baseQuantity}, available ${formatQuantity(availDec)}.`
+        );
+      }
+
+      const nextReserved = formatQuantity(toDecimal(lockedBalance.reserved_qty).plus(reqDec));
+      await repo.updateLockedBalance(client, {
+        organizationId: orgId,
+        balanceId: lockedBalance.id,
+        onHandQty: lockedBalance.on_hand_qty,
+        reservedQty: nextReserved,
+        valuationCost: lockedBalance.valuation_cost
+      });
+      await repo.disableEngineBalanceWrite(client);
+
+      const resNumber = await repo.allocateSequenceNumber(client, orgId, 'RESERVATION', 'RES');
+      const createdRes = await repo.insertReservation(client, {
+        organizationId: orgId,
+        reservationNumber: resNumber,
+        locationId: location.id,
+        productId: product.id,
+        variantId: variant?.id || null,
+        trackingKey,
+        enteredQuantity: conversion.enteredQuantity,
+        enteredUomId: conversion.enteredUomId,
+        conversionFactor: conversion.conversionFactor,
+        baseUomId: conversion.baseUomId,
+        reservedBaseQty: conversion.baseQuantity,
+        referenceType: payload.referenceType || null,
+        referenceId: payload.referenceId || null,
+        referenceCode: payload.referenceCode || null,
+        expiresAt: payload.expiresAt || null,
+        notes: payload.notes || null,
+        idempotencyKey: key,
+        requestHash: reqHash,
+        createdBy: tenantContext.userId || null
+      });
+
+      const hydrated = await repo.findReservationById(client, orgId, createdRes.id);
+      const body = domain.serializeReservation(hydrated);
+
+      await emitInventoryAuditAndOutbox(client, tenantContext, {
+        action: 'INVENTORY_RESERVATION_CREATED',
+        entityType: 'INVENTORY_RESERVATION',
+        entityId: createdRes.id,
+        summary: `Reserved ${conversion.baseQuantity} base units of "${product.sku}" at "${location.code}"`,
+        newState: body,
+        outboxEventType: 'inventory.reservation.created',
+        outboxPayload: { reservationId: createdRes.id, reservationNumber: resNumber },
+        context
+      });
+
+      return { status: 201, body, reservationId: createdRes.id };
+    }
+  );
+}
+
 async function createReservation({
   pool,
   tenantContext,
@@ -1655,116 +1770,9 @@ async function createReservation({
       locationId: locMeta.id
     });
 
-    return withTenantTransaction(pool, tenantContext, async (client) => {
-      const orgId = tenantContext.organizationId;
-      const effectiveKey = payload.idempotencyKey || idempotencyKey || null;
-
-      return runWithIdempotency(
-        client,
-        orgId,
-        'RESERVATION',
-        effectiveKey,
-        payload,
-        async (key, reqHash) => {
-          const location = await assertLocationActive(
-            client,
-            orgId,
-            payload.locationId,
-            'Reservation location'
-          );
-          const ctx = await loadPolicyAndCalendarContext(client, orgId, location);
-          const product = await repo.findProductById(client, orgId, payload.productId);
-          domain.assertProductStockEligible(product, payload, ctx.effectivePolicy);
-
-          let variant = null;
-          if (payload.variantId) {
-            variant = await repo.findVariantById(client, orgId, payload.variantId, product.id);
-            if (!variant) throw new NotFoundError('Variant not found for product.');
-          }
-
-          const enteredUomId = payload.uomId || product.default_uom_id;
-          const conversion = domain.resolveUomConversion({
-            enteredQuantity: payload.quantity,
-            enteredUomId,
-            productBaseUomId: product.default_uom_id,
-            conversions: ctx.conversions
-          });
-
-          const trackingKey = domain.resolveTrackingKey({
-            batchNumber: payload.batchNumber || null
-          });
-          const lockedBalance = await repo.ensureAndLockBalance(client, {
-            organizationId: orgId,
-            locationId: location.id,
-            productId: product.id,
-            variantId: variant?.id || null,
-            trackingKey,
-            batchNumber: payload.batchNumber || null,
-            baseUomId: product.default_uom_id
-          });
-
-          const availDec = toDecimal(lockedBalance.on_hand_qty).minus(
-            toDecimal(lockedBalance.reserved_qty)
-          );
-          const reqDec = toDecimal(conversion.baseQuantity);
-          if (availDec.lt(reqDec)) {
-            await repo.disableEngineBalanceWrite(client);
-            throw new BusinessRuleError(
-              `Insufficient available stock to reserve "${product.sku}": requested ${conversion.baseQuantity}, available ${formatQuantity(availDec)}.`
-            );
-          }
-
-          const nextReserved = formatQuantity(toDecimal(lockedBalance.reserved_qty).plus(reqDec));
-          await repo.updateLockedBalance(client, {
-            organizationId: orgId,
-            balanceId: lockedBalance.id,
-            onHandQty: lockedBalance.on_hand_qty,
-            reservedQty: nextReserved,
-            valuationCost: lockedBalance.valuation_cost
-          });
-          await repo.disableEngineBalanceWrite(client);
-
-          const resNumber = await repo.allocateSequenceNumber(client, orgId, 'RESERVATION', 'RES');
-          const createdRes = await repo.insertReservation(client, {
-            organizationId: orgId,
-            reservationNumber: resNumber,
-            locationId: location.id,
-            productId: product.id,
-            variantId: variant?.id || null,
-            trackingKey,
-            enteredQuantity: conversion.enteredQuantity,
-            enteredUomId: conversion.enteredUomId,
-            conversionFactor: conversion.conversionFactor,
-            baseUomId: conversion.baseUomId,
-            reservedBaseQty: conversion.baseQuantity,
-            referenceType: payload.referenceType || null,
-            referenceId: payload.referenceId || null,
-            referenceCode: payload.referenceCode || null,
-            expiresAt: payload.expiresAt || null,
-            notes: payload.notes || null,
-            idempotencyKey: key,
-            requestHash: reqHash,
-            createdBy: tenantContext.userId || null
-          });
-
-          const hydrated = await repo.findReservationById(client, orgId, createdRes.id);
-          const body = domain.serializeReservation(hydrated);
-
-          await emitInventoryAuditAndOutbox(client, tenantContext, {
-            action: 'INVENTORY_RESERVATION_CREATED',
-            entityType: 'INVENTORY_RESERVATION',
-            entityId: createdRes.id,
-            summary: `Reserved ${conversion.baseQuantity} base units of "${product.sku}" at "${location.code}"`,
-            newState: body,
-            outboxEventType: 'inventory.reservation.created',
-            outboxPayload: { reservationId: createdRes.id, reservationNumber: resNumber },
-            context
-          });
-
-          return { status: 201, body, reservationId: createdRes.id };
-        }
-      );
-    });
+    return withTenantTransaction(pool, tenantContext, (client) =>
+      createReservationInTx(client, tenantContext, { payload, idempotencyKey, context })
+    );
   });
 }
 
@@ -2346,6 +2354,7 @@ module.exports = {
   decideAdjustment,
   reverseTransaction,
   createReservation,
+  createReservationInTx,
   releaseReservation,
   fulfillReservation,
   listBalances,
