@@ -394,6 +394,25 @@ function buildCommandCenterCatalog() {
       href: '/warehouses',
       sectionLabel: 'Operations',
       requiredPermission: PERMISSIONS.WAREHOUSE_CATALOG_VIEW
+    },
+    {
+      id: 'action-open-purchasing',
+      kind: 'NAVIGATION',
+      label: 'Open Purchasing & Procurement',
+      description:
+        'Manage purchase requisitions, POs, maker-checker approvals, goods receipts, returns, and AP handoffs',
+      href: '/purchasing',
+      sectionLabel: 'Operations',
+      requiredPermission: PERMISSIONS.PURCHASE_ORDER_VIEW
+    },
+    {
+      id: 'action-create-purchase-order',
+      kind: 'QUICK_CREATE',
+      label: 'Create Purchase Order',
+      description: 'Draft a supplier purchase order with commercial terms and expected delivery',
+      href: '/purchasing',
+      sectionLabel: 'Quick Create',
+      requiredPermission: PERMISSIONS.PURCHASE_ORDER_CREATE
     }
   ];
 }

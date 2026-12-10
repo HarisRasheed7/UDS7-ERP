@@ -1565,6 +1565,126 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Warehouse lot/serial/traceability snapshot' } }
         }
+      },
+      '/purchasing/requisitions': {
+        get: {
+          summary: 'List purchase requisitions across tenant organization',
+          tags: ['Purchasing & Procurement'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated purchase requisitions list' } }
+        },
+        post: {
+          summary: 'Create a draft or immediately submitted purchase requisition',
+          tags: ['Purchasing & Procurement'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Purchase requisition created cleanly' } }
+        }
+      },
+      '/purchasing/requisitions/{id}/decision': {
+        post: {
+          summary: 'Approve or reject a submitted purchase requisition (enforces SoD)',
+          tags: ['Purchasing & Procurement'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Requisition decision recorded cleanly' } }
+        }
+      },
+      '/purchasing/requisitions/{id}/convert-to-po': {
+        post: {
+          summary: 'Convert approved requisition quantities into a traceable purchase order',
+          tags: ['Purchasing & Procurement'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Purchase order generated cleanly from requisition' } }
+        }
+      },
+      '/purchasing/purchase-orders': {
+        get: {
+          summary: 'List purchase orders with supplier terms, currency, and fulfillment statuses',
+          tags: ['Purchasing & Procurement'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated purchase orders list' } }
+        },
+        post: {
+          summary: 'Create a purchase order capturing supplier payment terms and lead time',
+          tags: ['Purchasing & Procurement'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Purchase order created cleanly' } }
+        }
+      },
+      '/purchasing/purchase-orders/{id}': {
+        get: {
+          summary:
+            'Inspect purchase order detail, commitment, receipts, returns, AP handoffs, and history',
+          tags: ['Purchasing & Procurement'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Purchase order detail payload' } }
+        },
+        patch: {
+          summary:
+            'Amend purchase order safely before receipt (post-approval edits reset approval cleanly)',
+          tags: ['Purchasing & Procurement'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Purchase order updated cleanly' } }
+        }
+      },
+      '/purchasing/purchase-orders/{id}/decision': {
+        post: {
+          summary:
+            'Approve or reject purchase order (enforces SoD maker-checker and records commitment)',
+          tags: ['Purchasing & Procurement'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Purchase order decision recorded cleanly' } }
+        }
+      },
+      '/purchasing/purchase-orders/{id}/receipts': {
+        post: {
+          summary:
+            'Post full or partial goods receipt with discrepancy recording and authoritative stock posting',
+          tags: ['Purchasing & Procurement'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ $ref: '#/components/parameters/IdempotencyKeyHeader' }],
+          responses: {
+            201: { description: 'Goods receipt posted atomically with AP accrual handoff' }
+          }
+        }
+      },
+      '/purchasing/returns': {
+        get: {
+          summary: 'List purchase returns and debit memo handoffs',
+          tags: ['Purchasing & Procurement'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated purchase returns list' } }
+        },
+        post: {
+          summary: 'Create purchase return bounded by accepted PO/GRN quantities',
+          tags: ['Purchasing & Procurement'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Purchase return created cleanly' } }
+        }
+      },
+      '/purchasing/returns/{id}/post': {
+        post: {
+          summary:
+            'Post approved purchase return issuing stock via authoritative inventory engine and emitting AP debit memo',
+          tags: ['Purchasing & Procurement'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Purchase return posted atomically' } }
+        }
+      },
+      '/purchasing/commitments': {
+        get: {
+          summary: 'List PO encumbrance commitments and liquidation balances',
+          tags: ['Purchasing & Procurement'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated commitments ledger' } }
+        }
+      },
+      '/purchasing/ap-handoffs': {
+        get: {
+          summary: 'List structured AP 3-way match accrual and debit memo handoffs',
+          tags: ['Purchasing & Procurement'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated AP handoff contracts' } }
+        }
       }
     }
   };
