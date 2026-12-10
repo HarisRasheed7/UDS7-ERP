@@ -368,6 +368,321 @@ async function listQuotations(client, organizationId, query = {}) {
   return { total: countRows[0]?.total || 0, limit, offset, items: rows };
 }
 
+async function insertSalesOrder(client, o) {
+  const { rows } = await client.query(
+    `INSERT INTO sales_orders (
+       organization_id, company_id, branch_id, quotation_id, customer_id,
+       source_warehouse_id, source_location_id, order_number, order_date,
+       requested_delivery_date, payment_term_id, currency_code, exchange_rate,
+       subtotal_amount, discount_amount, tax_amount, total_amount,
+       max_line_discount_pct, requires_discount_approval, status, notes,
+       created_by, updated_by
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
+     RETURNING *`,
+    [
+      o.organizationId,
+      o.companyId || null,
+      o.branchId || null,
+      o.quotationId || null,
+      o.customerId,
+      o.sourceWarehouseId || null,
+      o.sourceLocationId,
+      o.orderNumber,
+      o.orderDate,
+      o.requestedDeliveryDate || null,
+      o.paymentTermId || null,
+      o.currencyCode || 'USD',
+      o.exchangeRate || 1,
+      o.subtotalAmount,
+      o.discountAmount,
+      o.taxAmount,
+      o.totalAmount,
+      o.maxLineDiscountPct || '0.0000',
+      Boolean(o.requiresDiscountApproval),
+      o.status || 'DRAFT',
+      o.notes || null,
+      o.createdBy || null,
+      o.createdBy || null
+    ]
+  );
+  return rows[0];
+}
+
+async function insertSalesOrderLine(client, l) {
+  const { rows } = await client.query(
+    `INSERT INTO sales_order_lines (
+       organization_id, sales_order_id, line_number, product_id, variant_id, uom_id,
+       ordered_qty, reserved_qty, delivered_qty, returned_qty, cancelled_qty,
+       list_unit_price, unit_price, price_overridden, discount_pct, tax_rate_pct,
+       line_subtotal, line_discount_amount, line_tax_amount, line_total, notes
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,0,0,0,0,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+     RETURNING *`,
+    [
+      l.organizationId,
+      l.salesOrderId,
+      l.lineNumber,
+      l.productId,
+      l.variantId || null,
+      l.uomId,
+      l.orderedQty,
+      l.listUnitPrice,
+      l.unitPrice,
+      Boolean(l.priceOverridden),
+      l.discountPct || '0.0000',
+      l.taxRatePct || '0.0000',
+      l.lineSubtotal,
+      l.lineDiscountAmount,
+      l.lineTaxAmount,
+      l.lineTotal,
+      l.notes || null
+    ]
+  );
+  return rows[0];
+}
+
+async function deleteSalesOrderLines(client, organizationId, salesOrderId) {
+  await client.query(
+    `DELETE FROM sales_order_lines WHERE organization_id = $1 AND sales_order_id = $2`,
+    [organizationId, salesOrderId]
+  );
+}
+
+async function findSalesOrderById(client, organizationId, salesOrderId, { forUpdate = false } = {}) {
+  const lockClause = forUpdate ? ' FOR UPDATE OF so' : '';
+  const { rows } = await client.query(
+    `SELECT so.*,
+            c.customer_code, c.name AS customer_name,
+            loc.code AS location_code, loc.name AS location_name
+     FROM sales_orders so
+     LEFT JOIN customers c
+       ON c.organization_id = so.organization_id AND c.id = so.customer_id
+     LEFT JOIN locations loc
+       ON loc.organization_id = so.organization_id AND loc.id = so.source_location_id
+     WHERE so.organization_id = $1 AND so.id = $2${lockClause}`,
+    [organizationId, salesOrderId]
+  );
+  return rows[0] || null;
+}
+
+async function listSalesOrderLines(client, organizationId, salesOrderId, { forUpdate = false } = {}) {
+  const lockClause = forUpdate ? ' FOR UPDATE OF sol' : '';
+  const { rows } = await client.query(
+    `SELECT sol.*,
+            p.sku AS product_sku, p.name AS product_name,
+            p.product_type, p.tracking_type, p.default_uom_id,
+            u.code AS uom_code
+     FROM sales_order_lines sol
+     LEFT JOIN products p
+       ON p.organization_id = sol.organization_id AND p.id = sol.product_id
+     LEFT JOIN units_of_measure u
+       ON u.organization_id = sol.organization_id AND u.id = sol.uom_id
+     WHERE sol.organization_id = $1 AND sol.sales_order_id = $2
+     ORDER BY sol.line_number ASC${lockClause}`,
+    [organizationId, salesOrderId]
+  );
+  return rows;
+}
+
+async function updateSalesOrderDraftHeader(
+  client,
+  {
+    organizationId,
+    salesOrderId,
+    sourceWarehouseId,
+    sourceLocationId,
+    requestedDeliveryDate,
+    paymentTermId,
+    subtotalAmount,
+    discountAmount,
+    taxAmount,
+    totalAmount,
+    maxLineDiscountPct,
+    requiresDiscountApproval,
+    notes,
+    updatedBy
+  }
+) {
+  const { rows } = await client.query(
+    `UPDATE sales_orders
+     SET source_warehouse_id = $3,
+         source_location_id = $4,
+         requested_delivery_date = $5,
+         payment_term_id = $6,
+         subtotal_amount = $7,
+         discount_amount = $8,
+         tax_amount = $9,
+         total_amount = $10,
+         max_line_discount_pct = $11,
+         requires_discount_approval = $12,
+         notes = $13,
+         updated_by = $14,
+         version = version + 1
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [
+      organizationId,
+      salesOrderId,
+      sourceWarehouseId || null,
+      sourceLocationId,
+      requestedDeliveryDate || null,
+      paymentTermId || null,
+      subtotalAmount,
+      discountAmount,
+      taxAmount,
+      totalAmount,
+      maxLineDiscountPct,
+      Boolean(requiresDiscountApproval),
+      notes || null,
+      updatedBy || null
+    ]
+  );
+  return rows[0] || null;
+}
+
+async function updateSalesOrderStatus(
+  client,
+  {
+    organizationId,
+    salesOrderId,
+    status,
+    decisionReason = undefined,
+    cancellationReason = undefined,
+    approvedBy = undefined,
+    confirmedBy = undefined,
+    cancelledBy = undefined,
+    updatedBy = null
+  }
+) {
+  const { rows } = await client.query(
+    `UPDATE sales_orders
+     SET status = $3,
+         decision_reason = COALESCE($4, decision_reason),
+         cancellation_reason = COALESCE($5, cancellation_reason),
+         approved_by = COALESCE($6, approved_by),
+         approved_at = CASE WHEN $6 IS NOT NULL THEN NOW() ELSE approved_at END,
+         confirmed_by = COALESCE($7, confirmed_by),
+         confirmed_at = CASE WHEN $7 IS NOT NULL THEN NOW() ELSE confirmed_at END,
+         cancelled_by = COALESCE($8, cancelled_by),
+         cancelled_at = CASE WHEN $8 IS NOT NULL THEN NOW() ELSE cancelled_at END,
+         updated_by = $9,
+         version = version + 1
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [
+      organizationId,
+      salesOrderId,
+      status,
+      decisionReason === undefined ? null : decisionReason,
+      cancellationReason === undefined ? null : cancellationReason,
+      approvedBy === undefined ? null : approvedBy,
+      confirmedBy === undefined ? null : confirmedBy,
+      cancelledBy === undefined ? null : cancelledBy,
+      updatedBy
+    ]
+  );
+  return rows[0] || null;
+}
+
+async function updateSalesOrderLineReservation(
+  client,
+  { organizationId, lineId, reservedQty, inventoryReservationId }
+) {
+  const { rows } = await client.query(
+    `UPDATE sales_order_lines
+     SET reserved_qty = $3,
+         inventory_reservation_id = $4
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [organizationId, lineId, reservedQty, inventoryReservationId || null]
+  );
+  return rows[0] || null;
+}
+
+async function updateSalesOrderLineFulfillment(
+  client,
+  { organizationId, lineId, reservedQty, deliveredQty, returnedQty, cancelledQty }
+) {
+  const { rows } = await client.query(
+    `UPDATE sales_order_lines
+     SET reserved_qty = COALESCE($3, reserved_qty),
+         delivered_qty = COALESCE($4, delivered_qty),
+         returned_qty = COALESCE($5, returned_qty),
+         cancelled_qty = COALESCE($6, cancelled_qty)
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [
+      organizationId,
+      lineId,
+      reservedQty === undefined ? null : reservedQty,
+      deliveredQty === undefined ? null : deliveredQty,
+      returnedQty === undefined ? null : returnedQty,
+      cancelledQty === undefined ? null : cancelledQty
+    ]
+  );
+  return rows[0] || null;
+}
+
+async function listSalesOrders(client, organizationId, query = {}) {
+  const { limit, offset } = buildLimitOffset(query);
+  const params = [organizationId];
+  const conditions = ['so.organization_id = $1'];
+
+  if (query.status) {
+    params.push(query.status);
+    conditions.push(`so.status = $${params.length}`);
+  }
+  if (query.customerId) {
+    params.push(query.customerId);
+    conditions.push(`so.customer_id = $${params.length}`);
+  }
+  if (query.locationId) {
+    params.push(query.locationId);
+    conditions.push(`so.source_location_id = $${params.length}`);
+  }
+  if (query.fromDate) {
+    params.push(query.fromDate);
+    conditions.push(`so.order_date >= $${params.length}`);
+  }
+  if (query.toDate) {
+    params.push(query.toDate);
+    conditions.push(`so.order_date <= $${params.length}`);
+  }
+  if (query.search) {
+    params.push(`%${query.search}%`);
+    conditions.push(
+      `(so.order_number ILIKE $${params.length} OR c.name ILIKE $${params.length} OR c.customer_code ILIKE $${params.length})`
+    );
+  }
+
+  const whereClause = conditions.join(' AND ');
+  const { rows: countRows } = await client.query(
+    `SELECT COUNT(*)::INTEGER AS total
+     FROM sales_orders so
+     LEFT JOIN customers c
+       ON c.organization_id = so.organization_id AND c.id = so.customer_id
+     WHERE ${whereClause}`,
+    params
+  );
+
+  params.push(limit, offset);
+  const { rows } = await client.query(
+    `SELECT so.*,
+            c.customer_code, c.name AS customer_name,
+            loc.code AS location_code, loc.name AS location_name
+     FROM sales_orders so
+     LEFT JOIN customers c
+       ON c.organization_id = so.organization_id AND c.id = so.customer_id
+     LEFT JOIN locations loc
+       ON loc.organization_id = so.organization_id AND loc.id = so.source_location_id
+     WHERE ${whereClause}
+     ORDER BY so.order_date DESC, so.created_at DESC
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
+  );
+
+  return { total: countRows[0]?.total || 0, limit, offset, items: rows };
+}
+
 module.exports = {
   buildLimitOffset,
   allocateSequenceNumber,
@@ -387,5 +702,15 @@ module.exports = {
   findQuotationById,
   listQuotationLines,
   updateQuotationStatus,
-  listQuotations
+  listQuotations,
+  insertSalesOrder,
+  insertSalesOrderLine,
+  deleteSalesOrderLines,
+  findSalesOrderById,
+  listSalesOrderLines,
+  updateSalesOrderDraftHeader,
+  updateSalesOrderStatus,
+  updateSalesOrderLineReservation,
+  updateSalesOrderLineFulfillment,
+  listSalesOrders
 };
