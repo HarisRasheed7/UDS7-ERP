@@ -132,6 +132,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['warehouse.catalog.view']
   },
   {
+    path: '/purchasing',
+    title: 'Purchasing & Procurement',
+    section: 'Operations',
+    description:
+      'Purchase requisitions, supplier-term purchase orders, SoD approvals, discrepancy goods receipts, returns, and AP handoffs.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['purchase.order.view', 'purchase.requisition.view']
+  },
+  {
     path: '/modules/inventory',
     title: 'Inventory & Stock',
     section: 'Operations',

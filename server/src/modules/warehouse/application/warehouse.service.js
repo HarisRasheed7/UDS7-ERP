@@ -74,18 +74,20 @@ async function assertWarehousePermitted({
   permissionCode,
   capability = null
 }) {
-  await assertAuthorized({
-    pool,
-    tenantContext,
-    permissionCode,
-    scope: {
-      companyId: warehouse.company_id || tenantContext.companyId || undefined,
-      branchId: warehouse.branch_id || tenantContext.branchId || undefined,
-      warehouseId: warehouse.id,
-      locationId: warehouse.location_id || undefined
-    },
-    tenantCache
-  });
+  if (permissionCode) {
+    await assertAuthorized({
+      pool,
+      tenantContext,
+      permissionCode,
+      scope: {
+        companyId: warehouse.company_id || tenantContext.companyId || undefined,
+        branchId: warehouse.branch_id || tenantContext.branchId || undefined,
+        warehouseId: warehouse.id,
+        locationId: warehouse.location_id || undefined
+      },
+      tenantCache
+    });
+  }
 
   if (client && capability) {
     const grant = await repo.findAccessGrant(
@@ -670,6 +672,237 @@ async function resolveLineLotAndSerialsInTx(
   return lot;
 }
 
+async function receiveIntoWarehouseInTx(
+  client,
+  {
+    pool,
+    tenantContext,
+    tenantCache = null,
+    warehouseId,
+    payload,
+    idempotencyKey = null,
+    permissionCode = PERMISSIONS.WAREHOUSE_OPERATIONS_EXECUTE,
+    context = {}
+  }
+) {
+  const orgId = tenantContext.organizationId;
+  const warehouse = await assertWarehouseExistsAndAuthorized({
+    pool,
+    client,
+    tenantContext,
+    tenantCache,
+    warehouseId,
+    permissionCode,
+    capability: 'can_putaway',
+    requireActiveStatus: true
+  });
+
+  const invLines = [];
+  const linePlans = [];
+
+  for (const line of payload.lines) {
+    const targetBinId = line.binId || payload.destinationBinId || null;
+    let targetBin = null;
+    if (targetBinId) {
+      targetBin = await repo.findBinById(client, orgId, warehouse.id, targetBinId);
+    } else {
+      targetBin = await repo.findDefaultBinByLevel(client, orgId, warehouse.id, [
+        'RECEIVING_DOCK',
+        'BIN',
+        'STAGING'
+      ]);
+    }
+
+    const { product, conversions } = await repo.findProductAndConversions(
+      client,
+      orgId,
+      line.productId
+    );
+    if (!product) throw new NotFoundError('Product was not found.');
+
+    const conv = inventoryDomain.resolveUomConversion({
+      enteredQuantity: line.quantity,
+      enteredUomId: line.uomId || product.default_uom_id,
+      productBaseUomId: product.default_uom_id,
+      conversions
+    });
+
+    const lot = await resolveLineLotAndSerialsInTx(client, orgId, line, {
+      createMissingLot: true,
+      actorUserId: tenantContext.userId
+    });
+
+    if (targetBin) {
+      const fullBin = await repo.findBinById(client, orgId, warehouse.id, targetBin.id);
+      domain.assertBinCanReceive(
+        fullBin,
+        conv.baseQuantity,
+        fullBin.current_on_hand_qty || '0.0000'
+      );
+      targetBin = fullBin;
+    }
+
+    const serials = Array.isArray(line.serialNumbers)
+      ? line.serialNumbers.map((s) => s.trim()).filter(Boolean)
+      : [];
+    for (const sn of serials) {
+      const dupSerial = await repo.findSerialByNumber(client, orgId, line.productId, sn);
+      if (dupSerial) {
+        throw new ConflictError(`Serial number "${sn}" already exists for this product.`);
+      }
+    }
+
+    invLines.push({
+      productId: line.productId,
+      variantId: line.variantId || null,
+      uomId: line.uomId || product.default_uom_id,
+      quantity: line.quantity,
+      ...(line.unitCost !== undefined && line.unitCost !== null ? { unitCost: line.unitCost } : {}),
+      batchNumber: lot?.batch_number || line.batchNumber || null,
+      serialNumbers: serials,
+      expiryDate: lot?.expiry_date || line.expiryDate || null,
+      notes: line.notes || null
+    });
+
+    linePlans.push({
+      line,
+      product,
+      conv,
+      lot,
+      serials,
+      targetBin
+    });
+  }
+
+  // Single authoritative stock receipt via Phase 21 Inventory Engine inside same transaction
+  const invResult = await inventoryService.postReceiptInTx(client, tenantContext, {
+    payload: {
+      destinationLocationId: warehouse.location_id,
+      effectiveAt: payload.effectiveAt || undefined,
+      referenceType: payload.referenceType || 'WAREHOUSE_RECEIPT',
+      referenceId: payload.referenceId || warehouse.id,
+      referenceCode: payload.referenceCode || warehouse.code,
+      reasonCode: payload.reasonCode || undefined,
+      notes: payload.notes || `Warehouse receipt into ${warehouse.code}`,
+      idempotencyKey: payload.idempotencyKey || idempotencyKey || undefined,
+      lines: invLines
+    },
+    idempotencyKey: payload.idempotencyKey || idempotencyKey,
+    context
+  });
+
+  if (invResult.replayed) {
+    return { replayed: true, transaction: invResult.body, warehouse };
+  }
+
+  const inventoryTx = invResult.body;
+  const tasks = [];
+
+  for (const plan of linePlans) {
+    if (plan.targetBin) {
+      const binBal = await repo.ensureAndLockBinBalance(client, {
+        organizationId: orgId,
+        warehouseId: warehouse.id,
+        binId: plan.targetBin.id,
+        productId: plan.product.id,
+        variantId: plan.line.variantId || null,
+        lotId: plan.lot?.id || null,
+        baseUomId: plan.product.default_uom_id
+      });
+      const nextOnHand = formatQuantity(
+        toDecimal(binBal.on_hand_qty || '0').plus(toDecimal(plan.conv.baseQuantity))
+      );
+      await repo.updateBinBalanceQty(client, {
+        organizationId: orgId,
+        id: binBal.id,
+        onHandQty: nextOnHand,
+        reservedQty: binBal.reserved_qty || '0.0000'
+      });
+    }
+
+    const taskNum = await repo.allocateSequenceNumber(client, orgId, 'TASK', 'TSK');
+    const taskRow = await repo.insertTask(client, {
+      organizationId: orgId,
+      taskNumber: taskNum,
+      warehouseId: warehouse.id,
+      taskType: 'PUTAWAY',
+      status: 'COMPLETED',
+      productId: plan.product.id,
+      variantId: plan.line.variantId || null,
+      uomId: plan.product.default_uom_id,
+      plannedQty: plan.conv.baseQuantity,
+      completedQty: plan.conv.baseQuantity,
+      destinationBinId: plan.targetBin?.id || null,
+      lotId: plan.lot?.id || null,
+      serialNumbers: plan.serials,
+      referenceCode: payload.referenceCode || inventoryTx.transactionNumber,
+      inventoryTxId: inventoryTx.id,
+      completedBy: tenantContext.userId || null,
+      notes: payload.notes || null
+    });
+    tasks.push(domain.serializeTask(taskRow));
+
+    if (plan.serials.length > 0) {
+      for (const sn of plan.serials) {
+        const serialRow = await repo.insertSerial(client, {
+          organizationId: orgId,
+          productId: plan.product.id,
+          variantId: plan.line.variantId || null,
+          serialNumber: sn,
+          lotId: plan.lot?.id || null,
+          warehouseId: warehouse.id,
+          binId: plan.targetBin?.id || null,
+          status: 'IN_STOCK',
+          lastTransactionId: inventoryTx.id
+        });
+        await repo.insertTraceEvent(client, {
+          organizationId: orgId,
+          productId: plan.product.id,
+          variantId: plan.line.variantId || null,
+          lotId: plan.lot?.id || null,
+          serialId: serialRow.id,
+          warehouseId: warehouse.id,
+          binId: plan.targetBin?.id || null,
+          eventType: 'RECEIVE_PUTAWAY',
+          quantityDelta: '1.0000',
+          uomId: plan.product.default_uom_id,
+          inventoryTxId: inventoryTx.id,
+          taskId: taskRow.id,
+          actorUserId: tenantContext.userId || null,
+          notes: `Received into ${warehouse.code}${plan.targetBin ? ` / ${plan.targetBin.code}` : ''}`
+        });
+      }
+    } else {
+      await repo.insertTraceEvent(client, {
+        organizationId: orgId,
+        productId: plan.product.id,
+        variantId: plan.line.variantId || null,
+        lotId: plan.lot?.id || null,
+        warehouseId: warehouse.id,
+        binId: plan.targetBin?.id || null,
+        eventType: 'RECEIVE_PUTAWAY',
+        quantityDelta: plan.conv.baseQuantity,
+        uomId: plan.product.default_uom_id,
+        inventoryTxId: inventoryTx.id,
+        taskId: taskRow.id,
+        actorUserId: tenantContext.userId || null,
+        notes: `Received into ${warehouse.code}${plan.targetBin ? ` / ${plan.targetBin.code}` : ''}`
+      });
+    }
+  }
+
+  await emitWarehouseAuditAndOutbox(client, tenantContext, {
+    action: 'WAREHOUSE_STOCK_RECEIVED',
+    entityType: 'WAREHOUSE',
+    entityId: warehouse.id,
+    summary: `Received stock via ${inventoryTx.transactionNumber} into warehouse "${warehouse.code}"`,
+    newState: { inventoryTransactionId: inventoryTx.id, taskCount: tasks.length },
+    context
+  });
+
+  return { replayed: false, transaction: inventoryTx, tasks, warehouse };
+}
+
 async function receiveIntoWarehouse({
   pool,
   tenantContext,
@@ -680,224 +913,17 @@ async function receiveIntoWarehouse({
   context = {}
 }) {
   return executeWithDeadlockRetry(() =>
-    withTenantTransaction(pool, tenantContext, async (client) => {
-      const orgId = tenantContext.organizationId;
-      const warehouse = await assertWarehouseExistsAndAuthorized({
+    withTenantTransaction(pool, tenantContext, (client) =>
+      receiveIntoWarehouseInTx(client, {
         pool,
-        client,
         tenantContext,
         tenantCache,
         warehouseId,
-        permissionCode: PERMISSIONS.WAREHOUSE_OPERATIONS_EXECUTE,
-        capability: 'can_putaway',
-        requireActiveStatus: true
-      });
-
-      const invLines = [];
-      const linePlans = [];
-
-      for (const line of payload.lines) {
-        const targetBinId = line.binId || payload.destinationBinId || null;
-        let targetBin = null;
-        if (targetBinId) {
-          targetBin = await repo.findBinById(client, orgId, warehouse.id, targetBinId);
-        } else {
-          targetBin = await repo.findDefaultBinByLevel(client, orgId, warehouse.id, [
-            'RECEIVING_DOCK',
-            'BIN',
-            'STAGING'
-          ]);
-        }
-
-        const { product, conversions } = await repo.findProductAndConversions(
-          client,
-          orgId,
-          line.productId
-        );
-        if (!product) throw new NotFoundError('Product was not found.');
-
-        const conv = inventoryDomain.resolveUomConversion({
-          enteredQuantity: line.quantity,
-          enteredUomId: line.uomId || product.default_uom_id,
-          productBaseUomId: product.default_uom_id,
-          conversions
-        });
-
-        const lot = await resolveLineLotAndSerialsInTx(client, orgId, line, {
-          createMissingLot: true,
-          actorUserId: tenantContext.userId
-        });
-
-        if (targetBin) {
-          const fullBin = await repo.findBinById(client, orgId, warehouse.id, targetBin.id);
-          domain.assertBinCanReceive(
-            fullBin,
-            conv.baseQuantity,
-            fullBin.current_on_hand_qty || '0.0000'
-          );
-          targetBin = fullBin;
-        }
-
-        const serials = Array.isArray(line.serialNumbers)
-          ? line.serialNumbers.map((s) => s.trim()).filter(Boolean)
-          : [];
-        for (const sn of serials) {
-          const dupSerial = await repo.findSerialByNumber(client, orgId, line.productId, sn);
-          if (dupSerial) {
-            throw new ConflictError(`Serial number "${sn}" already exists for this product.`);
-          }
-        }
-
-        invLines.push({
-          productId: line.productId,
-          variantId: line.variantId || null,
-          uomId: line.uomId || product.default_uom_id,
-          quantity: line.quantity,
-          ...(line.unitCost !== undefined && line.unitCost !== null
-            ? { unitCost: line.unitCost }
-            : {}),
-          batchNumber: lot?.batch_number || line.batchNumber || null,
-          serialNumbers: serials,
-          expiryDate: lot?.expiry_date || line.expiryDate || null,
-          notes: line.notes || null
-        });
-
-        linePlans.push({
-          line,
-          product,
-          conv,
-          lot,
-          serials,
-          targetBin
-        });
-      }
-
-      // Single authoritative stock receipt via Phase 21 Inventory Engine inside same transaction
-      const invResult = await inventoryService.postReceiptInTx(client, tenantContext, {
-        payload: {
-          destinationLocationId: warehouse.location_id,
-          referenceType: 'WAREHOUSE_RECEIPT',
-          referenceId: warehouse.id,
-          referenceCode: payload.referenceCode || warehouse.code,
-          notes: payload.notes || `Warehouse receipt into ${warehouse.code}`,
-          idempotencyKey: payload.idempotencyKey || idempotencyKey || undefined,
-          lines: invLines
-        },
-        idempotencyKey: payload.idempotencyKey || idempotencyKey,
+        payload,
+        idempotencyKey,
         context
-      });
-
-      if (invResult.replayed) {
-        return { replayed: true, transaction: invResult.body };
-      }
-
-      const inventoryTx = invResult.body;
-      const tasks = [];
-
-      for (const plan of linePlans) {
-        if (plan.targetBin) {
-          const binBal = await repo.ensureAndLockBinBalance(client, {
-            organizationId: orgId,
-            warehouseId: warehouse.id,
-            binId: plan.targetBin.id,
-            productId: plan.product.id,
-            variantId: plan.line.variantId || null,
-            lotId: plan.lot?.id || null,
-            baseUomId: plan.product.default_uom_id
-          });
-          const nextOnHand = formatQuantity(
-            toDecimal(binBal.on_hand_qty || '0').plus(toDecimal(plan.conv.baseQuantity))
-          );
-          await repo.updateBinBalanceQty(client, {
-            organizationId: orgId,
-            id: binBal.id,
-            onHandQty: nextOnHand,
-            reservedQty: binBal.reserved_qty || '0.0000'
-          });
-        }
-
-        const taskNum = await repo.allocateSequenceNumber(client, orgId, 'TASK', 'TSK');
-        const taskRow = await repo.insertTask(client, {
-          organizationId: orgId,
-          taskNumber: taskNum,
-          warehouseId: warehouse.id,
-          taskType: 'PUTAWAY',
-          status: 'COMPLETED',
-          productId: plan.product.id,
-          variantId: plan.line.variantId || null,
-          uomId: plan.product.default_uom_id,
-          plannedQty: plan.conv.baseQuantity,
-          completedQty: plan.conv.baseQuantity,
-          destinationBinId: plan.targetBin?.id || null,
-          lotId: plan.lot?.id || null,
-          serialNumbers: plan.serials,
-          referenceCode: payload.referenceCode || inventoryTx.transactionNumber,
-          inventoryTxId: inventoryTx.id,
-          completedBy: tenantContext.userId || null,
-          notes: payload.notes || null
-        });
-        tasks.push(domain.serializeTask(taskRow));
-
-        if (plan.serials.length > 0) {
-          for (const sn of plan.serials) {
-            const serialRow = await repo.insertSerial(client, {
-              organizationId: orgId,
-              productId: plan.product.id,
-              variantId: plan.line.variantId || null,
-              serialNumber: sn,
-              lotId: plan.lot?.id || null,
-              warehouseId: warehouse.id,
-              binId: plan.targetBin?.id || null,
-              status: 'IN_STOCK',
-              lastTransactionId: inventoryTx.id
-            });
-            await repo.insertTraceEvent(client, {
-              organizationId: orgId,
-              productId: plan.product.id,
-              variantId: plan.line.variantId || null,
-              lotId: plan.lot?.id || null,
-              serialId: serialRow.id,
-              warehouseId: warehouse.id,
-              binId: plan.targetBin?.id || null,
-              eventType: 'RECEIVE_PUTAWAY',
-              quantityDelta: '1.0000',
-              uomId: plan.product.default_uom_id,
-              inventoryTxId: inventoryTx.id,
-              taskId: taskRow.id,
-              actorUserId: tenantContext.userId || null,
-              notes: `Received into ${warehouse.code}${plan.targetBin ? ` / ${plan.targetBin.code}` : ''}`
-            });
-          }
-        } else {
-          await repo.insertTraceEvent(client, {
-            organizationId: orgId,
-            productId: plan.product.id,
-            variantId: plan.line.variantId || null,
-            lotId: plan.lot?.id || null,
-            warehouseId: warehouse.id,
-            binId: plan.targetBin?.id || null,
-            eventType: 'RECEIVE_PUTAWAY',
-            quantityDelta: plan.conv.baseQuantity,
-            uomId: plan.product.default_uom_id,
-            inventoryTxId: inventoryTx.id,
-            taskId: taskRow.id,
-            actorUserId: tenantContext.userId || null,
-            notes: `Received into ${warehouse.code}${plan.targetBin ? ` / ${plan.targetBin.code}` : ''}`
-          });
-        }
-      }
-
-      await emitWarehouseAuditAndOutbox(client, tenantContext, {
-        action: 'WAREHOUSE_STOCK_RECEIVED',
-        entityType: 'WAREHOUSE',
-        entityId: warehouse.id,
-        summary: `Received stock via ${inventoryTx.transactionNumber} into warehouse "${warehouse.code}"`,
-        newState: { inventoryTransactionId: inventoryTx.id, taskCount: tasks.length },
-        context
-      });
-
-      return { replayed: false, transaction: inventoryTx, tasks };
-    })
+      })
+    )
   );
 }
 
@@ -1120,6 +1146,229 @@ async function executeBinOperation({
   );
 }
 
+async function pickAndIssueFromWarehouseInTx(
+  client,
+  {
+    pool,
+    tenantContext,
+    tenantCache = null,
+    warehouseId,
+    payload,
+    idempotencyKey = null,
+    permissionCode = PERMISSIONS.WAREHOUSE_OPERATIONS_EXECUTE,
+    context = {}
+  }
+) {
+  const orgId = tenantContext.organizationId;
+  const warehouse = await assertWarehouseExistsAndAuthorized({
+    pool,
+    client,
+    tenantContext,
+    tenantCache,
+    warehouseId,
+    permissionCode,
+    capability: 'can_pick',
+    requireActiveStatus: true
+  });
+
+  const invLines = [];
+  const deductions = [];
+
+  for (const line of payload.lines) {
+    const { product, conversions } = await repo.findProductAndConversions(
+      client,
+      orgId,
+      line.productId
+    );
+    if (!product) throw new NotFoundError('Product was not found.');
+
+    const conv = inventoryDomain.resolveUomConversion({
+      enteredQuantity: line.quantity,
+      enteredUomId: line.uomId || product.default_uom_id,
+      productBaseUomId: product.default_uom_id,
+      conversions
+    });
+
+    const lot = await resolveLineLotAndSerialsInTx(client, orgId, line, {
+      createMissingLot: false
+    });
+    domain.assertLotEligibleForUse(lot, { allowRestrictedLot: false });
+
+    const binId = line.sourceBinId || payload.sourceBinId || null;
+    if (binId) {
+      const srcBin = await repo.findBinById(client, orgId, warehouse.id, binId);
+      domain.assertBinCanPick(srcBin, { allowQuarantineBin: false });
+
+      const binBal = await repo.ensureAndLockBinBalance(client, {
+        organizationId: orgId,
+        warehouseId: warehouse.id,
+        binId: srcBin.id,
+        productId: product.id,
+        variantId: line.variantId || null,
+        lotId: lot?.id || null,
+        baseUomId: product.default_uom_id
+      });
+      const avail = toDecimal(binBal.on_hand_qty || '0').minus(
+        toDecimal(binBal.reserved_qty || '0')
+      );
+      if (avail.lt(toDecimal(conv.baseQuantity))) {
+        throw new BusinessRuleError(
+          `Insufficient available stock in bin "${srcBin.code}": requested ${conv.baseQuantity}, available ${formatQuantity(avail)}.`
+        );
+      }
+
+      deductions.push({
+        binBal,
+        srcBin,
+        product,
+        conv,
+        lot,
+        line
+      });
+    } else {
+      // Guided FEFO/FIFO pick across eligible bins
+      const candidates = await repo.listBinBalancesForWarehouse(client, orgId, warehouse.id, {
+        productId: product.id,
+        variantId: line.variantId || null
+      });
+      const plan = domain.computeFefoFifoPickPlan({
+        strategy: warehouse.picking_strategy,
+        candidates,
+        requestedBaseQty: conv.baseQuantity
+      });
+      if (!plan.fullySatisfied) {
+        throw new BusinessRuleError(
+          `Insufficient eligible pickable bin stock for "${product.sku}" in warehouse "${warehouse.code}" (shortfall ${plan.shortfallQty}).`
+        );
+      }
+      for (const alloc of plan.allocations) {
+        const allocBal = await repo.ensureAndLockBinBalance(client, {
+          organizationId: orgId,
+          warehouseId: warehouse.id,
+          binId: alloc.binId,
+          productId: product.id,
+          variantId: line.variantId || null,
+          lotId: alloc.lotId || null,
+          baseUomId: product.default_uom_id
+        });
+        deductions.push({
+          binBal: allocBal,
+          srcBin: { id: alloc.binId, code: alloc.binCode },
+          product,
+          conv: { ...conv, baseQuantity: alloc.allocatedQty },
+          lot: alloc.lotId ? { id: alloc.lotId, batch_number: alloc.batchNumber } : null,
+          line
+        });
+      }
+    }
+
+    const serials = Array.isArray(line.serialNumbers)
+      ? line.serialNumbers.map((s) => s.trim()).filter(Boolean)
+      : [];
+    for (const sn of serials) {
+      const sRow = await repo.findSerialByNumber(client, orgId, product.id, sn);
+      if (!sRow) throw new NotFoundError(`Serial "${sn}" not found.`);
+      if (sRow.current_warehouse_id !== warehouse.id || sRow.status !== 'IN_STOCK') {
+        throw new BusinessRuleError(
+          `Serial "${sn}" is ${sRow.status} and not available for issue in "${warehouse.code}".`
+        );
+      }
+      if (sRow.lot_id) {
+        const serialLot = await repo.findLotById(client, orgId, sRow.lot_id);
+        domain.assertLotEligibleForUse(serialLot, { allowRestrictedLot: false });
+      }
+    }
+
+    invLines.push({
+      productId: product.id,
+      variantId: line.variantId || null,
+      uomId: line.uomId || product.default_uom_id,
+      quantity: line.quantity,
+      batchNumber: lot?.batch_number || line.batchNumber || null,
+      serialNumbers: serials
+    });
+  }
+
+  const invResult = await inventoryService.postIssueInTx(client, tenantContext, {
+    payload: {
+      sourceLocationId: warehouse.location_id,
+      effectiveAt: payload.effectiveAt || undefined,
+      referenceType: payload.referenceType || 'WAREHOUSE_PICK_ISSUE',
+      referenceId: payload.referenceId || warehouse.id,
+      referenceCode: payload.referenceCode || warehouse.code,
+      reasonCode: payload.reasonCode || 'WAREHOUSE_ISSUE',
+      notes: payload.notes || `Warehouse pick & issue from ${warehouse.code}`,
+      idempotencyKey: payload.idempotencyKey || idempotencyKey || undefined,
+      lines: invLines
+    },
+    idempotencyKey: payload.idempotencyKey || idempotencyKey,
+    context
+  });
+
+  if (invResult.replayed) {
+    return { replayed: true, transaction: invResult.body, warehouse };
+  }
+
+  const inventoryTx = invResult.body;
+  for (const d of deductions) {
+    await repo.updateBinBalanceQty(client, {
+      organizationId: orgId,
+      id: d.binBal.id,
+      onHandQty: formatQuantity(
+        toDecimal(d.binBal.on_hand_qty).minus(toDecimal(d.conv.baseQuantity))
+      ),
+      reservedQty: d.binBal.reserved_qty || '0.0000'
+    });
+
+    const serials = Array.isArray(d.line.serialNumbers) ? d.line.serialNumbers : [];
+    if (serials.length > 0) {
+      for (const sn of serials) {
+        const sRow = await repo.findSerialByNumber(client, orgId, d.product.id, sn);
+        await repo.updateSerialLocationAndStatus(client, {
+          organizationId: orgId,
+          serialId: sRow.id,
+          warehouseId: null,
+          binId: null,
+          status: 'ISSUED',
+          lastTransactionId: inventoryTx.id
+        });
+        await repo.insertTraceEvent(client, {
+          organizationId: orgId,
+          productId: d.product.id,
+          variantId: d.line.variantId || null,
+          lotId: d.lot?.id || sRow.lot_id || null,
+          serialId: sRow.id,
+          warehouseId: warehouse.id,
+          binId: d.srcBin.id,
+          eventType: 'PICK_ISSUE',
+          quantityDelta: '-1.0000',
+          uomId: d.product.default_uom_id,
+          inventoryTxId: inventoryTx.id,
+          actorUserId: tenantContext.userId || null,
+          notes: `Issued from ${warehouse.code} / ${d.srcBin.code}`
+        });
+      }
+    } else {
+      await repo.insertTraceEvent(client, {
+        organizationId: orgId,
+        productId: d.product.id,
+        variantId: d.line.variantId || null,
+        lotId: d.lot?.id || null,
+        warehouseId: warehouse.id,
+        binId: d.srcBin.id,
+        eventType: 'PICK_ISSUE',
+        quantityDelta: `-${d.conv.baseQuantity}`,
+        uomId: d.product.default_uom_id,
+        inventoryTxId: inventoryTx.id,
+        actorUserId: tenantContext.userId || null,
+        notes: `Picked & issued from ${warehouse.code} / ${d.srcBin.code}`
+      });
+    }
+  }
+
+  return { replayed: false, transaction: inventoryTx, warehouse };
+}
+
 async function pickAndIssueFromWarehouse({
   pool,
   tenantContext,
@@ -1130,215 +1379,17 @@ async function pickAndIssueFromWarehouse({
   context = {}
 }) {
   return executeWithDeadlockRetry(() =>
-    withTenantTransaction(pool, tenantContext, async (client) => {
-      const orgId = tenantContext.organizationId;
-      const warehouse = await assertWarehouseExistsAndAuthorized({
+    withTenantTransaction(pool, tenantContext, (client) =>
+      pickAndIssueFromWarehouseInTx(client, {
         pool,
-        client,
         tenantContext,
         tenantCache,
         warehouseId,
-        permissionCode: PERMISSIONS.WAREHOUSE_OPERATIONS_EXECUTE,
-        capability: 'can_pick',
-        requireActiveStatus: true
-      });
-
-      const invLines = [];
-      const deductions = [];
-
-      for (const line of payload.lines) {
-        const { product, conversions } = await repo.findProductAndConversions(
-          client,
-          orgId,
-          line.productId
-        );
-        if (!product) throw new NotFoundError('Product was not found.');
-
-        const conv = inventoryDomain.resolveUomConversion({
-          enteredQuantity: line.quantity,
-          enteredUomId: line.uomId || product.default_uom_id,
-          productBaseUomId: product.default_uom_id,
-          conversions
-        });
-
-        const lot = await resolveLineLotAndSerialsInTx(client, orgId, line, {
-          createMissingLot: false
-        });
-        domain.assertLotEligibleForUse(lot, { allowRestrictedLot: false });
-
-        const binId = line.sourceBinId || payload.sourceBinId || null;
-        if (binId) {
-          const srcBin = await repo.findBinById(client, orgId, warehouse.id, binId);
-          domain.assertBinCanPick(srcBin, { allowQuarantineBin: false });
-
-          const binBal = await repo.ensureAndLockBinBalance(client, {
-            organizationId: orgId,
-            warehouseId: warehouse.id,
-            binId: srcBin.id,
-            productId: product.id,
-            variantId: line.variantId || null,
-            lotId: lot?.id || null,
-            baseUomId: product.default_uom_id
-          });
-          const avail = toDecimal(binBal.on_hand_qty || '0').minus(
-            toDecimal(binBal.reserved_qty || '0')
-          );
-          if (avail.lt(toDecimal(conv.baseQuantity))) {
-            throw new BusinessRuleError(
-              `Insufficient available stock in bin "${srcBin.code}": requested ${conv.baseQuantity}, available ${formatQuantity(avail)}.`
-            );
-          }
-
-          deductions.push({
-            binBal,
-            srcBin,
-            product,
-            conv,
-            lot,
-            line
-          });
-        } else {
-          // Guided FEFO/FIFO pick across eligible bins
-          const candidates = await repo.listBinBalancesForWarehouse(client, orgId, warehouse.id, {
-            productId: product.id,
-            variantId: line.variantId || null
-          });
-          const plan = domain.computeFefoFifoPickPlan({
-            strategy: warehouse.picking_strategy,
-            candidates,
-            requestedBaseQty: conv.baseQuantity
-          });
-          if (!plan.fullySatisfied) {
-            throw new BusinessRuleError(
-              `Insufficient eligible pickable bin stock for "${product.sku}" in warehouse "${warehouse.code}" (shortfall ${plan.shortfallQty}).`
-            );
-          }
-          for (const alloc of plan.allocations) {
-            const allocBal = await repo.ensureAndLockBinBalance(client, {
-              organizationId: orgId,
-              warehouseId: warehouse.id,
-              binId: alloc.binId,
-              productId: product.id,
-              variantId: line.variantId || null,
-              lotId: alloc.lotId || null,
-              baseUomId: product.default_uom_id
-            });
-            deductions.push({
-              binBal: allocBal,
-              srcBin: { id: alloc.binId, code: alloc.binCode },
-              product,
-              conv: { ...conv, baseQuantity: alloc.allocatedQty },
-              lot: alloc.lotId ? { id: alloc.lotId, batch_number: alloc.batchNumber } : null,
-              line
-            });
-          }
-        }
-
-        const serials = Array.isArray(line.serialNumbers)
-          ? line.serialNumbers.map((s) => s.trim()).filter(Boolean)
-          : [];
-        for (const sn of serials) {
-          const sRow = await repo.findSerialByNumber(client, orgId, product.id, sn);
-          if (!sRow) throw new NotFoundError(`Serial "${sn}" not found.`);
-          if (sRow.current_warehouse_id !== warehouse.id || sRow.status !== 'IN_STOCK') {
-            throw new BusinessRuleError(
-              `Serial "${sn}" is ${sRow.status} and not available for issue in "${warehouse.code}".`
-            );
-          }
-          if (sRow.lot_id) {
-            const serialLot = await repo.findLotById(client, orgId, sRow.lot_id);
-            domain.assertLotEligibleForUse(serialLot, { allowRestrictedLot: false });
-          }
-        }
-
-        invLines.push({
-          productId: product.id,
-          variantId: line.variantId || null,
-          uomId: line.uomId || product.default_uom_id,
-          quantity: line.quantity,
-          batchNumber: lot?.batch_number || line.batchNumber || null,
-          serialNumbers: serials
-        });
-      }
-
-      const invResult = await inventoryService.postIssueInTx(client, tenantContext, {
-        payload: {
-          sourceLocationId: warehouse.location_id,
-          referenceType: 'WAREHOUSE_PICK_ISSUE',
-          referenceId: warehouse.id,
-          referenceCode: payload.referenceCode || warehouse.code,
-          reasonCode: 'WAREHOUSE_ISSUE',
-          notes: payload.notes || `Warehouse pick & issue from ${warehouse.code}`,
-          idempotencyKey: payload.idempotencyKey || idempotencyKey || undefined,
-          lines: invLines
-        },
-        idempotencyKey: payload.idempotencyKey || idempotencyKey,
+        payload,
+        idempotencyKey,
         context
-      });
-
-      if (invResult.replayed) {
-        return { replayed: true, transaction: invResult.body };
-      }
-
-      const inventoryTx = invResult.body;
-      for (const d of deductions) {
-        await repo.updateBinBalanceQty(client, {
-          organizationId: orgId,
-          id: d.binBal.id,
-          onHandQty: formatQuantity(
-            toDecimal(d.binBal.on_hand_qty).minus(toDecimal(d.conv.baseQuantity))
-          ),
-          reservedQty: d.binBal.reserved_qty || '0.0000'
-        });
-
-        const serials = Array.isArray(d.line.serialNumbers) ? d.line.serialNumbers : [];
-        if (serials.length > 0) {
-          for (const sn of serials) {
-            const sRow = await repo.findSerialByNumber(client, orgId, d.product.id, sn);
-            await repo.updateSerialLocationAndStatus(client, {
-              organizationId: orgId,
-              serialId: sRow.id,
-              warehouseId: null,
-              binId: null,
-              status: 'ISSUED',
-              lastTransactionId: inventoryTx.id
-            });
-            await repo.insertTraceEvent(client, {
-              organizationId: orgId,
-              productId: d.product.id,
-              variantId: d.line.variantId || null,
-              lotId: d.lot?.id || sRow.lot_id || null,
-              serialId: sRow.id,
-              warehouseId: warehouse.id,
-              binId: d.srcBin.id,
-              eventType: 'PICK_ISSUE',
-              quantityDelta: '-1.0000',
-              uomId: d.product.default_uom_id,
-              inventoryTxId: inventoryTx.id,
-              actorUserId: tenantContext.userId || null,
-              notes: `Issued from ${warehouse.code} / ${d.srcBin.code}`
-            });
-          }
-        } else {
-          await repo.insertTraceEvent(client, {
-            organizationId: orgId,
-            productId: d.product.id,
-            variantId: d.line.variantId || null,
-            lotId: d.lot?.id || null,
-            warehouseId: warehouse.id,
-            binId: d.srcBin.id,
-            eventType: 'PICK_ISSUE',
-            quantityDelta: `-${d.conv.baseQuantity}`,
-            uomId: d.product.default_uom_id,
-            inventoryTxId: inventoryTx.id,
-            actorUserId: tenantContext.userId || null,
-            notes: `Picked & issued from ${warehouse.code} / ${d.srcBin.code}`
-          });
-        }
-      }
-
-      return { replayed: false, transaction: inventoryTx };
-    })
+      })
+    )
   );
 }
 
@@ -2299,8 +2350,10 @@ module.exports = {
   upsertAccessGrant,
   revokeAccessGrant,
   receiveIntoWarehouse,
+  receiveIntoWarehouseInTx,
   executeBinOperation,
   pickAndIssueFromWarehouse,
+  pickAndIssueFromWarehouseInTx,
   suggestPickAllocation,
   createWarehouseTransfer,
   decideWarehouseTransfer,

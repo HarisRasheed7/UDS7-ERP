@@ -101,11 +101,12 @@ export const NAVIGATION_SECTIONS = Object.freeze([
       },
       {
         id: 'nav-procurement',
-        label: 'Purchasing & Orders',
-        href: '/modules/procurement',
+        label: 'Purchasing & Procurement',
+        href: '/purchasing',
         shortCode: 'PO',
-        description: 'Purchase orders and maker-checker approval queues',
-        anyPermissions: [PERMISSIONS.PURCHASE_ORDER_VIEW],
+        description:
+          'Purchase requisitions, POs, maker-checker approvals, goods receipts, returns, and AP handoffs',
+        anyPermissions: [PERMISSIONS.PURCHASE_ORDER_VIEW, PERMISSIONS.PURCHASE_REQUISITION_VIEW],
         requiresOrg: true
       },
       {
