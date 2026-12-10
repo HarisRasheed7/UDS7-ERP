@@ -833,6 +833,17 @@ async function updateDeliveryStatus(client, { organizationId, deliveryId, status
   return rows[0] || null;
 }
 
+async function updateDeliveryInventoryTx(client, { organizationId, deliveryId, inventoryTxId }) {
+  const { rows } = await client.query(
+    `UPDATE sales_deliveries
+     SET inventory_tx_id = $3
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [organizationId, deliveryId, inventoryTxId]
+  );
+  return rows[0] || null;
+}
+
 async function listDeliveries(client, organizationId, query = {}) {
   const { limit, offset } = buildLimitOffset(query);
   const params = [organizationId];
@@ -1237,6 +1248,7 @@ module.exports = {
   listDeliveryLinesForOrder,
   updateDeliveryLineReturnedQty,
   updateDeliveryStatus,
+  updateDeliveryInventoryTx,
   listDeliveries,
   insertSalesReturn,
   insertSalesReturnLine,

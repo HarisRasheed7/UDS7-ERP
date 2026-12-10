@@ -4,7 +4,9 @@ const crypto = require('crypto');
 const {
   AUDIT_OUTCOMES,
   ERROR_CODES,
-  PERMISSIONS
+  PERMISSIONS,
+  toDecimal,
+  formatQuantity
 } = require('@platform/shared');
 const { withTenantTransaction, executeWithDeadlockRetry } = require('../../../database');
 const { assertAuthorized, evaluateAuthorization } = require('../../../authorization');
@@ -12,6 +14,7 @@ const { recordAuditEvent } = require('../../../audit');
 const { TenantOutboxRunner } = require('../../../tenancy');
 const { BusinessRuleError, ConflictError, NotFoundError } = require('../../../utils/errors');
 const { inventoryService } = require('../../inventory');
+const { warehouseService } = require('../../warehouse');
 const domain = require('../domain/engine');
 const repo = require('../infrastructure/repositories/sales.repository');
 
@@ -1250,6 +1253,359 @@ async function getSalesOrderById({ pool, tenantContext, tenantCache = null, sale
   };
 }
 
+// ---------------------------------------------------------------------------
+// 3. Partial / Full Deliveries & AR Invoicing Handoff
+// ---------------------------------------------------------------------------
+
+async function createDelivery({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  salesOrderId,
+  payload,
+  idempotencyKey = null,
+  context = {}
+}) {
+  return executeWithDeadlockRetry(async () => {
+    const orgId = tenantContext.organizationId;
+    const meta = await withTenantTransaction(pool, tenantContext, (c) =>
+      repo.findSalesOrderById(c, orgId, salesOrderId)
+    );
+    if (!meta) throw new NotFoundError('Sales order was not found.');
+
+    await assertSalesPermission({
+      pool,
+      tenantContext,
+      tenantCache,
+      permissionCode: PERMISSIONS.SALES_FULFILLMENT_EXECUTE,
+      companyId: meta.company_id,
+      branchId: meta.branch_id,
+      warehouseId: payload.warehouseId || meta.source_warehouse_id,
+      locationId: payload.locationId || meta.source_location_id
+    });
+
+    const effectiveKey = payload.idempotencyKey || idempotencyKey || null;
+
+    return withTenantTransaction(pool, tenantContext, async (client) =>
+      runWithSalesIdempotency(
+        client,
+        orgId,
+        'SALES_DELIVERY',
+        effectiveKey,
+        { salesOrderId, ...payload },
+        async (key) => {
+          const order = await repo.findSalesOrderById(client, orgId, salesOrderId, {
+            forUpdate: true
+          });
+          if (!order) throw new NotFoundError('Sales order was not found.');
+
+          assertOptionalVersionLock(order.version, payload.expectedOrderVersion, 'sales order');
+
+          if (!['CONFIRMED', 'PARTIALLY_FULFILLED'].includes(order.status)) {
+            throw new BusinessRuleError(
+              `Only CONFIRMED or PARTIALLY_FULFILLED sales orders can be delivered (currently ${order.status}).`
+            );
+          }
+
+          const src = await resolveSourceWarehouseAndLocation(client, orgId, {
+            sourceWarehouseId:
+              payload.warehouseId !== undefined ? payload.warehouseId : order.source_warehouse_id,
+            sourceLocationId:
+              payload.locationId !== undefined ? payload.locationId : order.source_location_id
+          });
+          if (src.location.id !== order.source_location_id) {
+            throw new BusinessRuleError(
+              'Delivery location must match the sales order source location.'
+            );
+          }
+
+          const orderLines = await repo.listSalesOrderLines(client, orgId, order.id, {
+            forUpdate: true
+          });
+          const orderLineMap = new Map(orderLines.map((l) => [l.id, l]));
+          const plan = domain.planOrderDeliveryAllocations({
+            orderLines,
+            requestedLines: payload.lines
+          });
+
+          const deliveryNumber = await repo.allocateSequenceNumber(
+            client,
+            orgId,
+            'SALES_DELIVERY',
+            'DN'
+          );
+          const delivery = await repo.insertDelivery(client, {
+            organizationId: orgId,
+            companyId: order.company_id,
+            branchId: order.branch_id,
+            salesOrderId: order.id,
+            customerId: order.customer_id,
+            warehouseId: src.warehouse?.id || null,
+            locationId: src.location.id,
+            deliveryNumber,
+            deliveryDate: payload.deliveryDate || new Date().toISOString().slice(0, 10),
+            carrierName: payload.carrierName || null,
+            trackingReference: payload.trackingReference || null,
+            status: 'DISPATCHED',
+            inventoryTxId: null,
+            idempotencyKey: key,
+            totalDeliveredAmount: plan.totalNetAmount,
+            totalTaxAmount: plan.totalTaxAmount,
+            notes: payload.notes || null,
+            dispatchedBy: tenantContext.userId || null
+          });
+
+          for (const line of plan.lines) {
+            await repo.insertDeliveryLine(client, {
+              organizationId: orgId,
+              deliveryId: delivery.id,
+              salesOrderLineId: line.salesOrderLineId,
+              lineNumber: line.lineNumber,
+              productId: line.productId,
+              variantId: line.variantId,
+              uomId: line.uomId,
+              binId: line.binId,
+              deliveredQty: line.deliveredQty,
+              unitPrice: line.effectiveUnitPrice,
+              lineTotal: line.lineTotal,
+              batchNumber: line.batchNumber,
+              serialNumbers: line.serialNumbers
+            });
+          }
+
+          const stockIssueLines = plan.lines
+            .filter((l) => isStockTrackedProductType(orderLineMap.get(l.salesOrderLineId).product_type))
+            .map((l) => ({
+              productId: l.productId,
+              variantId: l.variantId || undefined,
+              uomId: l.uomId,
+              quantity: l.deliveredQty,
+              binId: l.binId || undefined,
+              reservationId: l.inventoryReservationId || undefined,
+              batchNumber: l.batchNumber || undefined,
+              serialNumbers: l.serialNumbers
+            }));
+
+          let inventoryTxId = null;
+          if (stockIssueLines.length > 0) {
+            if (src.warehouse) {
+              const whRes = await warehouseService.pickAndIssueFromWarehouseInTx(client, {
+                pool,
+                tenantContext,
+                tenantCache,
+                warehouseId: src.warehouse.id,
+                permissionCode: PERMISSIONS.SALES_FULFILLMENT_EXECUTE,
+                payload: {
+                  referenceType: 'SALES_DELIVERY',
+                  referenceId: delivery.id,
+                  referenceCode: deliveryNumber,
+                  reasonCode: 'SALES_FULFILLMENT',
+                  notes:
+                    payload.notes ||
+                    `Sales Delivery ${deliveryNumber} for Order ${order.order_number}`,
+                  lines: stockIssueLines
+                },
+                context
+              });
+              inventoryTxId = whRes.transaction?.id || null;
+            } else {
+              const invRes = await inventoryService.postIssueInTx(client, tenantContext, {
+                payload: {
+                  sourceLocationId: src.location.id,
+                  referenceType: 'SALES_DELIVERY',
+                  referenceId: delivery.id,
+                  referenceCode: deliveryNumber,
+                  reasonCode: 'SALES_FULFILLMENT',
+                  notes:
+                    payload.notes ||
+                    `Sales Delivery ${deliveryNumber} for Order ${order.order_number}`,
+                  lines: stockIssueLines.map((s) => ({
+                    productId: s.productId,
+                    variantId: s.variantId,
+                    uomId: s.uomId,
+                    quantity: s.quantity,
+                    reservationId: s.reservationId,
+                    batchNumber: s.batchNumber,
+                    serialNumbers: s.serialNumbers
+                  }))
+                },
+                context
+              });
+              inventoryTxId = invRes.body?.id || invRes.transactionId || null;
+            }
+
+            if (inventoryTxId) {
+              await repo.updateDeliveryInventoryTx(client, {
+                organizationId: orgId,
+                deliveryId: delivery.id,
+                inventoryTxId
+              });
+            }
+          }
+
+          const deliveredSumByLine = new Map();
+          for (const line of plan.lines) {
+            const prev = deliveredSumByLine.get(line.salesOrderLineId) || toDecimal('0');
+            deliveredSumByLine.set(line.salesOrderLineId, prev.plus(toDecimal(line.deliveredQty)));
+          }
+
+          for (const [soLineId, addQty] of deliveredSumByLine.entries()) {
+            const orderLine = orderLineMap.get(soLineId);
+            const nextDelivered = formatQuantity(
+              toDecimal(orderLine.delivered_qty || '0').plus(addQty)
+            );
+            let nextReserved = orderLine.reserved_qty || '0.0000';
+            if (isStockTrackedProductType(orderLine.product_type)) {
+              const rawReserved = toDecimal(orderLine.reserved_qty || '0').minus(addQty);
+              nextReserved = formatQuantity(rawReserved.lt(0) ? toDecimal('0') : rawReserved);
+            }
+            await repo.updateSalesOrderLineFulfillment(client, {
+              organizationId: orgId,
+              lineId: soLineId,
+              reservedQty: nextReserved,
+              deliveredQty: nextDelivered
+            });
+          }
+
+          const refreshedLines = await repo.listSalesOrderLines(client, orgId, order.id);
+          const nextOrderStatus = domain.resolveOrderStatusAfterDelivery(refreshedLines);
+          if (nextOrderStatus !== order.status) {
+            await repo.updateSalesOrderStatus(client, {
+              organizationId: orgId,
+              salesOrderId: order.id,
+              status: nextOrderStatus,
+              updatedBy: tenantContext.userId || null
+            });
+          }
+
+          const freshDelivery = await repo.findDeliveryById(client, orgId, delivery.id);
+          const freshDeliveryLines = await repo.listDeliveryLines(client, orgId, delivery.id);
+
+          const handoffNumber = await repo.allocateSequenceNumber(
+            client,
+            orgId,
+            'AR_HANDOFF',
+            'ARH'
+          );
+          const handoff = await repo.insertInvoicingHandoff(client, {
+            organizationId: orgId,
+            companyId: order.company_id,
+            branchId: order.branch_id,
+            handoffNumber,
+            handoffType: 'INVOICE_SALE',
+            salesOrderId: order.id,
+            deliveryId: delivery.id,
+            customerId: order.customer_id,
+            currencyCode: order.currency_code,
+            exchangeRate: order.exchange_rate,
+            netAmount: plan.totalNetAmount,
+            taxAmount: plan.totalTaxAmount,
+            grossAmount: plan.totalGrossAmount,
+            invoicingPayload: domain.buildSaleInvoicePayload({
+              order,
+              delivery: freshDelivery,
+              plan
+            }),
+            status: 'READY_TO_INVOICE'
+          });
+
+          await repo.insertDocumentEvent(client, {
+            organizationId: orgId,
+            documentType: 'DELIVERY',
+            documentId: delivery.id,
+            documentNumber: deliveryNumber,
+            eventType: 'DELIVERY_POSTED',
+            toStatus: 'DISPATCHED',
+            actorUserId: tenantContext.userId || null,
+            summary: `Dispatched delivery ${deliveryNumber} for order ${order.order_number}`,
+            metadata: { inventoryTxId, handoffId: handoff.id, orderStatus: nextOrderStatus }
+          });
+
+          await repo.insertDocumentEvent(client, {
+            organizationId: orgId,
+            documentType: 'SALES_ORDER',
+            documentId: order.id,
+            documentNumber: order.order_number,
+            eventType: 'ORDER_DELIVERY_POSTED',
+            fromStatus: order.status,
+            toStatus: nextOrderStatus,
+            actorUserId: tenantContext.userId || null,
+            summary: `Posted delivery ${deliveryNumber}; order is now ${nextOrderStatus}`,
+            metadata: { deliveryId: delivery.id, deliveryNumber }
+          });
+
+          const serialized = {
+            ...domain.serializeDelivery(freshDelivery, freshDeliveryLines),
+            orderStatus: nextOrderStatus,
+            invoicingHandoff: domain.serializeInvoicingHandoff(handoff)
+          };
+
+          await emitSalesAuditAndOutbox(client, tenantContext, {
+            action: 'SALES_DELIVERY_POSTED',
+            entityType: 'SALES_DELIVERY',
+            entityId: delivery.id,
+            summary: `Posted delivery ${deliveryNumber} (${plan.totalGrossAmount} ${order.currency_code})`,
+            newState: serialized,
+            outboxEventType: 'sales.delivery.posted',
+            outboxPayload: {
+              deliveryId: delivery.id,
+              salesOrderId: order.id,
+              handoffId: handoff.id
+            },
+            context
+          });
+
+          return { status: 201, body: serialized };
+        }
+      )
+    );
+  });
+}
+
+async function listDeliveries({ pool, tenantContext, tenantCache = null, query = {} }) {
+  await assertSalesPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.SALES_FULFILLMENT_VIEW
+  });
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const res = await repo.listDeliveries(client, tenantContext.organizationId, query);
+    return {
+      ...res,
+      items: res.items.map((row) => domain.serializeDelivery(row, []))
+    };
+  });
+}
+
+async function getDeliveryById({ pool, tenantContext, tenantCache = null, deliveryId }) {
+  const orgId = tenantContext.organizationId;
+  const data = await withTenantTransaction(pool, tenantContext, async (client) => {
+    const d = await repo.findDeliveryById(client, orgId, deliveryId);
+    if (!d) return null;
+    const lines = await repo.listDeliveryLines(client, orgId, d.id);
+    const events = await repo.listDocumentEvents(client, orgId, 'DELIVERY', d.id);
+    return { d, lines, events };
+  });
+  if (!data) throw new NotFoundError('Sales delivery was not found.');
+
+  await assertSalesPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.SALES_FULFILLMENT_VIEW,
+    companyId: data.d.company_id,
+    branchId: data.d.branch_id,
+    warehouseId: data.d.warehouse_id,
+    locationId: data.d.location_id
+  });
+
+  return {
+    ...domain.serializeDelivery(data.d, data.lines),
+    history: data.events.map(domain.serializeDocumentEvent)
+  };
+}
+
 module.exports = {
   isStockTrackedProductType,
   assertOptionalVersionLock,
@@ -1270,5 +1626,8 @@ module.exports = {
   confirmSalesOrder,
   confirmSalesOrderInTx,
   listSalesOrders,
-  getSalesOrderById
+  getSalesOrderById,
+  createDelivery,
+  listDeliveries,
+  getDeliveryById
 };
