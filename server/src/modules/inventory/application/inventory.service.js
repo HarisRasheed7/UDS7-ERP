@@ -1776,6 +1776,107 @@ async function createReservation({
   });
 }
 
+async function releaseReservationInTx(
+  client,
+  tenantContext,
+  { reservationId, payload = {}, context = {} }
+) {
+  const orgId = tenantContext.organizationId;
+  const resRow = await repo.findReservationById(client, orgId, reservationId, {
+    forUpdate: true
+  });
+  if (!resRow) throw new NotFoundError('Stock reservation was not found.');
+  if (!['ACTIVE', 'PARTIALLY_FULFILLED'].includes(resRow.status)) {
+    throw new ConflictError(
+      `Reservation "${resRow.reservation_number}" is already ${resRow.status}.`
+    );
+  }
+
+  const remainingDec = toDecimal(resRow.reserved_base_qty)
+    .minus(toDecimal(resRow.fulfilled_base_qty || '0'))
+    .minus(toDecimal(resRow.released_base_qty || '0'));
+
+  let releaseDec = remainingDec;
+  if (payload.quantity) {
+    const conversions = await repo.listUomConversionsForOrg(client, orgId);
+    const conv = domain.resolveUomConversion({
+      enteredQuantity: payload.quantity,
+      enteredUomId: payload.uomId || resRow.base_uom_id,
+      productBaseUomId: resRow.base_uom_id,
+      conversions
+    });
+    releaseDec = toDecimal(conv.baseQuantity);
+  }
+
+  if (releaseDec.lte(0) || releaseDec.gt(remainingDec)) {
+    throw new BusinessRuleError(
+      `Release quantity must be between 0.0001 and remaining (${formatQuantity(remainingDec)}).`
+    );
+  }
+
+  const lockedBalance = await repo.ensureAndLockBalance(client, {
+    organizationId: orgId,
+    locationId: resRow.location_id,
+    productId: resRow.product_id,
+    variantId: resRow.variant_id || null,
+    trackingKey: resRow.tracking_key,
+    baseUomId: resRow.base_uom_id
+  });
+
+  const nextReservedOnBal = formatQuantity(
+    toDecimal(lockedBalance.reserved_qty).minus(releaseDec)
+  );
+  if (toDecimal(nextReservedOnBal).lt(0)) {
+    await repo.disableEngineBalanceWrite(client);
+    throw new BusinessRuleError('Reserved balance invariant cannot drop below zero.');
+  }
+
+  await repo.updateLockedBalance(client, {
+    organizationId: orgId,
+    balanceId: lockedBalance.id,
+    onHandQty: lockedBalance.on_hand_qty,
+    reservedQty: nextReservedOnBal,
+    valuationCost: lockedBalance.valuation_cost
+  });
+  await repo.disableEngineBalanceWrite(client);
+
+  const nextReleased = formatQuantity(
+    toDecimal(resRow.released_base_qty || '0').plus(releaseDec)
+  );
+  const nextRemaining = remainingDec.minus(releaseDec);
+  const nextStatus = nextRemaining.eq(0)
+    ? toDecimal(resRow.fulfilled_base_qty || '0').gt(0)
+      ? 'PARTIALLY_FULFILLED'
+      : 'RELEASED'
+    : resRow.status;
+
+  // Mark RELEASED cleanly once zero remaining commitment exists unless already fulfilled
+  const finalStatus = nextRemaining.eq(0) ? 'RELEASED' : nextStatus;
+  await repo.updateReservationProgress(client, {
+    organizationId: orgId,
+    reservationId: resRow.id,
+    fulfilledBaseQty: resRow.fulfilled_base_qty || '0.0000',
+    releasedBaseQty: nextReleased,
+    status: finalStatus,
+    updatedBy: tenantContext.userId || null
+  });
+
+  const fresh = await repo.findReservationById(client, orgId, resRow.id);
+  const body = domain.serializeReservation(fresh);
+
+  await emitInventoryAuditAndOutbox(client, tenantContext, {
+    action: 'INVENTORY_RESERVATION_RELEASED',
+    entityType: 'INVENTORY_RESERVATION',
+    entityId: resRow.id,
+    summary: `Released ${formatQuantity(releaseDec)} units from reservation ${resRow.reservation_number}`,
+    newState: body,
+    metadata: { reason: payload.reason || null },
+    context
+  });
+
+  return body;
+}
+
 async function releaseReservation({
   pool,
   tenantContext,
@@ -1803,102 +1904,9 @@ async function releaseReservation({
       locationId: resMeta.location_id
     });
 
-    return withTenantTransaction(pool, tenantContext, async (client) => {
-      const orgId = tenantContext.organizationId;
-      const resRow = await repo.findReservationById(client, orgId, reservationId, {
-        forUpdate: true
-      });
-      if (!resRow) throw new NotFoundError('Stock reservation was not found.');
-      if (!['ACTIVE', 'PARTIALLY_FULFILLED'].includes(resRow.status)) {
-        throw new ConflictError(
-          `Reservation "${resRow.reservation_number}" is already ${resRow.status}.`
-        );
-      }
-
-      const remainingDec = toDecimal(resRow.reserved_base_qty)
-        .minus(toDecimal(resRow.fulfilled_base_qty || '0'))
-        .minus(toDecimal(resRow.released_base_qty || '0'));
-
-      let releaseDec = remainingDec;
-      if (payload.quantity) {
-        const conversions = await repo.listUomConversionsForOrg(client, orgId);
-        const conv = domain.resolveUomConversion({
-          enteredQuantity: payload.quantity,
-          enteredUomId: payload.uomId || resRow.base_uom_id,
-          productBaseUomId: resRow.base_uom_id,
-          conversions
-        });
-        releaseDec = toDecimal(conv.baseQuantity);
-      }
-
-      if (releaseDec.lte(0) || releaseDec.gt(remainingDec)) {
-        throw new BusinessRuleError(
-          `Release quantity must be between 0.0001 and remaining (${formatQuantity(remainingDec)}).`
-        );
-      }
-
-      const lockedBalance = await repo.ensureAndLockBalance(client, {
-        organizationId: orgId,
-        locationId: resRow.location_id,
-        productId: resRow.product_id,
-        variantId: resRow.variant_id || null,
-        trackingKey: resRow.tracking_key,
-        baseUomId: resRow.base_uom_id
-      });
-
-      const nextReservedOnBal = formatQuantity(
-        toDecimal(lockedBalance.reserved_qty).minus(releaseDec)
-      );
-      if (toDecimal(nextReservedOnBal).lt(0)) {
-        await repo.disableEngineBalanceWrite(client);
-        throw new BusinessRuleError('Reserved balance invariant cannot drop below zero.');
-      }
-
-      await repo.updateLockedBalance(client, {
-        organizationId: orgId,
-        balanceId: lockedBalance.id,
-        onHandQty: lockedBalance.on_hand_qty,
-        reservedQty: nextReservedOnBal,
-        valuationCost: lockedBalance.valuation_cost
-      });
-      await repo.disableEngineBalanceWrite(client);
-
-      const nextReleased = formatQuantity(
-        toDecimal(resRow.released_base_qty || '0').plus(releaseDec)
-      );
-      const nextRemaining = remainingDec.minus(releaseDec);
-      const nextStatus = nextRemaining.eq(0)
-        ? toDecimal(resRow.fulfilled_base_qty || '0').gt(0)
-          ? 'PARTIALLY_FULFILLED'
-          : 'RELEASED'
-        : resRow.status;
-
-      // Mark RELEASED cleanly once zero remaining commitment exists unless already fulfilled
-      const finalStatus = nextRemaining.eq(0) ? 'RELEASED' : nextStatus;
-      await repo.updateReservationProgress(client, {
-        organizationId: orgId,
-        reservationId: resRow.id,
-        fulfilledBaseQty: resRow.fulfilled_base_qty || '0.0000',
-        releasedBaseQty: nextReleased,
-        status: finalStatus,
-        updatedBy: tenantContext.userId || null
-      });
-
-      const fresh = await repo.findReservationById(client, orgId, resRow.id);
-      const body = domain.serializeReservation(fresh);
-
-      await emitInventoryAuditAndOutbox(client, tenantContext, {
-        action: 'INVENTORY_RESERVATION_RELEASED',
-        entityType: 'INVENTORY_RESERVATION',
-        entityId: resRow.id,
-        summary: `Released ${formatQuantity(releaseDec)} units from reservation ${resRow.reservation_number}`,
-        newState: body,
-        metadata: { reason: payload.reason || null },
-        context
-      });
-
-      return body;
-    });
+    return withTenantTransaction(pool, tenantContext, (client) =>
+      releaseReservationInTx(client, tenantContext, { reservationId, payload, context })
+    );
   });
 }
 
@@ -2356,6 +2364,7 @@ module.exports = {
   createReservation,
   createReservationInTx,
   releaseReservation,
+  releaseReservationInTx,
   fulfillReservation,
   listBalances,
   listMovements,
