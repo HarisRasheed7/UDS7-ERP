@@ -6,11 +6,12 @@ const {
   ERROR_CODES,
   PERMISSIONS
 } = require('@platform/shared');
-const { withTenantTransaction } = require('../../../database');
+const { withTenantTransaction, executeWithDeadlockRetry } = require('../../../database');
 const { assertAuthorized, evaluateAuthorization } = require('../../../authorization');
 const { recordAuditEvent } = require('../../../audit');
 const { TenantOutboxRunner } = require('../../../tenancy');
 const { BusinessRuleError, ConflictError, NotFoundError } = require('../../../utils/errors');
+const { inventoryService } = require('../../inventory');
 const domain = require('../domain/engine');
 const repo = require('../infrastructure/repositories/sales.repository');
 
@@ -734,6 +735,12 @@ async function convertQuotationToOrder({
     ...scope,
     permissionCode: PERMISSIONS.SALES_DISCOUNT_APPLY
   });
+  const canAutoConfirm = payload.autoConfirm
+    ? await hasSalesPermission({
+        ...scope,
+        permissionCode: PERMISSIONS.SALES_ORDER_CONFIRM
+      })
+    : false;
 
   return withTenantTransaction(pool, tenantContext, async (client) => {
     const q = await repo.findQuotationById(client, orgId, quotationId, { forUpdate: true });
@@ -819,6 +826,14 @@ async function convertQuotationToOrder({
       summary: `Converted quotation ${q.quotation_number} to order ${createdOrder.orderNumber}`,
       metadata: { salesOrderId: createdOrder.id }
     });
+
+    if (canAutoConfirm && createdOrder.status === 'DRAFT') {
+      return confirmSalesOrderInTx(client, tenantContext, {
+        salesOrderId: createdOrder.id,
+        payload: { notes: payload.notes || null },
+        context
+      });
+    }
 
     return createdOrder;
   });
@@ -1046,6 +1061,151 @@ async function decideSalesOrderApproval({
   });
 }
 
+async function confirmSalesOrderInTx(
+  client,
+  tenantContext,
+  { salesOrderId, payload = {}, context = {} }
+) {
+  const orgId = tenantContext.organizationId;
+  const order = await repo.findSalesOrderById(client, orgId, salesOrderId, { forUpdate: true });
+  if (!order) throw new NotFoundError('Sales order was not found.');
+
+  assertOptionalVersionLock(order.version, payload.expectedVersion, 'sales order');
+
+  if (order.status === 'PENDING_APPROVAL') {
+    throw new BusinessRuleError(
+      `Sales order "${order.order_number}" has high discounts awaiting approval before confirmation.`
+    );
+  }
+  if (order.status !== 'DRAFT') {
+    throw new BusinessRuleError(
+      `Only DRAFT sales orders can be confirmed (currently ${order.status}).`
+    );
+  }
+  if (order.requires_discount_approval && !order.approved_by) {
+    throw new BusinessRuleError(
+      `Sales order "${order.order_number}" requires discount approval prior to confirmation.`
+    );
+  }
+
+  const customer = await repo.findCustomerById(client, orgId, order.customer_id, { forUpdate: true });
+  const openOrderExposureAmount = await repo.computeCustomerOpenOrderExposure(
+    client,
+    orgId,
+    order.customer_id,
+    order.id
+  );
+  const creditCheck = domain.assertCustomerCreditCapacity({
+    customer,
+    openOrderExposureAmount,
+    candidateOrderAmount: order.total_amount
+  });
+
+  const orderLines = await repo.listSalesOrderLines(client, orgId, order.id, { forUpdate: true });
+  if (orderLines.length === 0) {
+    throw new BusinessRuleError('Cannot confirm a sales order with zero lines.');
+  }
+
+  const reservationIds = [];
+  for (const line of orderLines) {
+    if (!isStockTrackedProductType(line.product_type)) {
+      continue;
+    }
+    const resOut = await inventoryService.createReservationInTx(client, tenantContext, {
+      payload: {
+        locationId: order.source_location_id,
+        productId: line.product_id,
+        variantId: line.variant_id || undefined,
+        uomId: line.uom_id,
+        quantity: line.ordered_qty,
+        referenceType: 'SALES_ORDER',
+        referenceId: order.id,
+        referenceCode: order.order_number,
+        notes: payload.notes || `Reserved for Sales Order ${order.order_number} line ${line.line_number}`
+      },
+      context
+    });
+
+    await repo.updateSalesOrderLineReservation(client, {
+      organizationId: orgId,
+      lineId: line.id,
+      reservedQty: line.ordered_qty,
+      inventoryReservationId: resOut.reservationId
+    });
+    reservationIds.push(resOut.reservationId);
+  }
+
+  await repo.updateSalesOrderStatus(client, {
+    organizationId: orgId,
+    salesOrderId: order.id,
+    status: 'CONFIRMED',
+    confirmedBy: tenantContext.userId || null,
+    updatedBy: tenantContext.userId || null
+  });
+
+  await repo.insertDocumentEvent(client, {
+    organizationId: orgId,
+    documentType: 'SALES_ORDER',
+    documentId: order.id,
+    documentNumber: order.order_number,
+    eventType: 'ORDER_CONFIRMED',
+    fromStatus: order.status,
+    toStatus: 'CONFIRMED',
+    actorUserId: tenantContext.userId || null,
+    summary: `Confirmed order ${order.order_number} with ${reservationIds.length} stock reservation(s)`,
+    metadata: { reservationIds, creditCheck }
+  });
+
+  const fresh = await repo.findSalesOrderById(client, orgId, order.id);
+  const freshLines = await repo.listSalesOrderLines(client, orgId, order.id);
+  const serialized = domain.serializeSalesOrder(fresh, freshLines, []);
+
+  await emitSalesAuditAndOutbox(client, tenantContext, {
+    action: 'SALES_ORDER_CONFIRMED',
+    entityType: 'SALES_ORDER',
+    entityId: order.id,
+    summary: `Confirmed sales order ${order.order_number} (${reservationIds.length} reservations)`,
+    newState: serialized,
+    metadata: { reservationIds, creditCheck },
+    outboxEventType: 'sales.order.confirmed',
+    outboxPayload: { salesOrderId: order.id, orderNumber: order.order_number, reservationIds },
+    context
+  });
+
+  return serialized;
+}
+
+async function confirmSalesOrder({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  salesOrderId,
+  payload = {},
+  context = {}
+}) {
+  return executeWithDeadlockRetry(async () => {
+    const orgId = tenantContext.organizationId;
+    const meta = await withTenantTransaction(pool, tenantContext, (c) =>
+      repo.findSalesOrderById(c, orgId, salesOrderId)
+    );
+    if (!meta) throw new NotFoundError('Sales order was not found.');
+
+    await assertSalesPermission({
+      pool,
+      tenantContext,
+      tenantCache,
+      permissionCode: PERMISSIONS.SALES_ORDER_CONFIRM,
+      companyId: meta.company_id,
+      branchId: meta.branch_id,
+      locationId: meta.source_location_id
+    });
+
+    return withTenantTransaction(pool, tenantContext, (client) =>
+      confirmSalesOrderInTx(client, tenantContext, { salesOrderId, payload, context })
+    );
+  });
+}
+
 async function listSalesOrders({ pool, tenantContext, tenantCache = null, query = {} }) {
   await assertSalesPermission({
     pool,
@@ -1107,6 +1267,8 @@ module.exports = {
   createSalesOrder,
   updateSalesOrder,
   decideSalesOrderApproval,
+  confirmSalesOrder,
+  confirmSalesOrderInTx,
   listSalesOrders,
   getSalesOrderById
 };
