@@ -574,6 +574,22 @@ const DEFAULT_SOD_POLICIES = Object.freeze([
     permissionB: PERMISSIONS.WAREHOUSE_TRANSFERS_APPROVE,
     enforceMakerChecker: true,
     enforcementMode: 'BLOCK'
+  }),
+  Object.freeze({
+    code: 'SOD_SALES_DISCOUNT_APPROVAL',
+    name: 'Sales Order Creator Cannot Self-Approve High Discount',
+    permissionA: PERMISSIONS.SALES_ORDER_CREATE,
+    permissionB: PERMISSIONS.SALES_DISCOUNT_APPROVE,
+    enforceMakerChecker: true,
+    enforcementMode: 'BLOCK'
+  }),
+  Object.freeze({
+    code: 'SOD_SALES_RETURN_APPROVAL',
+    name: 'Sales Return Creator Cannot Self-Approve Return',
+    permissionA: PERMISSIONS.SALES_RETURN_CREATE,
+    permissionB: PERMISSIONS.SALES_RETURN_APPROVE,
+    enforceMakerChecker: true,
+    enforcementMode: 'BLOCK'
   })
 ]);
 
