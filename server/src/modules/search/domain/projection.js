@@ -443,6 +443,25 @@ function buildCommandCenterCatalog() {
       href: '/sales',
       sectionLabel: 'Quick Create',
       requiredPermission: PERMISSIONS.SALES_ORDER_CREATE
+    },
+    {
+      id: 'action-open-pos',
+      kind: 'NAVIGATION',
+      label: 'Open Point of Sale (POS) Terminal',
+      description:
+        'Run fast barcode/touch checkout, split tenders, hold/recall carts, shift drawers, voids, and refunds',
+      href: '/pos',
+      sectionLabel: 'Operations',
+      requiredPermission: PERMISSIONS.POS_SALE_VIEW
+    },
+    {
+      id: 'action-start-pos-shift',
+      kind: 'QUICK_CREATE',
+      label: 'Open POS Register Shift',
+      description: 'Start a cashier register session with opening float and begin POS billing',
+      href: '/pos',
+      sectionLabel: 'Quick Create',
+      requiredPermission: PERMISSIONS.POS_SESSION_OPEN
     }
   ];
 }
