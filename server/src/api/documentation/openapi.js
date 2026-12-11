@@ -1969,7 +1969,8 @@ function buildOpenApiSpec() {
       },
       '/pos/catalog/lookup': {
         get: {
-          summary: 'Fast barcode/SKU/name lookup returning catalog pricing, tax, and register stock balance',
+          summary:
+            'Fast barcode/SKU/name lookup returning catalog pricing, tax, and register stock balance',
           tags: ['Point of Sale (POS)'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Matched POS items list' } }
@@ -2062,7 +2063,8 @@ function buildOpenApiSpec() {
       },
       '/pos/transactions/offline-sync': {
         post: {
-          summary: 'Batch synchronize offline queued POS transactions with idempotent deduplication',
+          summary:
+            'Batch synchronize offline queued POS transactions with idempotent deduplication',
           tags: ['Point of Sale (POS)'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Batch sync report returned cleanly' } }
@@ -2078,7 +2080,8 @@ function buildOpenApiSpec() {
       },
       '/pos/transactions/{id}/void': {
         post: {
-          summary: 'Void completed POS receipt (SoD), restock inventory, and post financial reversal',
+          summary:
+            'Void completed POS receipt (SoD), restock inventory, and post financial reversal',
           tags: ['Point of Sale (POS)'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'POS receipt voided cleanly' } }
@@ -2086,7 +2089,8 @@ function buildOpenApiSpec() {
       },
       '/pos/transactions/{id}/refund': {
         post: {
-          summary: 'Post bounded POS customer refund (SoD) with optional restock and journal handoff',
+          summary:
+            'Post bounded POS customer refund (SoD) with optional restock and journal handoff',
           tags: ['Point of Sale (POS)'],
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 201: { description: 'POS refund transaction created cleanly' } }

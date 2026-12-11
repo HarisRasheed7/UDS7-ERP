@@ -28,8 +28,7 @@ export function writeOfflineQueue(organizationId, items) {
 export function enqueueOfflineSale(organizationId, salePayload) {
   const existing = readOfflineQueue(organizationId);
   const offlineLocalId =
-    salePayload.offlineLocalId ||
-    `off-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    salePayload.offlineLocalId || `off-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
   const entry = {
     ...salePayload,
     offlineLocalId,

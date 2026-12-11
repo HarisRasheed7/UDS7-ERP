@@ -93,7 +93,9 @@ describe('Phase 26 POS Core Domain Engine', () => {
   });
 
   test('computes cash movement deltas, shift variances, and bounded POS refunds', () => {
-    expect(domain.computeCashMovementDelta({ movementType: 'PAY_IN', amount: '50' })).toBe('50.0000');
+    expect(domain.computeCashMovementDelta({ movementType: 'PAY_IN', amount: '50' })).toBe(
+      '50.0000'
+    );
     expect(domain.computeCashMovementDelta({ movementType: 'SAFE_DROP', amount: '75' })).toBe(
       '-75.0000'
     );

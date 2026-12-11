@@ -147,7 +147,9 @@ function allocateSplitPayments({ totalDueAmount, payments }) {
   for (const p of payments) {
     const amt = toDecimal(p.tenderedAmount || '0');
     if (amt.lte(0)) {
-      throw new BusinessRuleError(`Payment tender for ${p.paymentMethod} must be greater than zero.`);
+      throw new BusinessRuleError(
+        `Payment tender for ${p.paymentMethod} must be greater than zero.`
+      );
     }
     if (p.paymentMethod === 'CASH') {
       cashTendered = cashTendered.plus(amt);
@@ -232,10 +234,14 @@ function assertCustomerOnAccountEligibility({
   if (onAcct.lte(0)) return { checked: false };
 
   if (!customer) {
-    throw new BusinessRuleError('A customer profile must be selected for ON_ACCOUNT credit tender.');
+    throw new BusinessRuleError(
+      'A customer profile must be selected for ON_ACCOUNT credit tender.'
+    );
   }
   if (customer.status !== 'ACTIVE') {
-    throw new BusinessRuleError(`Customer "${customer.name}" is ${customer.status} and cannot buy ON_ACCOUNT.`);
+    throw new BusinessRuleError(
+      `Customer "${customer.name}" is ${customer.status} and cannot buy ON_ACCOUNT.`
+    );
   }
   if (customer.credit_limit !== null && customer.credit_limit !== undefined) {
     const limit = toDecimal(customer.credit_limit);
@@ -283,10 +289,7 @@ function planPosRefundLines({ originalLines, requestedLines }) {
       );
     }
     const qty = toDecimal(req.quantity);
-    totalReqByLine.set(
-      orig.id,
-      (totalReqByLine.get(orig.id) || toDecimal('0')).plus(qty)
-    );
+    totalReqByLine.set(orig.id, (totalReqByLine.get(orig.id) || toDecimal('0')).plus(qty));
   }
 
   for (const [lineId, reqQty] of totalReqByLine.entries()) {
@@ -313,7 +316,9 @@ function planPosRefundLines({ originalLines, requestedLines }) {
     const ratio = qty.dividedBy(origQty);
 
     const lineSubtotal = formatMoney(toDecimal(orig.line_subtotal).times(ratio));
-    const lineDiscountAmount = formatMoney(toDecimal(orig.line_discount_amount || '0').times(ratio));
+    const lineDiscountAmount = formatMoney(
+      toDecimal(orig.line_discount_amount || '0').times(ratio)
+    );
     const lineTaxAmount = formatMoney(toDecimal(orig.line_tax_amount || '0').times(ratio));
     const netAmount = toDecimal(lineSubtotal).minus(toDecimal(lineDiscountAmount));
     const lineTotal = addMoney(formatMoney(netAmount), lineTaxAmount);
@@ -402,12 +407,7 @@ function buildReceiptPayload({ register, session, transaction, lines, payments, 
   };
 }
 
-function buildFinancialHandoffPayload({
-  handoffType,
-  transaction = null,
-  session,
-  payments = []
-}) {
+function buildFinancialHandoffPayload({ handoffType, transaction = null, session, payments = [] }) {
   return {
     contractVersion: 'pos-accounting-v1',
     handoffType,

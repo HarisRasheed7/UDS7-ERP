@@ -24,11 +24,7 @@ import {
 import { useNotifications } from '../../hooks/useNotifications';
 import { useOrganization } from '../../hooks/useOrganization';
 import { ListWorkspaceTemplate } from '../../layouts';
-import {
-  masterDataService,
-  posService,
-  warehouseService
-} from '../../services';
+import { masterDataService, posService, warehouseService } from '../../services';
 import posStyles from './pos.module.css';
 
 const { PERMISSIONS } = shared;
@@ -149,8 +145,7 @@ function PosTerminalBody() {
   };
 
   const tenderedTotal = useMemo(
-    () =>
-      tenders.reduce((sum, t) => sum + (Number.parseFloat(t.tenderedAmount || '0') || 0), 0),
+    () => tenders.reduce((sum, t) => sum + (Number.parseFloat(t.tenderedAmount || '0') || 0), 0),
     [tenders]
   );
 
@@ -510,10 +505,7 @@ function PosTerminalBody() {
   };
 
   const activeSession = useMemo(
-    () =>
-      sessions.find(
-        (s) => s.registerId === selectedRegisterId && s.status === 'OPEN'
-      ) || null,
+    () => sessions.find((s) => s.registerId === selectedRegisterId && s.status === 'OPEN') || null,
     [sessions, selectedRegisterId]
   );
 
@@ -528,8 +520,12 @@ function PosTerminalBody() {
         posService.listTransactions(tenantContext, { limit: 50 }).catch(() => ({ items: [] })),
         posService.listCarts(tenantContext, { limit: 50 }).catch(() => ({ items: [] })),
         posService.listFinancialHandoffs(tenantContext, { limit: 50 }).catch(() => ({ items: [] })),
-        masterDataService.listCustomers(tenantContext, { pageSize: 100 }).catch(() => ({ customers: [] })),
-        warehouseService.listWarehouses(tenantContext, { pageSize: 50 }).catch(() => ({ items: [] }))
+        masterDataService
+          .listCustomers(tenantContext, { pageSize: 100 })
+          .catch(() => ({ customers: [] })),
+        warehouseService
+          .listWarehouses(tenantContext, { pageSize: 50 })
+          .catch(() => ({ items: [] }))
       ]);
 
       const nextRegs = unwrapItems(regRes);
@@ -707,7 +703,11 @@ function PosTerminalBody() {
           <MetricCard
             label="Active Shift"
             value={activeSession ? activeSession.sessionNumber : 'Closed'}
-            hint={activeSession ? `Expected Cash: ${activeSession.expectedCashAmount}` : 'Open a shift to bill'}
+            hint={
+              activeSession
+                ? `Expected Cash: ${activeSession.expectedCashAmount}`
+                : 'Open a shift to bill'
+            }
           />
           <MetricCard
             label="Receipts Posted"
@@ -733,10 +733,16 @@ function PosTerminalBody() {
         <div className={posStyles.offlineBanner}>
           <div className={posStyles.actionRow}>
             <span>
-              <strong>Offline Queue:</strong> {offlineQueue.length} local sale(s) queued in browser storage.
+              <strong>Offline Queue:</strong> {offlineQueue.length} local sale(s) queued in browser
+              storage.
             </span>
             {offlineQueue.length > 0 ? (
-              <Button size="sm" variant="primary" disabled={submitting} onClick={handleSyncOfflineQueue}>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={submitting}
+                onClick={handleSyncOfflineQueue}
+              >
                 Sync Now ({offlineQueue.length})
               </Button>
             ) : null}
@@ -885,7 +891,9 @@ function PosTerminalBody() {
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={() => updateCartLine(index, { quantity: Number(line.quantity) - 1 })}
+                        onClick={() =>
+                          updateCartLine(index, { quantity: Number(line.quantity) - 1 })
+                        }
                       >
                         -
                       </Button>
@@ -893,7 +901,9 @@ function PosTerminalBody() {
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={() => updateCartLine(index, { quantity: Number(line.quantity) + 1 })}
+                        onClick={() =>
+                          updateCartLine(index, { quantity: Number(line.quantity) + 1 })
+                        }
                       >
                         +
                       </Button>
@@ -972,8 +982,16 @@ function PosTerminalBody() {
           ) : (
             <DataTable
               columns={[
-                { key: 'cartNumber', header: 'Held Bill #', render: (r) => <strong>{r.cartNumber}</strong> },
-                { key: 'customerName', header: 'Customer', render: (r) => r.customerName || 'Walk-in' },
+                {
+                  key: 'cartNumber',
+                  header: 'Held Bill #',
+                  render: (r) => <strong>{r.cartNumber}</strong>
+                },
+                {
+                  key: 'customerName',
+                  header: 'Customer',
+                  render: (r) => r.customerName || 'Walk-in'
+                },
                 {
                   key: 'status',
                   header: 'Status',
@@ -1012,10 +1030,22 @@ function PosTerminalBody() {
           ) : (
             <DataTable
               columns={[
-                { key: 'transactionNumber', header: 'Receipt #', render: (r) => <strong>{r.transactionNumber}</strong> },
+                {
+                  key: 'transactionNumber',
+                  header: 'Receipt #',
+                  render: (r) => <strong>{r.transactionNumber}</strong>
+                },
                 { key: 'transactionType', header: 'Type', render: (r) => r.transactionType },
-                { key: 'customerName', header: 'Customer', render: (r) => r.customerName || 'Walk-in' },
-                { key: 'totalAmount', header: 'Total', render: (r) => `${r.totalAmount} ${r.currencyCode}` },
+                {
+                  key: 'customerName',
+                  header: 'Customer',
+                  render: (r) => r.customerName || 'Walk-in'
+                },
+                {
+                  key: 'totalAmount',
+                  header: 'Total',
+                  render: (r) => `${r.totalAmount} ${r.currencyCode}`
+                },
                 {
                   key: 'status',
                   header: 'Status',
@@ -1076,11 +1106,27 @@ function PosTerminalBody() {
           ) : (
             <DataTable
               columns={[
-                { key: 'sessionNumber', header: 'Shift #', render: (r) => <strong>{r.sessionNumber}</strong> },
+                {
+                  key: 'sessionNumber',
+                  header: 'Shift #',
+                  render: (r) => <strong>{r.sessionNumber}</strong>
+                },
                 { key: 'registerCode', header: 'Register', render: (r) => r.registerCode || '-' },
-                { key: 'expectedCashAmount', header: 'Expected Cash', render: (r) => r.expectedCashAmount },
-                { key: 'countedCashAmount', header: 'Counted Cash', render: (r) => r.countedCashAmount ?? '-' },
-                { key: 'cashVarianceAmount', header: 'Variance', render: (r) => r.cashVarianceAmount ?? '-' },
+                {
+                  key: 'expectedCashAmount',
+                  header: 'Expected Cash',
+                  render: (r) => r.expectedCashAmount
+                },
+                {
+                  key: 'countedCashAmount',
+                  header: 'Counted Cash',
+                  render: (r) => r.countedCashAmount ?? '-'
+                },
+                {
+                  key: 'cashVarianceAmount',
+                  header: 'Variance',
+                  render: (r) => r.cashVarianceAmount ?? '-'
+                },
                 {
                   key: 'status',
                   header: 'Status',
@@ -1122,9 +1168,17 @@ function PosTerminalBody() {
           ) : (
             <DataTable
               columns={[
-                { key: 'handoffNumber', header: 'Handoff #', render: (r) => <strong>{r.handoffNumber}</strong> },
+                {
+                  key: 'handoffNumber',
+                  header: 'Handoff #',
+                  render: (r) => <strong>{r.handoffNumber}</strong>
+                },
                 { key: 'handoffType', header: 'Type', render: (r) => r.handoffType },
-                { key: 'grossAmount', header: 'Gross Amount', render: (r) => `${r.grossAmount} ${r.currencyCode}` },
+                {
+                  key: 'grossAmount',
+                  header: 'Gross Amount',
+                  render: (r) => `${r.grossAmount} ${r.currencyCode}`
+                },
                 {
                   key: 'status',
                   header: 'Status',
@@ -1217,7 +1271,9 @@ function PosTerminalBody() {
                   value={t.paymentMethod}
                   onChange={(e) =>
                     setTenders((prev) =>
-                      prev.map((row, i) => (i === idx ? { ...row, paymentMethod: e.target.value } : row))
+                      prev.map((row, i) =>
+                        i === idx ? { ...row, paymentMethod: e.target.value } : row
+                      )
                     )
                   }
                 >
@@ -1234,7 +1290,9 @@ function PosTerminalBody() {
                   value={t.tenderedAmount}
                   onChange={(e) =>
                     setTenders((prev) =>
-                      prev.map((row, i) => (i === idx ? { ...row, tenderedAmount: e.target.value } : row))
+                      prev.map((row, i) =>
+                        i === idx ? { ...row, tenderedAmount: e.target.value } : row
+                      )
                     )
                   }
                 />
@@ -1247,7 +1305,10 @@ function PosTerminalBody() {
               size="sm"
               variant="secondary"
               onClick={() =>
-                setTenders((prev) => [...prev, { paymentMethod: 'CARD_TERMINAL', tenderedAmount: '0.00' }])
+                setTenders((prev) => [
+                  ...prev,
+                  { paymentMethod: 'CARD_TERMINAL', tenderedAmount: '0.00' }
+                ])
               }
             >
               + Add Split Tender
@@ -1287,7 +1348,10 @@ function PosTerminalBody() {
               {`Status: ${activeReceiptTx.status}\n`}
               {`----------------------------------------\n`}
               {(activeReceiptTx.lines || [])
-                .map((l) => `${l.productName || l.productId} x${l.quantity} @ ${l.unitPrice} = ${l.lineTotal}`)
+                .map(
+                  (l) =>
+                    `${l.productName || l.productId} x${l.quantity} @ ${l.unitPrice} = ${l.lineTotal}`
+                )
                 .join('\n')}
               {`\n----------------------------------------\n`}
               {`Subtotal: ${activeReceiptTx.subtotalAmount}\n`}
@@ -1298,7 +1362,10 @@ function PosTerminalBody() {
               {activeReceiptTx.receiptPayload?.footerText || ''}
             </div>
             <div className={posStyles.actionRow}>
-              <Button variant="secondary" onClick={() => typeof window !== 'undefined' && window.print()}>
+              <Button
+                variant="secondary"
+                onClick={() => typeof window !== 'undefined' && window.print()}
+              >
                 Print / Save Receipt
               </Button>
             </div>
@@ -1410,9 +1477,7 @@ function PosTerminalBody() {
             <input
               type="checkbox"
               checked={refundForm.restockInventory}
-              onChange={(e) =>
-                setRefundForm((p) => ({ ...p, restockInventory: e.target.checked }))
-              }
+              onChange={(e) => setRefundForm((p) => ({ ...p, restockInventory: e.target.checked }))}
             />
             Restock refunded item into inventory
           </label>

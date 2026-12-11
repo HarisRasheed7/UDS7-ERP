@@ -246,7 +246,9 @@ async function lookupPosCatalogItems(
   if (search && String(search).trim()) {
     params.push(`%${String(search).trim()}%`);
     const sIdx = params.length;
-    conditions.push(`(p.sku ILIKE $${sIdx} OR p.name ILIKE $${sIdx} OR pb.barcode_value ILIKE $${sIdx})`);
+    conditions.push(
+      `(p.sku ILIKE $${sIdx} OR p.name ILIKE $${sIdx} OR pb.barcode_value ILIKE $${sIdx})`
+    );
   }
 
   params.push(cleanLimit);
@@ -369,7 +371,9 @@ async function listRegisters(client, organizationId, query = {}) {
   }
   if (query.search) {
     params.push(`%${query.search}%`);
-    conditions.push(`(pr.register_code ILIKE $${params.length} OR pr.name ILIKE $${params.length})`);
+    conditions.push(
+      `(pr.register_code ILIKE $${params.length} OR pr.name ILIKE $${params.length})`
+    );
   }
   const whereClause = conditions.join(' AND ');
   const { rows: countRows } = await client.query(
@@ -438,7 +442,13 @@ async function findOpenSessionForRegister(client, organizationId, registerId) {
 
 async function updateSessionBalancesAndTotals(
   client,
-  { organizationId, sessionId, expectedCashDelta = '0', salesGrossDelta = '0', refundsGrossDelta = '0' }
+  {
+    organizationId,
+    sessionId,
+    expectedCashDelta = '0',
+    salesGrossDelta = '0',
+    refundsGrossDelta = '0'
+  }
 ) {
   const { rows } = await client.query(
     `UPDATE pos_sessions
@@ -504,7 +514,9 @@ async function listSessions(client, organizationId, query = {}) {
   }
   if (query.search) {
     params.push(`%${query.search}%`);
-    conditions.push(`(ps.session_number ILIKE $${params.length} OR pr.register_code ILIKE $${params.length})`);
+    conditions.push(
+      `(ps.session_number ILIKE $${params.length} OR pr.register_code ILIKE $${params.length})`
+    );
   }
   const whereClause = conditions.join(' AND ');
   const { rows: countRows } = await client.query(
@@ -946,7 +958,10 @@ async function listPaymentsByTransaction(client, organizationId, transactionId) 
   return rows;
 }
 
-async function updatePaymentsStatusByTransaction(client, { organizationId, transactionId, status }) {
+async function updatePaymentsStatusByTransaction(
+  client,
+  { organizationId, transactionId, status }
+) {
   await client.query(
     `UPDATE pos_payments
      SET status = $3::varchar

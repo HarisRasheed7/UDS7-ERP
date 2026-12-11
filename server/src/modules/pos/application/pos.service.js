@@ -635,7 +635,9 @@ async function addCashMovement({
   return withTenantTransaction(pool, tenantContext, async (client) => {
     const session = await repo.findSessionById(client, orgId, sessionId, { forUpdate: true });
     if (session.status !== 'OPEN') {
-      throw new BusinessRuleError(`Cash movements require an OPEN session (currently ${session.status}).`);
+      throw new BusinessRuleError(
+        `Cash movements require an OPEN session (currently ${session.status}).`
+      );
     }
 
     const cashDelta = domain.computeCashMovementDelta({
@@ -723,7 +725,9 @@ async function closeSession({
     const session = await repo.findSessionById(client, orgId, sessionId, { forUpdate: true });
     assertOptionalVersionLock(session.version, payload.expectedVersion, 'POS session');
     if (session.status !== 'OPEN') {
-      throw new BusinessRuleError(`Only OPEN POS sessions can be closed (currently ${session.status}).`);
+      throw new BusinessRuleError(
+        `Only OPEN POS sessions can be closed (currently ${session.status}).`
+      );
     }
 
     const variance = domain.computeShiftCloseVariance({
@@ -1037,9 +1041,15 @@ async function abandonCart({ pool, tenantContext, tenantCache = null, cartId, co
   return withTenantTransaction(pool, tenantContext, async (client) => {
     const cart = await repo.findCartById(client, orgId, cartId, { forUpdate: true });
     if (cart.status !== 'SUSPENDED') {
-      throw new BusinessRuleError(`Only SUSPENDED carts can be abandoned (currently ${cart.status}).`);
+      throw new BusinessRuleError(
+        `Only SUSPENDED carts can be abandoned (currently ${cart.status}).`
+      );
     }
-    await repo.updateCartStatus(client, { organizationId: orgId, cartId: cart.id, status: 'ABANDONED' });
+    await repo.updateCartStatus(client, {
+      organizationId: orgId,
+      cartId: cart.id,
+      status: 'ABANDONED'
+    });
 
     const fresh = await repo.findCartById(client, orgId, cart.id);
     const lines = await repo.listCartLines(client, orgId, cart.id);
@@ -1124,13 +1134,18 @@ async function checkoutTransactionInTx(
         throw new BusinessRuleError(`Register "${register.register_code}" requires a customer.`);
       }
 
-      const { computedLines, totals } = await resolveAndPricePosLines(client, orgId, payload.lines, {
-        taxExempt: Boolean(payload.taxExempt),
-        taxExemptReason: payload.taxExemptReason || null,
-        hasPriceOverridePermission: permissions.hasPriceOverridePermission,
-        hasDiscountPermission: permissions.hasDiscountPermission,
-        hasTaxExemptPermission: permissions.hasTaxExemptPermission
-      });
+      const { computedLines, totals } = await resolveAndPricePosLines(
+        client,
+        orgId,
+        payload.lines,
+        {
+          taxExempt: Boolean(payload.taxExempt),
+          taxExemptReason: payload.taxExemptReason || null,
+          hasPriceOverridePermission: permissions.hasPriceOverridePermission,
+          hasDiscountPermission: permissions.hasDiscountPermission,
+          hasTaxExemptPermission: permissions.hasTaxExemptPermission
+        }
+      );
 
       const paymentPlan = domain.allocateSplitPayments({
         totalDueAmount: totals.totalAmount,
@@ -1337,7 +1352,11 @@ async function checkoutTransactionInTx(
         eventType: 'POS_SALE_COMPLETED',
         actorUserId: tenantContext.userId || null,
         summary: `Completed POS sale ${txNumber} for ${totals.totalAmount} ${register.currency_code}`,
-        metadata: { inventoryTxId, handoffId: handoff.id, offlineLocalId: payload.offlineLocalId || null }
+        metadata: {
+          inventoryTxId,
+          handoffId: handoff.id,
+          offlineLocalId: payload.offlineLocalId || null
+        }
       });
 
       const finalTx = await repo.findTransactionById(client, orgId, tx.id);
@@ -1359,7 +1378,13 @@ async function checkoutTransactionInTx(
   );
 }
 
-async function resolveCheckoutPermissions({ pool, tenantContext, tenantCache, sessionMeta, registerMeta }) {
+async function resolveCheckoutPermissions({
+  pool,
+  tenantContext,
+  tenantCache,
+  sessionMeta,
+  registerMeta
+}) {
   const scope = {
     pool,
     tenantContext,
@@ -1433,7 +1458,13 @@ async function checkoutTransaction({
 // 5. Offline Checkout Synchronization
 // ---------------------------------------------------------------------------
 
-async function syncOfflineBatch({ pool, tenantContext, tenantCache = null, payload, context = {} }) {
+async function syncOfflineBatch({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  payload,
+  context = {}
+}) {
   const results = [];
 
   for (const item of payload.transactions) {
@@ -1702,9 +1733,7 @@ async function refundTransaction({
         throw new BusinessRuleError('Refunds can only target original POS SALE transactions.');
       }
       if (!['COMPLETED', 'PARTIALLY_REFUNDED'].includes(origTx.status)) {
-        throw new BusinessRuleError(
-          `Cannot refund POS transaction with status ${origTx.status}.`
-        );
+        throw new BusinessRuleError(`Cannot refund POS transaction with status ${origTx.status}.`);
       }
 
       domain.assertMakerCheckerSoD({
@@ -1867,8 +1896,7 @@ async function refundTransaction({
         }
       }
 
-      const cashDelta =
-        refundMethod === 'CASH' ? domain.negateMoney(plan.totalAmount) : '0.0000';
+      const cashDelta = refundMethod === 'CASH' ? domain.negateMoney(plan.totalAmount) : '0.0000';
       await repo.updateSessionBalancesAndTotals(client, {
         organizationId: orgId,
         sessionId: refundSession.id,

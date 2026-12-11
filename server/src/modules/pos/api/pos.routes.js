@@ -91,7 +91,9 @@ async function registerPosRoutes(fastify, options = {}) {
 
   fastify.post(
     '/pos/registers',
-    { preHandler: [requireAuth, requireTenant, validateRequest({ body: createPosRegisterSchema })] },
+    {
+      preHandler: [requireAuth, requireTenant, validateRequest({ body: createPosRegisterSchema })]
+    },
     async (request, reply) => {
       const created = await posService.createRegister({
         pool: ensurePool(pool, request),

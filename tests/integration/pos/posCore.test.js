@@ -104,9 +104,18 @@ describe('Phase 26 Live PostgreSQL Point of Sale (POS) Core', () => {
       const orgBId = orgBRes.json().data.organization.id;
 
       const hOwner = { authorization: `Bearer ${owner.accessToken}`, 'x-organization-id': orgId };
-      const hCashier = { authorization: `Bearer ${cashier.accessToken}`, 'x-organization-id': orgId };
-      const hManager = { authorization: `Bearer ${manager.accessToken}`, 'x-organization-id': orgId };
-      const hTenantB = { authorization: `Bearer ${tenantBUser.accessToken}`, 'x-organization-id': orgBId };
+      const hCashier = {
+        authorization: `Bearer ${cashier.accessToken}`,
+        'x-organization-id': orgId
+      };
+      const hManager = {
+        authorization: `Bearer ${manager.accessToken}`,
+        'x-organization-id': orgId
+      };
+      const hTenantB = {
+        authorization: `Bearer ${tenantBUser.accessToken}`,
+        'x-organization-id': orgBId
+      };
 
       await app.inject({
         method: 'POST',
@@ -490,13 +499,17 @@ describe('Phase 26 Live PostgreSQL Point of Sale (POS) Core', () => {
       expect(mgrRec.json().data.settlementHandoff.handoffType).toBe('POS_SHIFT_SETTLEMENT');
 
       // 8. SQL Append-Only Immutability + Cross-Tenant RLS Isolation
-      await withTenantTransaction(pool, { organizationId: orgId, userId: owner.userId }, async (c) => {
-        await expect(
-          c.query(`UPDATE pos_audit_events SET summary = 'TAMPERED' WHERE organization_id = $1`, [
-            orgId
-          ])
-        ).rejects.toThrow(/permission denied|append-only/);
-      });
+      await withTenantTransaction(
+        pool,
+        { organizationId: orgId, userId: owner.userId },
+        async (c) => {
+          await expect(
+            c.query(`UPDATE pos_audit_events SET summary = 'TAMPERED' WHERE organization_id = $1`, [
+              orgId
+            ])
+          ).rejects.toThrow(/permission denied|append-only/);
+        }
+      );
       await withTransaction(pool, async (c) => {
         await expect(
           c.query(`UPDATE pos_audit_events SET summary = 'TAMPERED' WHERE organization_id = $1`, [
