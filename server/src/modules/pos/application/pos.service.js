@@ -4,7 +4,8 @@ const crypto = require('crypto');
 const {
   AUDIT_OUTCOMES,
   ERROR_CODES,
-  PERMISSIONS
+  PERMISSIONS,
+  toDecimal
 } = require('@platform/shared');
 const { withTenantTransaction } = require('../../../database');
 const { assertAuthorized, evaluateAuthorization } = require('../../../authorization');
@@ -478,6 +479,394 @@ async function lookupCatalog({ pool, tenantContext, tenantCache = null, query = 
   });
 }
 
+// ---------------------------------------------------------------------------
+// 2. Cashier Shift Sessions, Cash Movements & Drawer Reconciliation
+// ---------------------------------------------------------------------------
+
+async function openSession({ pool, tenantContext, tenantCache = null, payload, context = {} }) {
+  const orgId = tenantContext.organizationId;
+  const regMeta = await withTenantTransaction(pool, tenantContext, (c) =>
+    repo.findRegisterById(c, orgId, payload.registerId)
+  );
+  if (!regMeta) throw new NotFoundError('POS register was not found.');
+
+  await assertPosPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.POS_SESSION_OPEN,
+    companyId: regMeta.company_id,
+    branchId: regMeta.branch_id,
+    warehouseId: regMeta.warehouse_id,
+    locationId: regMeta.location_id
+  });
+
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const reg = await repo.findRegisterById(client, orgId, payload.registerId, { forUpdate: true });
+    if (reg.status !== 'ACTIVE') {
+      throw new BusinessRuleError(`POS register "${reg.register_code}" is ${reg.status}.`);
+    }
+
+    const existingOpen = await repo.findOpenSessionForRegister(client, orgId, reg.id);
+    if (existingOpen) {
+      throw new ConflictError(
+        `Register "${reg.register_code}" already has active open shift ${existingOpen.session_number}.`
+      );
+    }
+
+    const sessionNumber = await repo.allocateSequenceNumber(client, orgId, 'POS_SESSION', 'SHF');
+    const openingFloat =
+      payload.openingFloat !== undefined && payload.openingFloat !== null
+        ? payload.openingFloat
+        : reg.default_opening_float;
+
+    const session = await repo.insertSession(client, {
+      organizationId: orgId,
+      companyId: reg.company_id,
+      branchId: reg.branch_id,
+      registerId: reg.id,
+      sessionNumber,
+      cashierUserId: tenantContext.userId,
+      openingFloat,
+      openNotes: payload.openNotes || null
+    });
+
+    await repo.insertAuditEvent(client, {
+      organizationId: orgId,
+      entityType: 'SESSION',
+      entityId: session.id,
+      documentNumber: sessionNumber,
+      eventType: 'SESSION_OPENED',
+      actorUserId: tenantContext.userId || null,
+      summary: `Opened shift ${sessionNumber} on register ${reg.register_code} with float ${openingFloat}`
+    });
+
+    const fresh = await repo.findSessionById(client, orgId, session.id);
+    const serialized = domain.serializeSession(fresh, []);
+
+    await emitPosAuditAndOutbox(client, tenantContext, {
+      action: 'POS_SESSION_OPENED',
+      entityType: 'POS_SESSION',
+      entityId: session.id,
+      summary: `Opened POS shift ${sessionNumber}`,
+      newState: serialized,
+      outboxEventType: 'pos.session.opened',
+      outboxPayload: { sessionId: session.id, registerId: reg.id, sessionNumber },
+      context
+    });
+
+    return serialized;
+  });
+}
+
+async function listSessions({ pool, tenantContext, tenantCache = null, query = {} }) {
+  await assertPosPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.POS_SESSION_VIEW
+  });
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const res = await repo.listSessions(client, tenantContext.organizationId, query);
+    return { ...res, items: res.items.map((r) => domain.serializeSession(r, [])) };
+  });
+}
+
+async function getSessionById({ pool, tenantContext, tenantCache = null, sessionId }) {
+  const orgId = tenantContext.organizationId;
+  const data = await withTenantTransaction(pool, tenantContext, async (client) => {
+    const session = await repo.findSessionById(client, orgId, sessionId);
+    if (!session) return null;
+    const reg = await repo.findRegisterById(client, orgId, session.register_id);
+    const movements = await repo.listCashMovementsBySession(client, orgId, session.id);
+    const events = await repo.listAuditEvents(client, orgId, 'SESSION', session.id);
+    return { session, reg, movements, events };
+  });
+  if (!data) throw new NotFoundError('POS shift session was not found.');
+
+  await assertPosPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.POS_SESSION_VIEW,
+    companyId: data.session.company_id,
+    branchId: data.session.branch_id,
+    warehouseId: data.reg?.warehouse_id || null,
+    locationId: data.reg?.location_id || null
+  });
+
+  return {
+    ...domain.serializeSession(data.session, data.movements),
+    history: data.events.map(domain.serializeAuditEvent)
+  };
+}
+
+async function addCashMovement({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  sessionId,
+  payload,
+  context = {}
+}) {
+  const orgId = tenantContext.organizationId;
+  const meta = await withTenantTransaction(pool, tenantContext, async (c) => {
+    const s = await repo.findSessionById(c, orgId, sessionId);
+    if (!s) return null;
+    const r = await repo.findRegisterById(c, orgId, s.register_id);
+    return { s, r };
+  });
+  if (!meta) throw new NotFoundError('POS shift session was not found.');
+
+  await assertPosPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.POS_CASH_MOVEMENT_MANAGE,
+    companyId: meta.s.company_id,
+    branchId: meta.s.branch_id,
+    warehouseId: meta.r?.warehouse_id || null,
+    locationId: meta.r?.location_id || null
+  });
+
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const session = await repo.findSessionById(client, orgId, sessionId, { forUpdate: true });
+    if (session.status !== 'OPEN') {
+      throw new BusinessRuleError(`Cash movements require an OPEN session (currently ${session.status}).`);
+    }
+
+    const cashDelta = domain.computeCashMovementDelta({
+      movementType: payload.movementType,
+      amount: payload.amount
+    });
+    const projectedExpected = toDecimal(session.expected_cash_amount).plus(toDecimal(cashDelta));
+    if (projectedExpected.lt(0)) {
+      throw new BusinessRuleError(
+        `Insufficient expected cash drawer balance (${session.expected_cash_amount}) for ${payload.movementType} of ${payload.amount}.`
+      );
+    }
+
+    const movement = await repo.insertCashMovement(client, {
+      organizationId: orgId,
+      sessionId: session.id,
+      registerId: session.register_id,
+      movementType: payload.movementType,
+      amount: payload.amount,
+      reason: payload.reason,
+      performedBy: tenantContext.userId || null
+    });
+
+    await repo.updateSessionBalancesAndTotals(client, {
+      organizationId: orgId,
+      sessionId: session.id,
+      expectedCashDelta: cashDelta
+    });
+
+    await repo.insertAuditEvent(client, {
+      organizationId: orgId,
+      entityType: 'SESSION',
+      entityId: session.id,
+      documentNumber: session.session_number,
+      eventType: `CASH_${payload.movementType}`,
+      actorUserId: tenantContext.userId || null,
+      summary: `${payload.movementType} ${payload.amount}: ${payload.reason}`
+    });
+
+    const freshSession = await repo.findSessionById(client, orgId, session.id);
+    const movements = await repo.listCashMovementsBySession(client, orgId, session.id);
+
+    await emitPosAuditAndOutbox(client, tenantContext, {
+      action: 'POS_CASH_MOVEMENT_RECORDED',
+      entityType: 'POS_SESSION',
+      entityId: session.id,
+      summary: `Recorded drawer ${payload.movementType} (${payload.amount}) on ${session.session_number}`,
+      newState: domain.serializeCashMovement(movement),
+      context
+    });
+
+    return domain.serializeSession(freshSession, movements);
+  });
+}
+
+async function closeSession({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  sessionId,
+  payload,
+  context = {}
+}) {
+  const orgId = tenantContext.organizationId;
+  const meta = await withTenantTransaction(pool, tenantContext, async (c) => {
+    const s = await repo.findSessionById(c, orgId, sessionId);
+    if (!s) return null;
+    const r = await repo.findRegisterById(c, orgId, s.register_id);
+    return { s, r };
+  });
+  if (!meta) throw new NotFoundError('POS shift session was not found.');
+
+  await assertPosPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.POS_SESSION_CLOSE,
+    companyId: meta.s.company_id,
+    branchId: meta.s.branch_id,
+    warehouseId: meta.r?.warehouse_id || null,
+    locationId: meta.r?.location_id || null
+  });
+
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const session = await repo.findSessionById(client, orgId, sessionId, { forUpdate: true });
+    assertOptionalVersionLock(session.version, payload.expectedVersion, 'POS session');
+    if (session.status !== 'OPEN') {
+      throw new BusinessRuleError(`Only OPEN POS sessions can be closed (currently ${session.status}).`);
+    }
+
+    const variance = domain.computeShiftCloseVariance({
+      expectedCashAmount: session.expected_cash_amount,
+      countedCashAmount: payload.countedCashAmount
+    });
+
+    await repo.closeSession(client, {
+      organizationId: orgId,
+      sessionId: session.id,
+      countedCashAmount: variance.countedCashAmount,
+      cashVarianceAmount: variance.cashVarianceAmount,
+      closeNotes: payload.closeNotes || null,
+      closedBy: tenantContext.userId || null
+    });
+
+    await repo.insertAuditEvent(client, {
+      organizationId: orgId,
+      entityType: 'SESSION',
+      entityId: session.id,
+      documentNumber: session.session_number,
+      eventType: 'SESSION_CLOSED',
+      actorUserId: tenantContext.userId || null,
+      summary: `Closed shift ${session.session_number}; expected ${variance.expectedCashAmount}, counted ${variance.countedCashAmount}, variance ${variance.cashVarianceAmount}`
+    });
+
+    const fresh = await repo.findSessionById(client, orgId, session.id);
+    const movements = await repo.listCashMovementsBySession(client, orgId, session.id);
+    const serialized = domain.serializeSession(fresh, movements);
+
+    await emitPosAuditAndOutbox(client, tenantContext, {
+      action: 'POS_SESSION_CLOSED',
+      entityType: 'POS_SESSION',
+      entityId: session.id,
+      summary: `Closed POS shift ${session.session_number} (variance ${variance.cashVarianceAmount})`,
+      newState: serialized,
+      outboxEventType: 'pos.session.closed',
+      outboxPayload: { sessionId: session.id, variance: variance.cashVarianceAmount },
+      context
+    });
+
+    return serialized;
+  });
+}
+
+async function reconcileSession({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  sessionId,
+  payload = {},
+  context = {}
+}) {
+  const orgId = tenantContext.organizationId;
+  const meta = await withTenantTransaction(pool, tenantContext, async (c) => {
+    const s = await repo.findSessionById(c, orgId, sessionId);
+    if (!s) return null;
+    const r = await repo.findRegisterById(c, orgId, s.register_id);
+    return { s, r };
+  });
+  if (!meta) throw new NotFoundError('POS shift session was not found.');
+
+  await assertPosPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.POS_SESSION_RECONCILE,
+    companyId: meta.s.company_id,
+    branchId: meta.s.branch_id,
+    warehouseId: meta.r?.warehouse_id || null,
+    locationId: meta.r?.location_id || null
+  });
+
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const session = await repo.findSessionById(client, orgId, sessionId, { forUpdate: true });
+    assertOptionalVersionLock(session.version, payload.expectedVersion, 'POS session');
+    if (session.status !== 'CLOSED') {
+      throw new BusinessRuleError(
+        `Only CLOSED POS sessions can be reconciled (currently ${session.status}).`
+      );
+    }
+
+    domain.assertMakerCheckerSoD({
+      actionLabel: 'reconcile',
+      actorUserId: tenantContext.userId,
+      creatorUserId: session.closed_by || session.cashier_user_id
+    });
+
+    await repo.reconcileSession(client, {
+      organizationId: orgId,
+      sessionId: session.id,
+      reconciliationNotes: payload.reconciliationNotes || 'Shift drawer reconciled cleanly',
+      reconciledBy: tenantContext.userId || null
+    });
+
+    const fresh = await repo.findSessionById(client, orgId, session.id);
+    const handoffNumber = await repo.allocateSequenceNumber(client, orgId, 'POS_HANDOFF', 'PHF');
+    const reg = await repo.findRegisterById(client, orgId, session.register_id);
+    const handoff = await repo.insertFinancialHandoff(client, {
+      organizationId: orgId,
+      companyId: session.company_id,
+      branchId: session.branch_id,
+      handoffNumber,
+      handoffType: 'POS_SHIFT_SETTLEMENT',
+      posSessionId: session.id,
+      currencyCode: reg?.currency_code || 'USD',
+      netAmount: session.counted_cash_amount || '0.0000',
+      taxAmount: '0.0000',
+      grossAmount: session.counted_cash_amount || '0.0000',
+      payload: domain.buildFinancialHandoffPayload({
+        handoffType: 'POS_SHIFT_SETTLEMENT',
+        session: fresh
+      })
+    });
+
+    await repo.insertAuditEvent(client, {
+      organizationId: orgId,
+      entityType: 'SESSION',
+      entityId: session.id,
+      documentNumber: session.session_number,
+      eventType: 'SESSION_RECONCILED',
+      actorUserId: tenantContext.userId || null,
+      summary: `Reconciled shift ${session.session_number} (handoff ${handoffNumber})`
+    });
+
+    const movements = await repo.listCashMovementsBySession(client, orgId, session.id);
+    const serialized = {
+      ...domain.serializeSession(fresh, movements),
+      settlementHandoff: domain.serializeFinancialHandoff(handoff)
+    };
+
+    await emitPosAuditAndOutbox(client, tenantContext, {
+      action: 'POS_SESSION_RECONCILED',
+      entityType: 'POS_SESSION',
+      entityId: session.id,
+      summary: `Reconciled POS shift ${session.session_number}`,
+      newState: serialized,
+      outboxEventType: 'pos.session.reconciled',
+      outboxPayload: { sessionId: session.id, handoffId: handoff.id },
+      context
+    });
+
+    return serialized;
+  });
+}
+
 module.exports = {
   isStockTrackedProductType,
   assertOptionalVersionLock,
@@ -490,5 +879,11 @@ module.exports = {
   listRegisters,
   getRegisterById,
   updateRegister,
-  lookupCatalog
+  lookupCatalog,
+  openSession,
+  listSessions,
+  getSessionById,
+  addCashMovement,
+  closeSession,
+  reconcileSession
 };
