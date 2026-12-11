@@ -1938,6 +1938,80 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Customer sales history report' } }
         }
+      },
+      '/pos/registers': {
+        get: {
+          summary: 'List configured POS registers across organization branches/locations',
+          tags: ['Point of Sale (POS)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated POS registers list' } }
+        },
+        post: {
+          summary: 'Register a new POS terminal lane bound to a store location or warehouse',
+          tags: ['Point of Sale (POS)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'POS register created cleanly' } }
+        }
+      },
+      '/pos/registers/{id}': {
+        get: {
+          summary: 'Inspect POS register settings, receipt footer, and offline mode configuration',
+          tags: ['Point of Sale (POS)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'POS register detail payload' } }
+        },
+        patch: {
+          summary: 'Update POS register settings cleanly with optimistic concurrency lock',
+          tags: ['Point of Sale (POS)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'POS register updated cleanly' } }
+        }
+      },
+      '/pos/catalog/lookup': {
+        get: {
+          summary: 'Fast barcode/SKU/name lookup returning catalog pricing, tax, and register stock balance',
+          tags: ['Point of Sale (POS)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Matched POS items list' } }
+        }
+      },
+      '/pos/sessions': {
+        get: {
+          summary: 'List cashier POS shift sessions and drawer variance status',
+          tags: ['Point of Sale (POS)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated POS sessions list' } }
+        },
+        post: {
+          summary: 'Open an active cashier shift on a register with opening cash float',
+          tags: ['Point of Sale (POS)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'POS shift session opened cleanly' } }
+        }
+      },
+      '/pos/sessions/{id}/cash-movements': {
+        post: {
+          summary: 'Record cash pay-in, safe drop, or petty cash drawer movement during open shift',
+          tags: ['Point of Sale (POS)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Drawer cash movement recorded cleanly' } }
+        }
+      },
+      '/pos/sessions/{id}/close': {
+        post: {
+          summary: 'Close cashier shift and compute expected vs counted cash variance',
+          tags: ['Point of Sale (POS)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'POS shift session closed cleanly' } }
+        }
+      },
+      '/pos/sessions/{id}/reconcile': {
+        post: {
+          summary: 'Approve closed shift variance (SoD) and emit shift settlement handoff',
+          tags: ['Point of Sale (POS)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'POS shift reconciled cleanly' } }
+        }
       }
     }
   };
