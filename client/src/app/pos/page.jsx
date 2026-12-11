@@ -124,6 +124,25 @@ function PosTerminalBody() {
   const [offlineMode, setOfflineMode] = useState(false);
   const [offlineQueue, setOfflineQueue] = useState([]);
 
+  const [closeShiftModalOpen, setCloseShiftModalOpen] = useState(false);
+  const [closeCountInput, setCloseCountInput] = useState('0.00');
+  const [cashMoveModalOpen, setCashMoveModalOpen] = useState(false);
+  const [cashMoveForm, setCashMoveForm] = useState({
+    movementType: 'CASH_DROP',
+    amount: '50.00',
+    reason: 'Mid-shift safe drop'
+  });
+
+  const [refundModalOpen, setRefundModalOpen] = useState(false);
+  const [refundTargetTx, setRefundTargetTx] = useState(null);
+  const [refundForm, setRefundForm] = useState({
+    originalLineId: '',
+    quantity: '1',
+    refundMethod: 'CASH',
+    reason: 'Customer return',
+    restockInventory: true
+  });
+
   const openCheckoutModal = () => {
     setTenders([{ paymentMethod: 'CASH', tenderedAmount: cartTotals.total || '0.00' }]);
     setCheckoutModalOpen(true);
@@ -354,6 +373,142 @@ function PosTerminalBody() {
     }
   };
 
+  const handleCloseShift = async (e) => {
+    e.preventDefault();
+    if (!tenantContext || !activeSession) return;
+    setSubmitting(true);
+    setErrorBanner(null);
+    try {
+      const closed = await posService.closeSession(tenantContext, activeSession.id, {
+        countedCashAmount: closeCountInput || '0',
+        expectedVersion: activeSession.version
+      });
+      notify.success(
+        `Closed shift ${closed.sessionNumber} (Variance: ${closed.cashVarianceAmount}).`
+      );
+      setCloseShiftModalOpen(false);
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'Unable to close shift.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCashMovement = async (e) => {
+    e.preventDefault();
+    if (!tenantContext || !activeSession) return;
+    setSubmitting(true);
+    setErrorBanner(null);
+    try {
+      await posService.addCashMovement(tenantContext, activeSession.id, cashMoveForm);
+      notify.success(`Recorded ${cashMoveForm.movementType} (${cashMoveForm.amount}).`);
+      setCashMoveModalOpen(false);
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'Unable to record cash drawer movement.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleReconcileSession = async (sessionRow) => {
+    if (!tenantContext) return;
+    setSubmitting(true);
+    setErrorBanner(null);
+    try {
+      await posService.reconcileSession(tenantContext, sessionRow.id, {
+        reconciliationNotes: 'Verified and reconciled cleanly',
+        expectedVersion: sessionRow.version
+      });
+      notify.success(`Shift ${sessionRow.sessionNumber} reconciled.`);
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'Unable to reconcile shift.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleInspectReceipt = async (txRow) => {
+    if (!tenantContext) return;
+    try {
+      const detail = await posService.getTransactionDetail(tenantContext, txRow.id);
+      setActiveReceiptTx(detail);
+      setReceiptModalOpen(true);
+    } catch (err) {
+      setErrorBanner(err.message || 'Unable to load receipt detail.');
+    }
+  };
+
+  const handleVoidReceipt = async (txRow) => {
+    if (!tenantContext) return;
+    setSubmitting(true);
+    setErrorBanner(null);
+    try {
+      await posService.voidTransaction(tenantContext, txRow.id, {
+        reason: 'Voided from POS terminal console',
+        restockInventory: true,
+        expectedVersion: txRow.version
+      });
+      notify.success(`Receipt ${txRow.transactionNumber} voided & restocked.`);
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'Unable to void POS receipt.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleOpenRefundModal = async (txRow) => {
+    if (!tenantContext) return;
+    try {
+      const detail = await posService.getTransactionDetail(tenantContext, txRow.id);
+      const refundable = (detail.lines || []).find(
+        (l) => Number(l.quantity) - Number(l.refundedQty || 0) > 0
+      );
+      if (!refundable) {
+        setErrorBanner('No remaining refundable quantity on this receipt.');
+        return;
+      }
+      setRefundTargetTx(detail);
+      setRefundForm({
+        originalLineId: refundable.id,
+        quantity: String(Number(refundable.quantity) - Number(refundable.refundedQty || 0)),
+        refundMethod: 'CASH',
+        reason: 'Customer POS return',
+        restockInventory: true
+      });
+      setRefundModalOpen(true);
+    } catch (err) {
+      setErrorBanner(err.message || 'Unable to prepare POS refund.');
+    }
+  };
+
+  const handleSubmitRefund = async (e) => {
+    e.preventDefault();
+    if (!tenantContext || !refundTargetTx || !activeSession) return;
+    setSubmitting(true);
+    setErrorBanner(null);
+    try {
+      const created = await posService.refundTransaction(tenantContext, refundTargetTx.id, {
+        sessionId: activeSession.id,
+        reason: refundForm.reason,
+        refundMethod: refundForm.refundMethod,
+        restockInventory: Boolean(refundForm.restockInventory),
+        expectedVersion: refundTargetTx.version,
+        lines: [{ originalLineId: refundForm.originalLineId, quantity: refundForm.quantity }]
+      });
+      notify.success(`Posted refund ${created.transactionNumber} (${created.totalAmount}).`);
+      setRefundModalOpen(false);
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'POS refund failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const activeSession = useMemo(
     () =>
       sessions.find(
@@ -513,6 +668,26 @@ function PosTerminalBody() {
                 Open Shift
               </Button>
             </PermissionGate>
+          ) : null}
+          {activeSession ? (
+            <>
+              <PermissionGate anyPermissions={[PERMISSIONS.POS_CASH_MOVEMENT_MANAGE]}>
+                <Button variant="secondary" onClick={() => setCashMoveModalOpen(true)}>
+                  Drawer Cash Move
+                </Button>
+              </PermissionGate>
+              <PermissionGate anyPermissions={[PERMISSIONS.POS_SESSION_CLOSE]}>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setCloseCountInput(activeSession.expectedCashAmount || '0.00');
+                    setCloseShiftModalOpen(true);
+                  }}
+                >
+                  Close Shift
+                </Button>
+              </PermissionGate>
+            </>
           ) : null}
           <Button variant="secondary" onClick={loadWorkspaceData} disabled={loading}>
             Refresh
@@ -827,6 +1002,143 @@ function PosTerminalBody() {
         </div>
       ) : null}
 
+      {activeTab === 'receipts' ? (
+        <div className={posStyles.panelCard}>
+          {transactions.length === 0 ? (
+            <EmptyState
+              title="No receipts posted yet"
+              description="Open a shift and complete a POS checkout to generate receipts."
+            />
+          ) : (
+            <DataTable
+              columns={[
+                { key: 'transactionNumber', header: 'Receipt #', render: (r) => <strong>{r.transactionNumber}</strong> },
+                { key: 'transactionType', header: 'Type', render: (r) => r.transactionType },
+                { key: 'customerName', header: 'Customer', render: (r) => r.customerName || 'Walk-in' },
+                { key: 'totalAmount', header: 'Total', render: (r) => `${r.totalAmount} ${r.currencyCode}` },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (r) => <StatusBadge status={r.status} variant={statusVariant(r.status)} />
+                },
+                {
+                  key: 'actions',
+                  header: 'Actions',
+                  render: (r) => (
+                    <div className={posStyles.actionRow}>
+                      <Button size="sm" variant="secondary" onClick={() => handleInspectReceipt(r)}>
+                        Reprint
+                      </Button>
+                      {r.transactionType === 'SALE' &&
+                      ['COMPLETED', 'PARTIALLY_REFUNDED'].includes(r.status) ? (
+                        <PermissionGate anyPermissions={[PERMISSIONS.POS_SALE_REFUND]}>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={!activeSession || submitting}
+                            onClick={() => handleOpenRefundModal(r)}
+                          >
+                            Refund
+                          </Button>
+                        </PermissionGate>
+                      ) : null}
+                      {r.transactionType === 'SALE' && r.status === 'COMPLETED' ? (
+                        <PermissionGate anyPermissions={[PERMISSIONS.POS_SALE_VOID]}>
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            disabled={submitting}
+                            onClick={() => handleVoidReceipt(r)}
+                          >
+                            Void
+                          </Button>
+                        </PermissionGate>
+                      ) : null}
+                    </div>
+                  )
+                }
+              ]}
+              rows={transactions}
+              rowKey={(r) => r.id}
+              loading={loading}
+            />
+          )}
+        </div>
+      ) : null}
+
+      {activeTab === 'sessions' ? (
+        <div className={posStyles.panelCard}>
+          {sessions.length === 0 ? (
+            <EmptyState
+              title="No cashier shifts recorded"
+              description="Open a shift on an active register to track drawer balances."
+            />
+          ) : (
+            <DataTable
+              columns={[
+                { key: 'sessionNumber', header: 'Shift #', render: (r) => <strong>{r.sessionNumber}</strong> },
+                { key: 'registerCode', header: 'Register', render: (r) => r.registerCode || '-' },
+                { key: 'expectedCashAmount', header: 'Expected Cash', render: (r) => r.expectedCashAmount },
+                { key: 'countedCashAmount', header: 'Counted Cash', render: (r) => r.countedCashAmount ?? '-' },
+                { key: 'cashVarianceAmount', header: 'Variance', render: (r) => r.cashVarianceAmount ?? '-' },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (r) => <StatusBadge status={r.status} variant={statusVariant(r.status)} />
+                },
+                {
+                  key: 'actions',
+                  header: 'Actions',
+                  render: (r) =>
+                    r.status === 'CLOSED' ? (
+                      <PermissionGate anyPermissions={[PERMISSIONS.POS_SESSION_RECONCILE]}>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          disabled={submitting}
+                          onClick={() => handleReconcileSession(r)}
+                        >
+                          Reconcile (SoD)
+                        </Button>
+                      </PermissionGate>
+                    ) : null
+                }
+              ]}
+              rows={sessions}
+              rowKey={(r) => r.id}
+              loading={loading}
+            />
+          )}
+        </div>
+      ) : null}
+
+      {activeTab === 'handoffs' ? (
+        <div className={posStyles.panelCard}>
+          {handoffs.length === 0 ? (
+            <EmptyState
+              title="No POS journal handoffs yet"
+              description="Completed sales, voids, refunds, and reconciled shifts automatically emit accounting contracts."
+            />
+          ) : (
+            <DataTable
+              columns={[
+                { key: 'handoffNumber', header: 'Handoff #', render: (r) => <strong>{r.handoffNumber}</strong> },
+                { key: 'handoffType', header: 'Type', render: (r) => r.handoffType },
+                { key: 'grossAmount', header: 'Gross Amount', render: (r) => `${r.grossAmount} ${r.currencyCode}` },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (r) => <StatusBadge status={r.status} variant={statusVariant(r.status)} />
+                }
+              ]}
+              rows={handoffs}
+              rowKey={(r) => r.id}
+              loading={loading}
+            />
+          )}
+        </div>
+      ) : null}
+
       <Modal
         open={registerModalOpen}
         onClose={() => setRegisterModalOpen(false)}
@@ -992,6 +1304,122 @@ function PosTerminalBody() {
             </div>
           </div>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={cashMoveModalOpen}
+        onClose={() => setCashMoveModalOpen(false)}
+        title="Drawer Cash Pay-In / Safe Drop"
+      >
+        <form className={posStyles.panelCard} onSubmit={handleCashMovement}>
+          <div className={posStyles.formGrid}>
+            <FormField label="Movement Type">
+              <SelectInput
+                value={cashMoveForm.movementType}
+                onChange={(e) => setCashMoveForm((p) => ({ ...p, movementType: e.target.value }))}
+              >
+                <option value="PAY_IN">Pay In (+)</option>
+                <option value="CASH_DROP">Cash Drop (-)</option>
+                <option value="SAFE_DROP">Safe Drop (-)</option>
+                <option value="PETTY_CASH_OUT">Petty Cash Out (-)</option>
+              </SelectInput>
+            </FormField>
+            <FormField label="Amount" required>
+              <TextInput
+                value={cashMoveForm.amount}
+                onChange={(e) => setCashMoveForm((p) => ({ ...p, amount: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="Reason" required>
+              <TextInput
+                value={cashMoveForm.reason}
+                onChange={(e) => setCashMoveForm((p) => ({ ...p, reason: e.target.value }))}
+              />
+            </FormField>
+          </div>
+          <Button type="submit" variant="primary" disabled={submitting}>
+            Record Drawer Movement
+          </Button>
+        </form>
+      </Modal>
+
+      <Modal
+        open={closeShiftModalOpen}
+        onClose={() => setCloseShiftModalOpen(false)}
+        title={activeSession ? `Close Shift ${activeSession.sessionNumber}` : 'Close Shift'}
+      >
+        <form className={posStyles.panelCard} onSubmit={handleCloseShift}>
+          <div>
+            Expected Drawer Cash: <strong>{activeSession?.expectedCashAmount || '0.00'}</strong>
+          </div>
+          <FormField label="Counted Cash in Drawer" required>
+            <TextInput
+              value={closeCountInput}
+              onChange={(e) => setCloseCountInput(e.target.value)}
+            />
+          </FormField>
+          <Button type="submit" variant="primary" disabled={submitting}>
+            Confirm Close Shift
+          </Button>
+        </form>
+      </Modal>
+
+      <Modal
+        open={refundModalOpen}
+        onClose={() => setRefundModalOpen(false)}
+        title={refundTargetTx ? `Refund ${refundTargetTx.transactionNumber}` : 'POS Refund'}
+      >
+        <form className={posStyles.panelCard} onSubmit={handleSubmitRefund}>
+          <div className={posStyles.formGrid}>
+            <FormField label="Receipt Item" required>
+              <SelectInput
+                value={refundForm.originalLineId}
+                onChange={(e) => setRefundForm((p) => ({ ...p, originalLineId: e.target.value }))}
+              >
+                {(refundTargetTx?.lines || []).map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.productSku || l.productId} (Sold {l.quantity}, Refunded {l.refundedQty})
+                  </option>
+                ))}
+              </SelectInput>
+            </FormField>
+            <FormField label="Refund Quantity" required>
+              <TextInput
+                value={refundForm.quantity}
+                onChange={(e) => setRefundForm((p) => ({ ...p, quantity: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="Refund Method">
+              <SelectInput
+                value={refundForm.refundMethod}
+                onChange={(e) => setRefundForm((p) => ({ ...p, refundMethod: e.target.value }))}
+              >
+                <option value="CASH">Cash Refund</option>
+                <option value="CARD_TERMINAL">Card Terminal Refund</option>
+                <option value="GIFT_CARD">Store Gift Card</option>
+              </SelectInput>
+            </FormField>
+            <FormField label="Reason" required>
+              <TextInput
+                value={refundForm.reason}
+                onChange={(e) => setRefundForm((p) => ({ ...p, reason: e.target.value }))}
+              />
+            </FormField>
+          </div>
+          <label className={posStyles.checkboxLabel}>
+            <input
+              type="checkbox"
+              checked={refundForm.restockInventory}
+              onChange={(e) =>
+                setRefundForm((p) => ({ ...p, restockInventory: e.target.checked }))
+              }
+            />
+            Restock refunded item into inventory
+          </label>
+          <Button type="submit" variant="primary" disabled={submitting}>
+            Authorize & Post Refund
+          </Button>
+        </form>
       </Modal>
     </ListWorkspaceTemplate>
   );
