@@ -281,6 +281,254 @@ async function lookupPosCatalogItems(
   return rows;
 }
 
+async function insertRegister(client, r) {
+  const { rows } = await client.query(
+    `INSERT INTO pos_registers (
+       organization_id, company_id, branch_id, location_id, warehouse_id,
+       register_code, name, currency_code, default_opening_float,
+       require_customer, allow_offline_mode, receipt_header, receipt_footer,
+       status, created_by, updated_by
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'ACTIVE',$14,$14)
+     RETURNING *`,
+    [
+      r.organizationId,
+      r.companyId || null,
+      r.branchId || null,
+      r.locationId,
+      r.warehouseId || null,
+      r.registerCode,
+      r.name,
+      r.currencyCode || 'USD',
+      r.defaultOpeningFloat || '0.0000',
+      Boolean(r.requireCustomer),
+      r.allowOfflineMode !== false,
+      r.receiptHeader || null,
+      r.receiptFooter || null,
+      r.createdBy || null
+    ]
+  );
+  return rows[0];
+}
+
+async function findRegisterById(client, organizationId, registerId, { forUpdate = false } = {}) {
+  const lockClause = forUpdate ? ' FOR UPDATE OF pr' : '';
+  const { rows } = await client.query(
+    `SELECT pr.*,
+            loc.code AS location_code,
+            w.code AS warehouse_code
+     FROM pos_registers pr
+     LEFT JOIN locations loc
+       ON loc.organization_id = pr.organization_id AND loc.id = pr.location_id
+     LEFT JOIN warehouses w
+       ON w.organization_id = pr.organization_id AND w.id = pr.warehouse_id
+     WHERE pr.organization_id = $1 AND pr.id = $2${lockClause}`,
+    [organizationId, registerId]
+  );
+  return rows[0] || null;
+}
+
+async function updateRegister(client, { organizationId, registerId, patch, updatedBy }) {
+  const { rows } = await client.query(
+    `UPDATE pos_registers
+     SET name = COALESCE($3::varchar, name),
+         default_opening_float = COALESCE($4::numeric, default_opening_float),
+         require_customer = COALESCE($5::boolean, require_customer),
+         allow_offline_mode = COALESCE($6::boolean, allow_offline_mode),
+         receipt_header = CASE WHEN $7::boolean THEN $8::text ELSE receipt_header END,
+         receipt_footer = CASE WHEN $9::boolean THEN $10::text ELSE receipt_footer END,
+         status = COALESCE($11::varchar, status),
+         updated_by = $12::uuid,
+         version = version + 1
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [
+      organizationId,
+      registerId,
+      patch.name ?? null,
+      patch.defaultOpeningFloat ?? null,
+      patch.requireCustomer ?? null,
+      patch.allowOfflineMode ?? null,
+      patch.receiptHeader !== undefined,
+      patch.receiptHeader ?? null,
+      patch.receiptFooter !== undefined,
+      patch.receiptFooter ?? null,
+      patch.status ?? null,
+      updatedBy || null
+    ]
+  );
+  return rows[0] || null;
+}
+
+async function listRegisters(client, organizationId, query = {}) {
+  const { limit, offset } = buildLimitOffset(query);
+  const params = [organizationId];
+  const conditions = ['pr.organization_id = $1'];
+  if (query.status) {
+    params.push(query.status);
+    conditions.push(`pr.status = $${params.length}`);
+  }
+  if (query.search) {
+    params.push(`%${query.search}%`);
+    conditions.push(`(pr.register_code ILIKE $${params.length} OR pr.name ILIKE $${params.length})`);
+  }
+  const whereClause = conditions.join(' AND ');
+  const { rows: countRows } = await client.query(
+    `SELECT COUNT(*)::INTEGER AS total FROM pos_registers pr WHERE ${whereClause}`,
+    params
+  );
+  params.push(limit, offset);
+  const { rows } = await client.query(
+    `SELECT pr.*, loc.code AS location_code, w.code AS warehouse_code
+     FROM pos_registers pr
+     LEFT JOIN locations loc ON loc.organization_id = pr.organization_id AND loc.id = pr.location_id
+     LEFT JOIN warehouses w ON w.organization_id = pr.organization_id AND w.id = pr.warehouse_id
+     WHERE ${whereClause}
+     ORDER BY pr.register_code ASC
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
+  );
+  return { total: countRows[0]?.total || 0, limit, offset, items: rows };
+}
+
+async function insertSession(client, s) {
+  const { rows } = await client.query(
+    `INSERT INTO pos_sessions (
+       organization_id, company_id, branch_id, register_id, session_number,
+       cashier_user_id, status, opening_float, expected_cash_amount, open_notes
+     ) VALUES ($1,$2,$3,$4,$5,$6,'OPEN',$7,$7,$8)
+     RETURNING *`,
+    [
+      s.organizationId,
+      s.companyId || null,
+      s.branchId || null,
+      s.registerId,
+      s.sessionNumber,
+      s.cashierUserId,
+      s.openingFloat || '0.0000',
+      s.openNotes || null
+    ]
+  );
+  return rows[0];
+}
+
+async function findSessionById(client, organizationId, sessionId, { forUpdate = false } = {}) {
+  const lockClause = forUpdate ? ' FOR UPDATE OF ps' : '';
+  const { rows } = await client.query(
+    `SELECT ps.*, pr.register_code, pr.name AS register_name
+     FROM pos_sessions ps
+     LEFT JOIN pos_registers pr
+       ON pr.organization_id = ps.organization_id AND pr.id = ps.register_id
+     WHERE ps.organization_id = $1 AND ps.id = $2${lockClause}`,
+    [organizationId, sessionId]
+  );
+  return rows[0] || null;
+}
+
+async function findOpenSessionForRegister(client, organizationId, registerId) {
+  const { rows } = await client.query(
+    `SELECT ps.*, pr.register_code, pr.name AS register_name
+     FROM pos_sessions ps
+     LEFT JOIN pos_registers pr
+       ON pr.organization_id = ps.organization_id AND pr.id = ps.register_id
+     WHERE ps.organization_id = $1 AND ps.register_id = $2 AND ps.status = 'OPEN'`,
+    [organizationId, registerId]
+  );
+  return rows[0] || null;
+}
+
+async function updateSessionBalancesAndTotals(
+  client,
+  { organizationId, sessionId, expectedCashDelta = '0', salesGrossDelta = '0', refundsGrossDelta = '0' }
+) {
+  const { rows } = await client.query(
+    `UPDATE pos_sessions
+     SET expected_cash_amount = expected_cash_amount + $3::numeric,
+         total_sales_gross = total_sales_gross + $4::numeric,
+         total_refunds_gross = total_refunds_gross + $5::numeric
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [organizationId, sessionId, expectedCashDelta, salesGrossDelta, refundsGrossDelta]
+  );
+  return rows[0] || null;
+}
+
+async function closeSession(
+  client,
+  { organizationId, sessionId, countedCashAmount, cashVarianceAmount, closeNotes = null, closedBy }
+) {
+  const { rows } = await client.query(
+    `UPDATE pos_sessions
+     SET status = 'CLOSED',
+         counted_cash_amount = $3::numeric,
+         cash_variance_amount = $4::numeric,
+         close_notes = $5::text,
+         closed_by = $6::uuid,
+         closed_at = NOW(),
+         version = version + 1
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [organizationId, sessionId, countedCashAmount, cashVarianceAmount, closeNotes, closedBy || null]
+  );
+  return rows[0] || null;
+}
+
+async function reconcileSession(
+  client,
+  { organizationId, sessionId, reconciliationNotes = null, reconciledBy }
+) {
+  const { rows } = await client.query(
+    `UPDATE pos_sessions
+     SET status = 'RECONCILED',
+         reconciliation_notes = $3::text,
+         reconciled_by = $4::uuid,
+         reconciled_at = NOW(),
+         version = version + 1
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [organizationId, sessionId, reconciliationNotes, reconciledBy || null]
+  );
+  return rows[0] || null;
+}
+
+async function listSessions(client, organizationId, query = {}) {
+  const { limit, offset } = buildLimitOffset(query);
+  const params = [organizationId];
+  const conditions = ['ps.organization_id = $1'];
+  if (query.status) {
+    params.push(query.status);
+    conditions.push(`ps.status = $${params.length}`);
+  }
+  if (query.registerId) {
+    params.push(query.registerId);
+    conditions.push(`ps.register_id = $${params.length}`);
+  }
+  if (query.search) {
+    params.push(`%${query.search}%`);
+    conditions.push(`(ps.session_number ILIKE $${params.length} OR pr.register_code ILIKE $${params.length})`);
+  }
+  const whereClause = conditions.join(' AND ');
+  const { rows: countRows } = await client.query(
+    `SELECT COUNT(*)::INTEGER AS total
+     FROM pos_sessions ps
+     LEFT JOIN pos_registers pr
+       ON pr.organization_id = ps.organization_id AND pr.id = ps.register_id
+     WHERE ${whereClause}`,
+    params
+  );
+  params.push(limit, offset);
+  const { rows } = await client.query(
+    `SELECT ps.*, pr.register_code, pr.name AS register_name
+     FROM pos_sessions ps
+     LEFT JOIN pos_registers pr
+       ON pr.organization_id = ps.organization_id AND pr.id = ps.register_id
+     WHERE ${whereClause}
+     ORDER BY ps.opened_at DESC
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
+  );
+  return { total: countRows[0]?.total || 0, limit, offset, items: rows };
+}
+
 module.exports = {
   buildLimitOffset,
   allocateSequenceNumber,
@@ -295,5 +543,16 @@ module.exports = {
   findProductWithTaxById,
   findVariantById,
   findUomById,
-  lookupPosCatalogItems
+  lookupPosCatalogItems,
+  insertRegister,
+  findRegisterById,
+  updateRegister,
+  listRegisters,
+  insertSession,
+  findSessionById,
+  findOpenSessionForRegister,
+  updateSessionBalancesAndTotals,
+  closeSession,
+  reconcileSession,
+  listSessions
 };
