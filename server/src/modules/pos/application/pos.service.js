@@ -1659,6 +1659,356 @@ async function voidTransaction({
   });
 }
 
+// ---------------------------------------------------------------------------
+// 7. Bounded POS Refunds, Receipt Lookups & Financial Handoffs
+// ---------------------------------------------------------------------------
+
+async function refundTransaction({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  transactionId,
+  payload,
+  context = {}
+}) {
+  return executeWithDeadlockRetry(async () => {
+    const orgId = tenantContext.organizationId;
+    const meta = await withTenantTransaction(pool, tenantContext, async (c) => {
+      const tx = await repo.findTransactionById(c, orgId, transactionId);
+      if (!tx) return null;
+      const reg = await repo.findRegisterById(c, orgId, tx.register_id);
+      return { tx, reg };
+    });
+    if (!meta) throw new NotFoundError('Original POS transaction was not found.');
+
+    await assertPosPermission({
+      pool,
+      tenantContext,
+      tenantCache,
+      permissionCode: PERMISSIONS.POS_SALE_REFUND,
+      companyId: meta.tx.company_id,
+      branchId: meta.tx.branch_id,
+      warehouseId: meta.reg?.warehouse_id || null,
+      locationId: meta.reg?.location_id || null
+    });
+
+    return withTenantTransaction(pool, tenantContext, async (client) => {
+      const origTx = await repo.findTransactionById(client, orgId, transactionId, {
+        forUpdate: true
+      });
+      assertOptionalVersionLock(origTx.version, payload.expectedVersion, 'POS transaction');
+
+      if (origTx.transaction_type !== 'SALE') {
+        throw new BusinessRuleError('Refunds can only target original POS SALE transactions.');
+      }
+      if (!['COMPLETED', 'PARTIALLY_REFUNDED'].includes(origTx.status)) {
+        throw new BusinessRuleError(
+          `Cannot refund POS transaction with status ${origTx.status}.`
+        );
+      }
+
+      domain.assertMakerCheckerSoD({
+        actionLabel: 'refund',
+        actorUserId: tenantContext.userId,
+        creatorUserId: origTx.cashier_user_id
+      });
+
+      const refundSession = await repo.findSessionById(client, orgId, payload.sessionId, {
+        forUpdate: true
+      });
+      if (!refundSession) throw new NotFoundError('Target POS shift session was not found.');
+      if (refundSession.status !== 'OPEN') {
+        throw new BusinessRuleError(
+          `Target session "${refundSession.session_number}" must be OPEN to post a refund.`
+        );
+      }
+
+      const register = await repo.findRegisterById(client, orgId, refundSession.register_id);
+      const origLines = await repo.listTransactionLines(client, orgId, origTx.id, {
+        forUpdate: true
+      });
+      const origLineMap = new Map(origLines.map((l) => [l.id, l]));
+
+      const plan = domain.planPosRefundLines({
+        originalLines: origLines,
+        requestedLines: payload.lines
+      });
+
+      const refundNumber = await repo.allocateSequenceNumber(client, orgId, 'POS_TX', 'RFD');
+      const refundTx = await repo.insertTransaction(client, {
+        organizationId: orgId,
+        companyId: register.company_id,
+        branchId: register.branch_id,
+        registerId: register.id,
+        sessionId: refundSession.id,
+        customerId: origTx.customer_id || null,
+        originalTransactionId: origTx.id,
+        transactionNumber: refundNumber,
+        transactionType: 'REFUND',
+        status: 'COMPLETED',
+        taxExempt: Boolean(origTx.tax_exempt),
+        taxExemptReason: origTx.tax_exempt_reason || null,
+        subtotalAmount: plan.subtotalAmount,
+        discountAmount: plan.discountAmount,
+        taxAmount: plan.taxAmount,
+        totalAmount: plan.totalAmount,
+        paidAmount: plan.totalAmount,
+        changeDueAmount: '0.0000',
+        currencyCode: origTx.currency_code,
+        cashierUserId: origTx.cashier_user_id,
+        authorizedBy: tenantContext.userId || null
+      });
+
+      for (const l of plan.lines) {
+        await repo.insertTransactionLine(client, {
+          organizationId: orgId,
+          transactionId: refundTx.id,
+          originalLineId: l.originalLineId,
+          lineNumber: l.lineNumber,
+          productId: l.productId,
+          variantId: l.variantId,
+          uomId: l.uomId,
+          quantity: l.quantity,
+          listUnitPrice: l.listUnitPrice,
+          unitPrice: l.unitPrice,
+          priceOverridden: l.priceOverridden,
+          discountPct: l.discountPct,
+          taxRatePct: l.taxRatePct,
+          lineSubtotal: l.lineSubtotal,
+          lineDiscountAmount: l.lineDiscountAmount,
+          lineTaxAmount: l.lineTaxAmount,
+          lineTotal: l.lineTotal
+        });
+      }
+
+      const refundQtyByOrigLine = new Map();
+      for (const l of plan.lines) {
+        refundQtyByOrigLine.set(
+          l.originalLineId,
+          (refundQtyByOrigLine.get(l.originalLineId) || toDecimal('0')).plus(toDecimal(l.quantity))
+        );
+      }
+      for (const [origLineId, addQty] of refundQtyByOrigLine.entries()) {
+        await repo.incrementLineRefundedQty(client, {
+          organizationId: orgId,
+          lineId: origLineId,
+          addQty: addQty.toFixed(4)
+        });
+      }
+
+      const updatedOrigLines = await repo.listTransactionLines(client, orgId, origTx.id);
+      const allRefunded = updatedOrigLines.every((l) =>
+        toDecimal(l.refunded_qty || '0').gte(toDecimal(l.quantity))
+      );
+      await repo.updateTransactionStatusAndVoid(client, {
+        organizationId: orgId,
+        transactionId: origTx.id,
+        status: allRefunded ? 'REFUNDED' : 'PARTIALLY_REFUNDED'
+      });
+
+      const refundMethod = payload.refundMethod || 'CASH';
+      await repo.insertPayment(client, {
+        organizationId: orgId,
+        transactionId: refundTx.id,
+        sessionId: refundSession.id,
+        paymentMethod: refundMethod,
+        amount: plan.totalAmount,
+        tenderedAmount: plan.totalAmount,
+        changeAmount: '0.0000',
+        status: 'REFUNDED'
+      });
+
+      let restockTxId = null;
+      if (payload.restockInventory !== false) {
+        const restockLines = plan.lines
+          .filter((l) => isStockTrackedProductType(origLineMap.get(l.originalLineId)?.product_type))
+          .map((l) => ({
+            productId: l.productId,
+            variantId: l.variantId || undefined,
+            uomId: l.uomId,
+            quantity: l.quantity,
+            unitCost: origLineMap.get(l.originalLineId)?.standard_cost || '0.0000'
+          }));
+
+        if (restockLines.length > 0) {
+          if (register.warehouse_id) {
+            const whRes = await warehouseService.receiveIntoWarehouseInTx(client, {
+              pool,
+              tenantContext,
+              tenantCache,
+              warehouseId: register.warehouse_id,
+              permissionCode: PERMISSIONS.POS_SALE_REFUND,
+              payload: {
+                referenceType: 'POS_REFUND',
+                referenceId: refundTx.id,
+                referenceCode: refundNumber,
+                reasonCode: 'POS_REFUND_RESTOCK',
+                notes: `POS refund ${refundNumber} on ${origTx.transaction_number}: ${payload.reason}`,
+                lines: restockLines
+              },
+              context
+            });
+            restockTxId = whRes.transaction?.id || null;
+          } else {
+            const invRes = await inventoryService.postReceiptInTx(client, tenantContext, {
+              payload: {
+                destinationLocationId: register.location_id,
+                referenceType: 'POS_REFUND',
+                referenceId: refundTx.id,
+                referenceCode: refundNumber,
+                reasonCode: 'POS_REFUND_RESTOCK',
+                notes: `POS refund ${refundNumber} on ${origTx.transaction_number}: ${payload.reason}`,
+                lines: restockLines
+              },
+              context
+            });
+            restockTxId = invRes.body?.id || invRes.transactionId || null;
+          }
+        }
+      }
+
+      const cashDelta =
+        refundMethod === 'CASH' ? domain.negateMoney(plan.totalAmount) : '0.0000';
+      await repo.updateSessionBalancesAndTotals(client, {
+        organizationId: orgId,
+        sessionId: refundSession.id,
+        expectedCashDelta: cashDelta,
+        refundsGrossDelta: plan.totalAmount
+      });
+
+      const freshRefundLines = await repo.listTransactionLines(client, orgId, refundTx.id);
+      const freshPayments = await repo.listPaymentsByTransaction(client, orgId, refundTx.id);
+      const txWithInv = { ...refundTx, inventory_tx_id: restockTxId };
+      const receiptPayload = domain.buildReceiptPayload({
+        register,
+        session: refundSession,
+        transaction: txWithInv,
+        lines: freshRefundLines,
+        payments: freshPayments
+      });
+
+      await repo.updateTransactionReceiptAndInventory(client, {
+        organizationId: orgId,
+        transactionId: refundTx.id,
+        inventoryTxId: restockTxId,
+        receiptPayload
+      });
+
+      const updatedSession = await repo.findSessionById(client, orgId, refundSession.id);
+      const netAmt = toDecimal(plan.subtotalAmount).minus(toDecimal(plan.discountAmount));
+      const handoffNumber = await repo.allocateSequenceNumber(client, orgId, 'POS_HANDOFF', 'PHF');
+      const handoff = await repo.insertFinancialHandoff(client, {
+        organizationId: orgId,
+        companyId: register.company_id,
+        branchId: register.branch_id,
+        handoffNumber,
+        handoffType: 'POS_REFUND_JOURNAL',
+        posTransactionId: refundTx.id,
+        posSessionId: refundSession.id,
+        currencyCode: register.currency_code,
+        netAmount: domain.negateMoney(netAmt),
+        taxAmount: domain.negateMoney(plan.taxAmount),
+        grossAmount: domain.negateMoney(plan.totalAmount),
+        payload: domain.buildFinancialHandoffPayload({
+          handoffType: 'POS_REFUND_JOURNAL',
+          transaction: txWithInv,
+          session: updatedSession,
+          payments: freshPayments
+        })
+      });
+
+      await repo.insertAuditEvent(client, {
+        organizationId: orgId,
+        entityType: 'TRANSACTION',
+        entityId: refundTx.id,
+        documentNumber: refundNumber,
+        eventType: 'POS_REFUND_POSTED',
+        actorUserId: tenantContext.userId || null,
+        summary: `Refunded ${plan.totalAmount} against ${origTx.transaction_number}: ${payload.reason}`,
+        metadata: { originalTransactionId: origTx.id, restockTxId, handoffId: handoff.id }
+      });
+
+      const finalRefundTx = await repo.findTransactionById(client, orgId, refundTx.id);
+      const serialized = {
+        ...domain.serializeTransaction(finalRefundTx, freshRefundLines, freshPayments, handoff),
+        originalTransactionStatus: allRefunded ? 'REFUNDED' : 'PARTIALLY_REFUNDED'
+      };
+
+      await emitPosAuditAndOutbox(client, tenantContext, {
+        action: 'POS_REFUND_POSTED',
+        entityType: 'POS_TRANSACTION',
+        entityId: refundTx.id,
+        summary: `Posted POS refund ${refundNumber} (${plan.totalAmount})`,
+        newState: serialized,
+        outboxEventType: 'pos.sale.refunded',
+        outboxPayload: { transactionId: refundTx.id, originalTransactionId: origTx.id },
+        context
+      });
+
+      return serialized;
+    });
+  });
+}
+
+async function listTransactions({ pool, tenantContext, tenantCache = null, query = {} }) {
+  await assertPosPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.POS_SALE_VIEW
+  });
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const res = await repo.listTransactions(client, tenantContext.organizationId, query);
+    return {
+      ...res,
+      items: res.items.map((r) => domain.serializeTransaction(r, [], [], null))
+    };
+  });
+}
+
+async function getTransactionById({ pool, tenantContext, tenantCache = null, transactionId }) {
+  const orgId = tenantContext.organizationId;
+  const data = await withTenantTransaction(pool, tenantContext, async (client) => {
+    const tx = await repo.findTransactionById(client, orgId, transactionId);
+    if (!tx) return null;
+    const reg = await repo.findRegisterById(client, orgId, tx.register_id);
+    const lines = await repo.listTransactionLines(client, orgId, tx.id);
+    const payments = await repo.listPaymentsByTransaction(client, orgId, tx.id);
+    const events = await repo.listAuditEvents(client, orgId, 'TRANSACTION', tx.id);
+    return { tx, reg, lines, payments, events };
+  });
+  if (!data) throw new NotFoundError('POS transaction was not found.');
+
+  await assertPosPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.POS_SALE_VIEW,
+    companyId: data.tx.company_id,
+    branchId: data.tx.branch_id,
+    warehouseId: data.reg?.warehouse_id || null,
+    locationId: data.reg?.location_id || null
+  });
+
+  return {
+    ...domain.serializeTransaction(data.tx, data.lines, data.payments, null),
+    history: data.events.map(domain.serializeAuditEvent)
+  };
+}
+
+async function listFinancialHandoffs({ pool, tenantContext, tenantCache = null, query = {} }) {
+  await assertPosPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.POS_SESSION_VIEW
+  });
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const res = await repo.listFinancialHandoffs(client, tenantContext.organizationId, query);
+    return { ...res, items: res.items.map(domain.serializeFinancialHandoff) };
+  });
+}
+
 module.exports = {
   isStockTrackedProductType,
   assertOptionalVersionLock,
@@ -1684,5 +2034,9 @@ module.exports = {
   abandonCart,
   checkoutTransaction,
   syncOfflineBatch,
-  voidTransaction
+  voidTransaction,
+  refundTransaction,
+  listTransactions,
+  getTransactionById,
+  listFinancialHandoffs
 };
