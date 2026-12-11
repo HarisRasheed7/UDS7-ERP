@@ -105,6 +105,70 @@ function PosTerminalBody() {
   const [openShiftModalOpen, setOpenShiftModalOpen] = useState(false);
   const [openingFloatInput, setOpeningFloatInput] = useState('150.00');
 
+  const [cartLines, setCartLines] = useState([]);
+  const [cartCustomerId, setCartCustomerId] = useState('');
+  const [taxExempt, setTaxExempt] = useState(false);
+  const [taxExemptReason, setTaxExemptReason] = useState('');
+  const [sourceCartId, setSourceCartId] = useState(null);
+
+  const addItemToCart = (item) => {
+    setCartLines((prev) => {
+      const idx = prev.findIndex(
+        (l) => l.productId === item.productId && (l.variantId || null) === (item.variantId || null)
+      );
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], quantity: Number(next[idx].quantity) + 1 };
+        return next;
+      }
+      return [
+        ...prev,
+        {
+          productId: item.productId,
+          variantId: item.variantId || null,
+          uomId: item.uomId,
+          uomCode: item.uomCode || 'EA',
+          sku: item.sku,
+          name: item.name,
+          quantity: 1,
+          unitPrice: item.sellingPrice,
+          discountPct: '0',
+          taxRatePct: item.taxRatePct || '0'
+        }
+      ];
+    });
+  };
+
+  const updateCartLine = (index, patch) => {
+    setCartLines((prev) =>
+      prev
+        .map((l, i) => (i === index ? { ...l, ...patch } : l))
+        .filter((l) => Number(l.quantity) > 0)
+    );
+  };
+
+  const cartTotals = useMemo(() => {
+    let subtotal = 0;
+    let discount = 0;
+    let tax = 0;
+    for (const l of cartLines) {
+      const lineSub = Number(l.quantity || 0) * Number(l.unitPrice || 0);
+      const lineDisc = (lineSub * Number(l.discountPct || 0)) / 100;
+      const taxable = lineSub - lineDisc;
+      const lineTax = taxExempt ? 0 : (taxable * Number(l.taxRatePct || 0)) / 100;
+      subtotal += lineSub;
+      discount += lineDisc;
+      tax += lineTax;
+    }
+    const total = subtotal - discount + tax;
+    return {
+      subtotal: subtotal.toFixed(2),
+      discount: discount.toFixed(2),
+      tax: tax.toFixed(2),
+      total: total.toFixed(2)
+    };
+  }, [cartLines, taxExempt]);
+
   const activeSession = useMemo(
     () =>
       sessions.find(
@@ -220,6 +284,21 @@ function PosTerminalBody() {
     if (!tenantContext) return;
     try {
       const term = barcodeInput.trim();
+      if (term) {
+        const barcodeMatch = await posService
+          .lookupCatalog(tenantContext, {
+            registerId: selectedRegisterId || undefined,
+            barcode: term
+          })
+          .catch(() => ({ items: [] }));
+        const exactItems = unwrapItems(barcodeMatch);
+        if (exactItems.length === 1) {
+          addItemToCart(exactItems[0]);
+          setBarcodeInput('');
+          notify.success(`Scanned & added ${exactItems[0].name}.`);
+          return;
+        }
+      }
       const res = await posService.lookupCatalog(tenantContext, {
         registerId: selectedRegisterId || undefined,
         search: term || undefined,
@@ -338,27 +417,147 @@ function PosTerminalBody() {
       </div>
 
       {activeTab === 'terminal' ? (
-        <div className={posStyles.panelCard}>
-          {catalogItems.length === 0 ? (
-            <EmptyState
-              title="No active catalog items found"
-              description="Add sellable products in Master Data or adjust your search term."
-            />
-          ) : (
-            <div className={posStyles.tileGrid}>
-              {catalogItems.map((item) => (
-                <div key={`${item.productId}-${item.variantId || 'base'}`} className={posStyles.productTile}>
-                  <div>
-                    <strong>{item.name}</strong>
-                    <div className={posStyles.tileMeta}>{item.sku}</div>
-                  </div>
-                  <div className={posStyles.tilePrice}>
-                    {item.sellingPrice} ({item.uomCode})
-                  </div>
-                </div>
-              ))}
+        <div className={posStyles.terminalGrid}>
+          <div className={posStyles.panelCard}>
+            <h3 className={posStyles.panelTitle}>Quick Product Tiles</h3>
+            {catalogItems.length === 0 ? (
+              <EmptyState
+                title="No active catalog items found"
+                description="Add sellable products in Master Data or adjust your search term."
+              />
+            ) : (
+              <div className={posStyles.tileGrid}>
+                {catalogItems.map((item) => (
+                  <button
+                    key={`${item.productId}-${item.variantId || 'base'}`}
+                    type="button"
+                    className={posStyles.productTile}
+                    onClick={() => addItemToCart(item)}
+                  >
+                    <div>
+                      <strong>{item.name}</strong>
+                      <div className={posStyles.tileMeta}>{item.sku}</div>
+                    </div>
+                    <div className={posStyles.tilePrice}>
+                      {item.sellingPrice} ({item.uomCode})
+                    </div>
+                    {item.availableQty !== null ? (
+                      <div className={posStyles.tileMeta}>Avail: {item.availableQty}</div>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className={posStyles.panelCard}>
+            <h3 className={posStyles.panelTitle}>Active Cart ({cartLines.length} items)</h3>
+            <FormField label="Customer (Walk-in or Account)">
+              <SelectInput
+                value={cartCustomerId}
+                onChange={(e) => setCartCustomerId(e.target.value)}
+              >
+                <option value="">Walk-in Retail Customer</option>
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.customerCode} — {c.name}
+                  </option>
+                ))}
+              </SelectInput>
+            </FormField>
+
+            <label className={posStyles.checkboxLabel}>
+              <input
+                type="checkbox"
+                checked={taxExempt}
+                onChange={(e) => setTaxExempt(e.target.checked)}
+              />
+              Apply Tax Exemption (authorized cashiers only)
+            </label>
+            {taxExempt ? (
+              <TextInput
+                value={taxExemptReason}
+                onChange={(e) => setTaxExemptReason(e.target.value)}
+                placeholder="Tax exemption certificate / reason..."
+              />
+            ) : null}
+
+            {cartLines.length === 0 ? (
+              <EmptyState
+                title="Cart is empty"
+                description="Tap any product tile or scan a barcode to start a sale."
+              />
+            ) : (
+              <ul className={posStyles.cartList}>
+                {cartLines.map((line, index) => (
+                  <li key={`${line.productId}-${index}`} className={posStyles.cartRow}>
+                    <div>
+                      <strong>{line.name}</strong>
+                      <div className={posStyles.tileMeta}>
+                        {line.sku} | Unit: {line.unitPrice} | Disc: {line.discountPct}%
+                      </div>
+                    </div>
+                    <div className={posStyles.actionRow}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => updateCartLine(index, { quantity: Number(line.quantity) - 1 })}
+                      >
+                        -
+                      </Button>
+                      <strong>{line.quantity}</strong>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => updateCartLine(index, { quantity: Number(line.quantity) + 1 })}
+                      >
+                        +
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => updateCartLine(index, { discountPct: '10' })}
+                      >
+                        10%
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => updateCartLine(index, { quantity: 0 })}
+                      >
+                        x
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className={posStyles.panelCard}>
+              <div>Subtotal: {cartTotals.subtotal}</div>
+              <div>Discounts: -{cartTotals.discount}</div>
+              <div>Tax: {cartTotals.tax}</div>
+              <div>
+                <strong>Total Due: {cartTotals.total}</strong>
+              </div>
+              {sourceCartId ? (
+                <div className={posStyles.tileMeta}>Recalled from suspended cart</div>
+              ) : null}
+              <div className={posStyles.actionRow}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={cartLines.length === 0}
+                  onClick={() => {
+                    setCartLines([]);
+                    setSourceCartId(null);
+                  }}
+                >
+                  Clear Cart
+                </Button>
+              </div>
             </div>
-          )}
+          </div>
         </div>
       ) : null}
 
