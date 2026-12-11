@@ -130,6 +130,16 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-pos',
+        label: 'Point of Sale (POS)',
+        href: '/pos',
+        shortCode: 'PS',
+        description:
+          'High-speed register checkout, barcode lookup, split tenders, hold/recall, shift reconciliation, and offline sync',
+        anyPermissions: [PERMISSIONS.POS_SALE_VIEW, PERMISSIONS.POS_REGISTER_VIEW],
+        requiresOrg: true
+      },
+      {
         id: 'nav-master-data',
         label: 'Master Data Hub',
         href: '/master-data',

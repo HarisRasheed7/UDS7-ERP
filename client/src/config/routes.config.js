@@ -162,6 +162,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['sales.order.view', 'sales.quotation.view']
   },
   {
+    path: '/pos',
+    title: 'Point of Sale (POS) Terminal',
+    section: 'Operations',
+    description:
+      'Cashier shifts, barcode lookup, touch checkout, split payments, hold/recall bills, offline queueing, voids, and refunds.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['pos.sale.view', 'pos.register.view', 'pos.session.view']
+  },
+  {
     path: '/modules/inventory',
     title: 'Inventory & Stock',
     section: 'Operations',

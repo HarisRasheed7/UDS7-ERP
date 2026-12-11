@@ -27,7 +27,8 @@ const SEGMENT_LABELS = Object.freeze({
   warehouses: 'Warehouse & Location Management',
   purchasing: 'Purchasing & Procurement',
   procurement: 'Purchasing & Orders',
-  sales: 'Sales & Fulfillment'
+  sales: 'Sales & Fulfillment',
+  pos: 'Point of Sale (POS)'
 });
 
 /**
