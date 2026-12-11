@@ -529,6 +529,157 @@ async function listSessions(client, organizationId, query = {}) {
   return { total: countRows[0]?.total || 0, limit, offset, items: rows };
 }
 
+async function insertCashMovement(client, m) {
+  const { rows } = await client.query(
+    `INSERT INTO pos_cash_movements (
+       organization_id, session_id, register_id, movement_type, amount, reason, performed_by
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7)
+     RETURNING *`,
+    [
+      m.organizationId,
+      m.sessionId,
+      m.registerId,
+      m.movementType,
+      m.amount,
+      m.reason,
+      m.performedBy || null
+    ]
+  );
+  return rows[0];
+}
+
+async function listCashMovementsBySession(client, organizationId, sessionId) {
+  const { rows } = await client.query(
+    `SELECT * FROM pos_cash_movements
+     WHERE organization_id = $1 AND session_id = $2
+     ORDER BY occurred_at DESC`,
+    [organizationId, sessionId]
+  );
+  return rows;
+}
+
+async function insertCart(client, c) {
+  const { rows } = await client.query(
+    `INSERT INTO pos_carts (
+       organization_id, register_id, session_id, customer_id, cart_number,
+       status, tax_exempt, tax_exempt_reason, notes, created_by
+     ) VALUES ($1,$2,$3,$4,$5,'SUSPENDED',$6,$7,$8,$9)
+     RETURNING *`,
+    [
+      c.organizationId,
+      c.registerId,
+      c.sessionId || null,
+      c.customerId || null,
+      c.cartNumber,
+      Boolean(c.taxExempt),
+      c.taxExemptReason || null,
+      c.notes || null,
+      c.createdBy || null
+    ]
+  );
+  return rows[0];
+}
+
+async function insertCartLine(client, l) {
+  const { rows } = await client.query(
+    `INSERT INTO pos_cart_lines (
+       organization_id, cart_id, line_number, product_id, variant_id, uom_id,
+       quantity, list_unit_price, unit_price, price_overridden, discount_pct, tax_rate_pct, notes
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+     RETURNING *`,
+    [
+      l.organizationId,
+      l.cartId,
+      l.lineNumber,
+      l.productId,
+      l.variantId || null,
+      l.uomId,
+      l.quantity,
+      l.listUnitPrice,
+      l.unitPrice,
+      Boolean(l.priceOverridden),
+      l.discountPct || '0.0000',
+      l.taxRatePct || '0.0000',
+      l.notes || null
+    ]
+  );
+  return rows[0];
+}
+
+async function findCartById(client, organizationId, cartId, { forUpdate = false } = {}) {
+  const lockClause = forUpdate ? ' FOR UPDATE OF pc' : '';
+  const { rows } = await client.query(
+    `SELECT pc.*, c.name AS customer_name
+     FROM pos_carts pc
+     LEFT JOIN customers c
+       ON c.organization_id = pc.organization_id AND c.id = pc.customer_id
+     WHERE pc.organization_id = $1 AND pc.id = $2${lockClause}`,
+    [organizationId, cartId]
+  );
+  return rows[0] || null;
+}
+
+async function listCartLines(client, organizationId, cartId) {
+  const { rows } = await client.query(
+    `SELECT pcl.*,
+            p.sku AS product_sku, p.name AS product_name,
+            u.code AS uom_code
+     FROM pos_cart_lines pcl
+     LEFT JOIN products p
+       ON p.organization_id = pcl.organization_id AND p.id = pcl.product_id
+     LEFT JOIN units_of_measure u
+       ON u.organization_id = pcl.organization_id AND u.id = pcl.uom_id
+     WHERE pcl.organization_id = $1 AND pcl.cart_id = $2
+     ORDER BY pcl.line_number ASC`,
+    [organizationId, cartId]
+  );
+  return rows;
+}
+
+async function updateCartStatus(client, { organizationId, cartId, status }) {
+  const { rows } = await client.query(
+    `UPDATE pos_carts
+     SET status = $3::varchar, version = version + 1
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [organizationId, cartId, status]
+  );
+  return rows[0] || null;
+}
+
+async function listCarts(client, organizationId, query = {}) {
+  const { limit, offset } = buildLimitOffset(query);
+  const params = [organizationId];
+  const conditions = ['pc.organization_id = $1'];
+  if (query.status) {
+    params.push(query.status);
+    conditions.push(`pc.status = $${params.length}`);
+  } else {
+    conditions.push(`pc.status = 'SUSPENDED'`);
+  }
+  if (query.registerId) {
+    params.push(query.registerId);
+    conditions.push(`pc.register_id = $${params.length}`);
+  }
+  const whereClause = conditions.join(' AND ');
+  const { rows: countRows } = await client.query(
+    `SELECT COUNT(*)::INTEGER AS total FROM pos_carts pc WHERE ${whereClause}`,
+    params
+  );
+  params.push(limit, offset);
+  const { rows } = await client.query(
+    `SELECT pc.*, c.name AS customer_name
+     FROM pos_carts pc
+     LEFT JOIN customers c
+       ON c.organization_id = pc.organization_id AND c.id = pc.customer_id
+     WHERE ${whereClause}
+     ORDER BY pc.created_at DESC
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
+  );
+  return { total: countRows[0]?.total || 0, limit, offset, items: rows };
+}
+
 module.exports = {
   buildLimitOffset,
   allocateSequenceNumber,
@@ -554,5 +705,13 @@ module.exports = {
   updateSessionBalancesAndTotals,
   closeSession,
   reconcileSession,
-  listSessions
+  listSessions,
+  insertCashMovement,
+  listCashMovementsBySession,
+  insertCart,
+  insertCartLine,
+  findCartById,
+  listCartLines,
+  updateCartStatus,
+  listCarts
 };
