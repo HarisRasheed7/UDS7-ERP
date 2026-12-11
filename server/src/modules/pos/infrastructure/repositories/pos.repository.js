@@ -680,6 +680,331 @@ async function listCarts(client, organizationId, query = {}) {
   return { total: countRows[0]?.total || 0, limit, offset, items: rows };
 }
 
+async function insertTransaction(client, t) {
+  const { rows } = await client.query(
+    `INSERT INTO pos_transactions (
+       organization_id, company_id, branch_id, register_id, session_id, customer_id,
+       original_transaction_id, source_cart_id, transaction_number, transaction_type,
+       status, tax_exempt, tax_exempt_reason, subtotal_amount, discount_amount,
+       tax_amount, total_amount, paid_amount, change_due_amount, currency_code,
+       inventory_tx_id, offline_local_id, idempotency_key, receipt_payload,
+       cashier_user_id, authorized_by
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24::jsonb,$25,$26)
+     RETURNING *`,
+    [
+      t.organizationId,
+      t.companyId || null,
+      t.branchId || null,
+      t.registerId,
+      t.sessionId,
+      t.customerId || null,
+      t.originalTransactionId || null,
+      t.sourceCartId || null,
+      t.transactionNumber,
+      t.transactionType || 'SALE',
+      t.status || 'COMPLETED',
+      Boolean(t.taxExempt),
+      t.taxExemptReason || null,
+      t.subtotalAmount,
+      t.discountAmount,
+      t.taxAmount,
+      t.totalAmount,
+      t.paidAmount,
+      t.changeDueAmount || '0.0000',
+      t.currencyCode || 'USD',
+      t.inventoryTxId || null,
+      t.offlineLocalId || null,
+      t.idempotencyKey || null,
+      JSON.stringify(t.receiptPayload || {}),
+      t.cashierUserId || null,
+      t.authorizedBy || null
+    ]
+  );
+  return rows[0];
+}
+
+async function insertTransactionLine(client, l) {
+  const { rows } = await client.query(
+    `INSERT INTO pos_transaction_lines (
+       organization_id, transaction_id, original_line_id, line_number,
+       product_id, variant_id, uom_id, quantity, refunded_qty,
+       list_unit_price, unit_price, price_overridden, discount_pct, tax_rate_pct,
+       line_subtotal, line_discount_amount, line_tax_amount, line_total
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,0,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+     RETURNING *`,
+    [
+      l.organizationId,
+      l.transactionId,
+      l.originalLineId || null,
+      l.lineNumber,
+      l.productId,
+      l.variantId || null,
+      l.uomId,
+      l.quantity,
+      l.listUnitPrice,
+      l.unitPrice,
+      Boolean(l.priceOverridden),
+      l.discountPct || '0.0000',
+      l.taxRatePct || '0.0000',
+      l.lineSubtotal,
+      l.lineDiscountAmount,
+      l.lineTaxAmount,
+      l.lineTotal
+    ]
+  );
+  return rows[0];
+}
+
+async function findTransactionById(
+  client,
+  organizationId,
+  transactionId,
+  { forUpdate = false } = {}
+) {
+  const lockClause = forUpdate ? ' FOR UPDATE OF pt' : '';
+  const { rows } = await client.query(
+    `SELECT pt.*,
+            pr.register_code,
+            ps.session_number,
+            c.name AS customer_name
+     FROM pos_transactions pt
+     LEFT JOIN pos_registers pr
+       ON pr.organization_id = pt.organization_id AND pr.id = pt.register_id
+     LEFT JOIN pos_sessions ps
+       ON ps.organization_id = pt.organization_id AND ps.id = pt.session_id
+     LEFT JOIN customers c
+       ON c.organization_id = pt.organization_id AND c.id = pt.customer_id
+     WHERE pt.organization_id = $1 AND pt.id = $2${lockClause}`,
+    [organizationId, transactionId]
+  );
+  return rows[0] || null;
+}
+
+async function findTransactionByOfflineLocalId(client, organizationId, offlineLocalId) {
+  if (!offlineLocalId) return null;
+  const { rows } = await client.query(
+    `SELECT * FROM pos_transactions
+     WHERE organization_id = $1 AND offline_local_id = $2`,
+    [organizationId, offlineLocalId]
+  );
+  return rows[0] || null;
+}
+
+async function listTransactionLines(
+  client,
+  organizationId,
+  transactionId,
+  { forUpdate = false } = {}
+) {
+  const lockClause = forUpdate ? ' FOR UPDATE OF ptl' : '';
+  const { rows } = await client.query(
+    `SELECT ptl.*,
+            p.sku AS product_sku,
+            p.name AS product_name,
+            p.product_type,
+            p.standard_cost,
+            u.code AS uom_code
+     FROM pos_transaction_lines ptl
+     LEFT JOIN products p
+       ON p.organization_id = ptl.organization_id AND p.id = ptl.product_id
+     LEFT JOIN units_of_measure u
+       ON u.organization_id = ptl.organization_id AND u.id = ptl.uom_id
+     WHERE ptl.organization_id = $1 AND ptl.transaction_id = $2
+     ORDER BY ptl.line_number ASC${lockClause}`,
+    [organizationId, transactionId]
+  );
+  return rows;
+}
+
+async function updateTransactionReceiptAndInventory(
+  client,
+  { organizationId, transactionId, inventoryTxId = null, receiptPayload }
+) {
+  const { rows } = await client.query(
+    `UPDATE pos_transactions
+     SET inventory_tx_id = COALESCE($3::uuid, inventory_tx_id),
+         receipt_payload = $4::jsonb
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [organizationId, transactionId, inventoryTxId, JSON.stringify(receiptPayload || {})]
+  );
+  return rows[0] || null;
+}
+
+async function updateTransactionStatusAndVoid(
+  client,
+  { organizationId, transactionId, status, voidReason = null, voidedBy = null }
+) {
+  const { rows } = await client.query(
+    `UPDATE pos_transactions
+     SET status = $3::varchar,
+         void_reason = COALESCE($4::text, void_reason),
+         voided_by = COALESCE($5::uuid, voided_by),
+         voided_at = CASE WHEN $3::varchar = 'VOIDED' THEN COALESCE(voided_at, NOW()) ELSE voided_at END,
+         version = version + 1
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [organizationId, transactionId, status, voidReason, voidedBy]
+  );
+  return rows[0] || null;
+}
+
+async function incrementLineRefundedQty(client, { organizationId, lineId, addQty }) {
+  const { rows } = await client.query(
+    `UPDATE pos_transaction_lines
+     SET refunded_qty = refunded_qty + $3::numeric
+     WHERE organization_id = $1 AND id = $2
+     RETURNING *`,
+    [organizationId, lineId, addQty]
+  );
+  return rows[0] || null;
+}
+
+async function listTransactions(client, organizationId, query = {}) {
+  const { limit, offset } = buildLimitOffset(query);
+  const params = [organizationId];
+  const conditions = ['pt.organization_id = $1'];
+  if (query.status) {
+    params.push(query.status);
+    conditions.push(`pt.status = $${params.length}`);
+  }
+  if (query.registerId) {
+    params.push(query.registerId);
+    conditions.push(`pt.register_id = $${params.length}`);
+  }
+  if (query.sessionId) {
+    params.push(query.sessionId);
+    conditions.push(`pt.session_id = $${params.length}`);
+  }
+  if (query.customerId) {
+    params.push(query.customerId);
+    conditions.push(`pt.customer_id = $${params.length}`);
+  }
+  if (query.search) {
+    params.push(`%${query.search}%`);
+    conditions.push(
+      `(pt.transaction_number ILIKE $${params.length} OR c.name ILIKE $${params.length})`
+    );
+  }
+  const whereClause = conditions.join(' AND ');
+  const { rows: countRows } = await client.query(
+    `SELECT COUNT(*)::INTEGER AS total
+     FROM pos_transactions pt
+     LEFT JOIN customers c
+       ON c.organization_id = pt.organization_id AND c.id = pt.customer_id
+     WHERE ${whereClause}`,
+    params
+  );
+  params.push(limit, offset);
+  const { rows } = await client.query(
+    `SELECT pt.*, pr.register_code, ps.session_number, c.name AS customer_name
+     FROM pos_transactions pt
+     LEFT JOIN pos_registers pr
+       ON pr.organization_id = pt.organization_id AND pr.id = pt.register_id
+     LEFT JOIN pos_sessions ps
+       ON ps.organization_id = pt.organization_id AND ps.id = pt.session_id
+     LEFT JOIN customers c
+       ON c.organization_id = pt.organization_id AND c.id = pt.customer_id
+     WHERE ${whereClause}
+     ORDER BY pt.posted_at DESC
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
+  );
+  return { total: countRows[0]?.total || 0, limit, offset, items: rows };
+}
+
+async function insertPayment(client, p) {
+  const { rows } = await client.query(
+    `INSERT INTO pos_payments (
+       organization_id, transaction_id, session_id, payment_method,
+       amount, tendered_amount, change_amount, external_reference, token_last4, status
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+     RETURNING *`,
+    [
+      p.organizationId,
+      p.transactionId,
+      p.sessionId,
+      p.paymentMethod,
+      p.amount,
+      p.tenderedAmount,
+      p.changeAmount || '0.0000',
+      p.externalReference || null,
+      p.tokenLast4 || null,
+      p.status || 'CAPTURED'
+    ]
+  );
+  return rows[0];
+}
+
+async function listPaymentsByTransaction(client, organizationId, transactionId) {
+  const { rows } = await client.query(
+    `SELECT * FROM pos_payments
+     WHERE organization_id = $1 AND transaction_id = $2
+     ORDER BY created_at ASC`,
+    [organizationId, transactionId]
+  );
+  return rows;
+}
+
+async function updatePaymentsStatusByTransaction(client, { organizationId, transactionId, status }) {
+  await client.query(
+    `UPDATE pos_payments
+     SET status = $3::varchar
+     WHERE organization_id = $1 AND transaction_id = $2`,
+    [organizationId, transactionId, status]
+  );
+}
+
+async function insertFinancialHandoff(client, h) {
+  const { rows } = await client.query(
+    `INSERT INTO pos_financial_handoffs (
+       organization_id, company_id, branch_id, handoff_number, handoff_type,
+       pos_transaction_id, pos_session_id, currency_code, net_amount, tax_amount,
+       gross_amount, payload, status
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,'PENDING_POSTING')
+     RETURNING *`,
+    [
+      h.organizationId,
+      h.companyId || null,
+      h.branchId || null,
+      h.handoffNumber,
+      h.handoffType,
+      h.posTransactionId || null,
+      h.posSessionId,
+      h.currencyCode || 'USD',
+      h.netAmount,
+      h.taxAmount,
+      h.grossAmount,
+      JSON.stringify(h.payload || {})
+    ]
+  );
+  return rows[0];
+}
+
+async function listFinancialHandoffs(client, organizationId, query = {}) {
+  const { limit, offset } = buildLimitOffset(query);
+  const params = [organizationId];
+  const conditions = ['organization_id = $1'];
+  if (query.sessionId) {
+    params.push(query.sessionId);
+    conditions.push(`pos_session_id = $${params.length}`);
+  }
+  const whereClause = conditions.join(' AND ');
+  const { rows: countRows } = await client.query(
+    `SELECT COUNT(*)::INTEGER AS total FROM pos_financial_handoffs WHERE ${whereClause}`,
+    params
+  );
+  params.push(limit, offset);
+  const { rows } = await client.query(
+    `SELECT * FROM pos_financial_handoffs
+     WHERE ${whereClause}
+     ORDER BY created_at DESC
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
+  );
+  return { total: countRows[0]?.total || 0, limit, offset, items: rows };
+}
+
 module.exports = {
   buildLimitOffset,
   allocateSequenceNumber,
@@ -713,5 +1038,19 @@ module.exports = {
   findCartById,
   listCartLines,
   updateCartStatus,
-  listCarts
+  listCarts,
+  insertTransaction,
+  insertTransactionLine,
+  findTransactionById,
+  findTransactionByOfflineLocalId,
+  listTransactionLines,
+  updateTransactionReceiptAndInventory,
+  updateTransactionStatusAndVoid,
+  incrementLineRefundedQty,
+  listTransactions,
+  insertPayment,
+  listPaymentsByTransaction,
+  updatePaymentsStatusByTransaction,
+  insertFinancialHandoff,
+  listFinancialHandoffs
 };
