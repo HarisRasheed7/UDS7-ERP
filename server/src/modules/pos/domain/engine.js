@@ -249,11 +249,116 @@ function assertCustomerOnAccountEligibility({
   return { checked: true };
 }
 
+function computeCashMovementDelta({ movementType, amount }) {
+  const amt = toDecimal(amount || '0');
+  if (amt.lte(0)) {
+    throw new BusinessRuleError('Cash movement amount must be positive.');
+  }
+  if (movementType === 'PAY_IN') {
+    return formatMoney(amt);
+  }
+  return formatMoney(amt.negated());
+}
+
+function computeShiftCloseVariance({ expectedCashAmount, countedCashAmount }) {
+  const expected = toDecimal(expectedCashAmount || '0');
+  const counted = toDecimal(countedCashAmount || '0');
+  const variance = counted.minus(expected);
+  return {
+    expectedCashAmount: formatMoney(expected),
+    countedCashAmount: formatMoney(counted),
+    cashVarianceAmount: variance.toFixed(4)
+  };
+}
+
+function planPosRefundLines({ originalLines, requestedLines }) {
+  const lineMap = new Map(originalLines.map((l) => [l.id, l]));
+  const totalReqByLine = new Map();
+
+  for (const req of requestedLines) {
+    const orig = lineMap.get(req.originalLineId);
+    if (!orig) {
+      throw new BusinessRuleError(
+        `Original POS transaction line "${req.originalLineId}" does not belong to this receipt.`
+      );
+    }
+    const qty = toDecimal(req.quantity);
+    totalReqByLine.set(
+      orig.id,
+      (totalReqByLine.get(orig.id) || toDecimal('0')).plus(qty)
+    );
+  }
+
+  for (const [lineId, reqQty] of totalReqByLine.entries()) {
+    const orig = lineMap.get(lineId);
+    const remaining = toDecimal(orig.quantity).minus(toDecimal(orig.refunded_qty || '0'));
+    if (reqQty.gt(remaining)) {
+      throw new BusinessRuleError(
+        `Refund quantity ${formatQuantity(reqQty)} exceeds refundable remaining quantity ${formatQuantity(remaining)} on line ${orig.line_number}.`
+      );
+    }
+  }
+
+  let totalSubtotal = toDecimal('0');
+  let totalDiscount = toDecimal('0');
+  let totalTax = toDecimal('0');
+  let totalRefund = toDecimal('0');
+  const planned = [];
+
+  for (let i = 0; i < requestedLines.length; i += 1) {
+    const req = requestedLines[i];
+    const orig = lineMap.get(req.originalLineId);
+    const qty = toDecimal(req.quantity);
+    const origQty = toDecimal(orig.quantity);
+    const ratio = qty.dividedBy(origQty);
+
+    const lineSubtotal = formatMoney(toDecimal(orig.line_subtotal).times(ratio));
+    const lineDiscountAmount = formatMoney(toDecimal(orig.line_discount_amount || '0').times(ratio));
+    const lineTaxAmount = formatMoney(toDecimal(orig.line_tax_amount || '0').times(ratio));
+    const netAmount = toDecimal(lineSubtotal).minus(toDecimal(lineDiscountAmount));
+    const lineTotal = addMoney(formatMoney(netAmount), lineTaxAmount);
+
+    totalSubtotal = totalSubtotal.plus(toDecimal(lineSubtotal));
+    totalDiscount = totalDiscount.plus(toDecimal(lineDiscountAmount));
+    totalTax = totalTax.plus(toDecimal(lineTaxAmount));
+    totalRefund = totalRefund.plus(toDecimal(lineTotal));
+
+    planned.push({
+      lineNumber: i + 1,
+      originalLineId: orig.id,
+      productId: orig.product_id,
+      variantId: orig.variant_id || null,
+      uomId: orig.uom_id,
+      quantity: formatQuantity(qty),
+      listUnitPrice: orig.list_unit_price,
+      unitPrice: orig.unit_price,
+      priceOverridden: Boolean(orig.price_overridden),
+      discountPct: orig.discount_pct,
+      taxRatePct: orig.tax_rate_pct,
+      lineSubtotal,
+      lineDiscountAmount,
+      lineTaxAmount,
+      lineTotal
+    });
+  }
+
+  return {
+    lines: planned,
+    subtotalAmount: formatMoney(totalSubtotal),
+    discountAmount: formatMoney(totalDiscount),
+    taxAmount: formatMoney(totalTax),
+    totalAmount: formatMoney(totalRefund)
+  };
+}
+
 module.exports = {
   assertMakerCheckerSoD,
   computePosLinePricing,
   computePosTotals,
   assertPosPricingPermissions,
   allocateSplitPayments,
-  assertCustomerOnAccountEligibility
+  assertCustomerOnAccountEligibility,
+  computeCashMovementDelta,
+  computeShiftCloseVariance,
+  planPosRefundLines
 };
