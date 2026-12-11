@@ -329,11 +329,12 @@
 | Phase 22 — Warehouse & Location Management (`0016`) | Closed | `ADR-020`, `server/src/modules/warehouse/`, `client/src/app/warehouses/`, `test_phase_22.js` (`21/21`), `PHASE-22-VERIFICATION-REPORT.md` |
 | Phase 23 — Purchasing & Procurement (`0017`) | Closed | `ADR-021`, `server/src/modules/purchasing/`, `client/src/app/purchasing/`, `test_phase_23.js` (`21/21`), `purchasingLifecycle.test.js` (`1/1`), `PHASE-23-VERIFICATION-REPORT.md` |
 | Phase 24 — Supplier Management (`0018`) | Closed | `ADR-022`, `server/src/modules/suppliers/`, `client/src/app/suppliers/`, `test_phase_24.js` (`21/21`), `supplierGovernance.test.js` (`1/1`), `PHASE-24-VERIFICATION-REPORT.md` |
-| Phase 25 — Sales Order & Fulfillment Management (`0019`) | Verified | `ADR-023`, `server/src/modules/sales/`, `client/src/app/sales/`, `test_phase_25.js` (`21/21`), `salesLifecycle.test.js` (`1/1`), `PHASE-25-VERIFICATION-REPORT.md` |
+| Phase 25 — Sales Order & Fulfillment Management (`0019`) | Closed | `ADR-023`, `server/src/modules/sales/`, `client/src/app/sales/`, `test_phase_25.js` (`21/21`), `salesLifecycle.test.js` (`1/1`), `PHASE-25-VERIFICATION-REPORT.md` |
+| Phase 26 — Point of Sale (POS) Core (`0020`) | Verified | `ADR-024`, `server/src/modules/pos/`, `client/src/app/pos/`, `test_phase_26.js` (`22/22`), `posCore.test.js` (`1/1`), `PHASE-26-VERIFICATION-REPORT.md` |
 
 ---
 
-## 24. What Needs to Be Done Next (Phase 26: Point of Sale (POS) Core)
+## 24. What Needs to Be Done Next (Phase 27: POS Hardware and Operational Extensions)
 
-1. Proceed directly on `main` to **Phase 26 — Point of Sale (POS) Core** (`docs/PHASES.md` Phase 26 & `docs/modules/23-MODULES-SPECIFICATION.md` Sec 11).
-2. Implement cashier register/session lifecycle, cash drawer open/close shift reconciliation, touch-friendly product/barcode lookup, cart/discounts/taxes, split/multi-method payments, idempotent checkout, refunds/voids with manager overrides, receipt generation, and live inventory integration via Phase 21/22.
+1. Proceed directly on `main` to **Phase 27 — POS Hardware and Operational Extensions** (`docs/PHASES.md` Phase 27).
+2. Implement supported receipt printing, barcode scanner, cash drawer kick, payment-terminal simulator/adapter contracts, device diagnostics, fallback handling, and multi-register shift controls.
