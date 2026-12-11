@@ -635,6 +635,30 @@ const DEFAULT_SOD_POLICIES = Object.freeze([
     permissionB: PERMISSIONS.SALES_RETURN_APPROVE,
     enforceMakerChecker: true,
     enforcementMode: 'BLOCK'
+  }),
+  Object.freeze({
+    code: 'SOD_POS_VOID_APPROVAL',
+    name: 'POS Cashier Cannot Void Own Completed Receipt',
+    permissionA: PERMISSIONS.POS_SALE_CREATE,
+    permissionB: PERMISSIONS.POS_SALE_VOID,
+    enforceMakerChecker: true,
+    enforcementMode: 'BLOCK'
+  }),
+  Object.freeze({
+    code: 'SOD_POS_REFUND_APPROVAL',
+    name: 'POS Cashier Cannot Issue Unsupervised Refund On Own Receipt',
+    permissionA: PERMISSIONS.POS_SALE_CREATE,
+    permissionB: PERMISSIONS.POS_SALE_REFUND,
+    enforceMakerChecker: true,
+    enforcementMode: 'BLOCK'
+  }),
+  Object.freeze({
+    code: 'SOD_POS_SHIFT_RECONCILE',
+    name: 'POS Cashier Cannot Self-Reconcile Own Shift Drawer',
+    permissionA: PERMISSIONS.POS_SESSION_CLOSE,
+    permissionB: PERMISSIONS.POS_SESSION_RECONCILE,
+    enforceMakerChecker: true,
+    enforcementMode: 'BLOCK'
   })
 ]);
 
