@@ -130,9 +130,130 @@ function assertPosPricingPermissions({
   }
 }
 
+/**
+ * Validates split payment tenders against total due.
+ * Non-cash tenders apply strictly up to remaining balance; CASH tenders can over-tender and yield change due.
+ */
+function allocateSplitPayments({ totalDueAmount, payments }) {
+  const totalDue = toDecimal(totalDueAmount || '0');
+  if (!Array.isArray(payments) || payments.length === 0) {
+    throw new BusinessRuleError('At least one payment tender is required for POS checkout.');
+  }
+
+  let nonCashSum = toDecimal('0');
+  let cashTendered = toDecimal('0');
+  let onAccountAmount = toDecimal('0');
+
+  for (const p of payments) {
+    const amt = toDecimal(p.tenderedAmount || '0');
+    if (amt.lte(0)) {
+      throw new BusinessRuleError(`Payment tender for ${p.paymentMethod} must be greater than zero.`);
+    }
+    if (p.paymentMethod === 'CASH') {
+      cashTendered = cashTendered.plus(amt);
+    } else {
+      nonCashSum = nonCashSum.plus(amt);
+      if (p.paymentMethod === 'ON_ACCOUNT') {
+        onAccountAmount = onAccountAmount.plus(amt);
+      }
+    }
+  }
+
+  if (nonCashSum.gt(totalDue)) {
+    throw new BusinessRuleError(
+      `Non-cash tenders (${formatMoney(nonCashSum)}) cannot exceed total due (${formatMoney(totalDue)}).`
+    );
+  }
+
+  const totalTendered = nonCashSum.plus(cashTendered);
+  if (totalTendered.lt(totalDue)) {
+    throw new BusinessRuleError(
+      `Insufficient tender: due ${formatMoney(totalDue)}, tendered ${formatMoney(totalTendered)}.`
+    );
+  }
+
+  let remaining = totalDue;
+  const allocated = [];
+
+  for (const p of payments) {
+    const tendered = toDecimal(p.tenderedAmount);
+    if (p.paymentMethod !== 'CASH') {
+      remaining = remaining.minus(tendered);
+      allocated.push({
+        paymentMethod: p.paymentMethod,
+        amount: formatMoney(tendered),
+        tenderedAmount: formatMoney(tendered),
+        changeAmount: '0.0000',
+        externalReference: p.externalReference || null,
+        tokenLast4: p.tokenLast4 || null
+      });
+    }
+  }
+
+  let totalChangeDue = toDecimal('0');
+  let netCashDelta = toDecimal('0');
+
+  for (const p of payments) {
+    const tendered = toDecimal(p.tenderedAmount);
+    if (p.paymentMethod === 'CASH') {
+      const applied = tendered.lte(remaining) ? tendered : remaining;
+      const change = tendered.minus(applied);
+      remaining = remaining.minus(applied);
+      totalChangeDue = totalChangeDue.plus(change);
+      netCashDelta = netCashDelta.plus(applied);
+
+      allocated.push({
+        paymentMethod: 'CASH',
+        amount: formatMoney(applied),
+        tenderedAmount: formatMoney(tendered),
+        changeAmount: formatMoney(change),
+        externalReference: p.externalReference || null,
+        tokenLast4: null
+      });
+    }
+  }
+
+  return {
+    payments: allocated,
+    paidAmount: formatMoney(totalDue),
+    tenderedTotalAmount: formatMoney(totalTendered),
+    changeDueAmount: formatMoney(totalChangeDue),
+    netCashDelta: formatMoney(netCashDelta),
+    onAccountAmount: formatMoney(onAccountAmount)
+  };
+}
+
+function assertCustomerOnAccountEligibility({
+  customer,
+  onAccountAmount = '0.0000',
+  openOrderExposureAmount = '0.0000'
+}) {
+  const onAcct = toDecimal(onAccountAmount || '0');
+  if (onAcct.lte(0)) return { checked: false };
+
+  if (!customer) {
+    throw new BusinessRuleError('A customer profile must be selected for ON_ACCOUNT credit tender.');
+  }
+  if (customer.status !== 'ACTIVE') {
+    throw new BusinessRuleError(`Customer "${customer.name}" is ${customer.status} and cannot buy ON_ACCOUNT.`);
+  }
+  if (customer.credit_limit !== null && customer.credit_limit !== undefined) {
+    const limit = toDecimal(customer.credit_limit);
+    const projected = toDecimal(openOrderExposureAmount || '0').plus(onAcct);
+    if (limit.gte(0) && projected.gt(limit)) {
+      throw new BusinessRuleError(
+        `Customer credit limit exceeded for "${customer.customer_code || customer.name}": limit ${formatMoney(limit)}, projected ${formatMoney(projected)}.`
+      );
+    }
+  }
+  return { checked: true };
+}
+
 module.exports = {
   assertMakerCheckerSoD,
   computePosLinePricing,
   computePosTotals,
-  assertPosPricingPermissions
+  assertPosPricingPermissions,
+  allocateSplitPayments,
+  assertCustomerOnAccountEligibility
 };
