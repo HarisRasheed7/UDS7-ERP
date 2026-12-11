@@ -1429,6 +1429,49 @@ async function checkoutTransaction({
   });
 }
 
+// ---------------------------------------------------------------------------
+// 5. Offline Checkout Synchronization
+// ---------------------------------------------------------------------------
+
+async function syncOfflineBatch({ pool, tenantContext, tenantCache = null, payload, context = {} }) {
+  const results = [];
+
+  for (const item of payload.transactions) {
+    const localId = item.offlineLocalId || item.idempotencyKey || null;
+    try {
+      const outcome = await checkoutTransaction({
+        pool,
+        tenantContext,
+        tenantCache,
+        payload: item,
+        idempotencyKey: item.idempotencyKey || item.offlineLocalId || null,
+        context
+      });
+      const body = outcome.body || outcome;
+      results.push({
+        offlineLocalId: localId,
+        outcome: body.idempotentReplay ? 'REPLAYED' : 'SYNCED',
+        transaction: body
+      });
+    } catch (err) {
+      results.push({
+        offlineLocalId: localId,
+        outcome: 'CONFLICT',
+        errorCode: err.code || ERROR_CODES.BUSINESS_RULE_VIOLATION,
+        errorMessage: err.message || 'Offline POS sale failed validation during sync.'
+      });
+    }
+  }
+
+  return {
+    total: results.length,
+    syncedCount: results.filter((r) => r.outcome === 'SYNCED').length,
+    replayedCount: results.filter((r) => r.outcome === 'REPLAYED').length,
+    conflictCount: results.filter((r) => r.outcome === 'CONFLICT').length,
+    results
+  };
+}
+
 module.exports = {
   isStockTrackedProductType,
   assertOptionalVersionLock,
@@ -1452,5 +1495,6 @@ module.exports = {
   listCarts,
   getCartById,
   abandonCart,
-  checkoutTransaction
+  checkoutTransaction,
+  syncOfflineBatch
 };
