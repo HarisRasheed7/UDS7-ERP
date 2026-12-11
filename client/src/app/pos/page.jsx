@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import shared from '@platform/shared';
 import {
   Button,
+  DataTable,
   EmptyState,
   FormField,
   MetricCard,
@@ -15,6 +16,11 @@ import {
   TextInput,
   ValidationSummary
 } from '../../components';
+import {
+  clearSyncedOfflineSales,
+  enqueueOfflineSale,
+  readOfflineQueue
+} from '../../lib/posOfflineQueue';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useOrganization } from '../../hooks/useOrganization';
 import { ListWorkspaceTemplate } from '../../layouts';
@@ -115,6 +121,8 @@ function PosTerminalBody() {
   const [tenders, setTenders] = useState([{ paymentMethod: 'CASH', tenderedAmount: '' }]);
   const [receiptModalOpen, setReceiptModalOpen] = useState(false);
   const [activeReceiptTx, setActiveReceiptTx] = useState(null);
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [offlineQueue, setOfflineQueue] = useState([]);
 
   const openCheckoutModal = () => {
     setTenders([{ paymentMethod: 'CASH', tenderedAmount: cartTotals.total || '0.00' }]);
@@ -215,6 +223,15 @@ function PosTerminalBody() {
     setErrorBanner(null);
     try {
       const payload = buildCheckoutPayload();
+      if (offlineMode) {
+        const nextQ = enqueueOfflineSale(tenantContext.organizationId, payload);
+        setOfflineQueue(nextQ);
+        notify.success(`Queued sale locally (${nextQ.length} offline item(s) waiting for sync).`);
+        setCheckoutModalOpen(false);
+        setCartLines([]);
+        setSourceCartId(null);
+        return;
+      }
       const idempotencyKey = `pos-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
       const tx = await posService.checkoutTransaction(tenantContext, {
         ...payload,
@@ -231,6 +248,107 @@ function PosTerminalBody() {
       await loadWorkspaceData();
     } catch (err) {
       setErrorBanner(err.message || 'POS checkout failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSyncOfflineQueue = async () => {
+    if (!tenantContext || offlineQueue.length === 0) return;
+    setSubmitting(true);
+    setErrorBanner(null);
+    try {
+      const report = await posService.syncOfflineBatch(tenantContext, {
+        transactions: offlineQueue.map(({ queuedAt, ...rest }) => {
+          void queuedAt;
+          return rest;
+        })
+      });
+      const syncedIds = (report.results || [])
+        .filter((r) => r.outcome === 'SYNCED' || r.outcome === 'REPLAYED')
+        .map((r) => r.offlineLocalId);
+      const remaining = clearSyncedOfflineSales(tenantContext.organizationId, syncedIds);
+      setOfflineQueue(remaining);
+      notify.success(
+        `Offline sync: ${report.syncedCount} synced, ${report.replayedCount} replayed, ${report.conflictCount} conflict(s).`
+      );
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'Offline batch sync failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSuspendCart = async () => {
+    if (!tenantContext || !selectedRegisterId || cartLines.length === 0) return;
+    setSubmitting(true);
+    setErrorBanner(null);
+    try {
+      const cart = await posService.suspendCart(tenantContext, {
+        registerId: selectedRegisterId,
+        sessionId: activeSession?.id || null,
+        customerId: cartCustomerId || null,
+        taxExempt,
+        taxExemptReason: taxExempt ? taxExemptReason || 'Held tax exemption' : null,
+        lines: cartLines.map((l) => ({
+          productId: l.productId,
+          variantId: l.variantId || null,
+          uomId: l.uomId,
+          quantity: String(l.quantity),
+          unitPrice: String(l.unitPrice),
+          discountPct: String(l.discountPct || '0')
+        }))
+      });
+      notify.success(`Held bill ${cart.cartNumber}.`);
+      setCartLines([]);
+      setSourceCartId(null);
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'Failed to hold POS cart.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRecallCart = async (cartRow) => {
+    if (!tenantContext) return;
+    try {
+      const detail = await posService.getCartDetail(tenantContext, cartRow.id);
+      setCartLines(
+        (detail.lines || []).map((l) => ({
+          productId: l.productId,
+          variantId: l.variantId || null,
+          uomId: l.uomId,
+          uomCode: l.uomCode || 'EA',
+          sku: l.productSku,
+          name: l.productName,
+          quantity: Number(l.quantity),
+          unitPrice: l.unitPrice,
+          discountPct: l.discountPct || '0',
+          taxRatePct: l.taxRatePct || '0'
+        }))
+      );
+      setCartCustomerId(detail.customerId || '');
+      setTaxExempt(Boolean(detail.taxExempt));
+      setTaxExemptReason(detail.taxExemptReason || '');
+      setSourceCartId(detail.id);
+      setActiveTab('terminal');
+      notify.success(`Recalled held bill ${detail.cartNumber}.`);
+    } catch (err) {
+      setErrorBanner(err.message || 'Unable to recall held bill.');
+    }
+  };
+
+  const handleAbandonCart = async (cartRow) => {
+    if (!tenantContext) return;
+    setSubmitting(true);
+    try {
+      await posService.abandonCart(tenantContext, cartRow.id);
+      notify.success(`Abandoned held bill ${cartRow.cartNumber}.`);
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'Unable to abandon cart.');
     } finally {
       setSubmitting(false);
     }
@@ -287,6 +405,7 @@ function PosTerminalBody() {
         })
         .catch(() => ({ items: [] }));
       setCatalogItems(unwrapItems(catRes));
+      setOfflineQueue(readOfflineQueue(tenantContext.organizationId));
     } catch (err) {
       setErrorBanner(err.message || 'Unable to load POS workspace.');
     } finally {
@@ -398,6 +517,14 @@ function PosTerminalBody() {
           <Button variant="secondary" onClick={loadWorkspaceData} disabled={loading}>
             Refresh
           </Button>
+          <label className={posStyles.checkboxLabel}>
+            <input
+              type="checkbox"
+              checked={offlineMode}
+              onChange={(e) => setOfflineMode(e.target.checked)}
+            />
+            Offline Queue Mode ({offlineQueue.length})
+          </label>
         </div>
       }
       metrics={
@@ -426,6 +553,21 @@ function PosTerminalBody() {
       }
     >
       {errorBanner ? <ValidationSummary errors={[errorBanner]} /> : null}
+
+      {offlineMode || offlineQueue.length > 0 ? (
+        <div className={posStyles.offlineBanner}>
+          <div className={posStyles.actionRow}>
+            <span>
+              <strong>Offline Queue:</strong> {offlineQueue.length} local sale(s) queued in browser storage.
+            </span>
+            {offlineQueue.length > 0 ? (
+              <Button size="sm" variant="primary" disabled={submitting} onClick={handleSyncOfflineQueue}>
+                Sync Now ({offlineQueue.length})
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       <div className={posStyles.panelCard}>
         <div className={posStyles.formGrid}>
@@ -619,6 +761,14 @@ function PosTerminalBody() {
                   >
                     Pay & Checkout ({cartTotals.total})
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={cartLines.length === 0 || !selectedRegisterId || submitting}
+                    onClick={handleSuspendCart}
+                  >
+                    Hold Bill
+                  </Button>
                 </PermissionGate>
                 <Button
                   size="sm"
@@ -634,6 +784,46 @@ function PosTerminalBody() {
               </div>
             </div>
           </div>
+        </div>
+      ) : null}
+
+      {activeTab === 'held' ? (
+        <div className={posStyles.panelCard}>
+          {carts.length === 0 ? (
+            <EmptyState
+              title="No held bills"
+              description="Tap Hold Bill on an active cart to suspend a sale for later recall."
+            />
+          ) : (
+            <DataTable
+              columns={[
+                { key: 'cartNumber', header: 'Held Bill #', render: (r) => <strong>{r.cartNumber}</strong> },
+                { key: 'customerName', header: 'Customer', render: (r) => r.customerName || 'Walk-in' },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (r) => <StatusBadge status={r.status} variant={statusVariant(r.status)} />
+                },
+                {
+                  key: 'actions',
+                  header: 'Actions',
+                  render: (r) => (
+                    <div className={posStyles.actionRow}>
+                      <Button size="sm" variant="primary" onClick={() => handleRecallCart(r)}>
+                        Recall to Cart
+                      </Button>
+                      <Button size="sm" variant="danger" onClick={() => handleAbandonCart(r)}>
+                        Abandon
+                      </Button>
+                    </div>
+                  )
+                }
+              ]}
+              rows={carts}
+              rowKey={(r) => r.id}
+              loading={loading}
+            />
+          )}
         </div>
       ) : null}
 
