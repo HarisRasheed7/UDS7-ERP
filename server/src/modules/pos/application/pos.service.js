@@ -5,13 +5,16 @@ const {
   AUDIT_OUTCOMES,
   ERROR_CODES,
   PERMISSIONS,
-  toDecimal
+  toDecimal,
+  formatMoney
 } = require('@platform/shared');
-const { withTenantTransaction } = require('../../../database');
+const { withTenantTransaction, executeWithDeadlockRetry } = require('../../../database');
 const { assertAuthorized, evaluateAuthorization } = require('../../../authorization');
 const { recordAuditEvent } = require('../../../audit');
 const { TenantOutboxRunner } = require('../../../tenancy');
 const { BusinessRuleError, ConflictError, NotFoundError } = require('../../../utils/errors');
+const { inventoryService } = require('../../inventory');
+const { warehouseService } = require('../../warehouse');
 const domain = require('../domain/engine');
 const repo = require('../infrastructure/repositories/pos.repository');
 
@@ -1055,6 +1058,377 @@ async function abandonCart({ pool, tenantContext, tenantCache = null, cartId, co
   });
 }
 
+// ---------------------------------------------------------------------------
+// 4. Authoritative Idempotent POS Checkout
+// ---------------------------------------------------------------------------
+
+async function checkoutTransactionInTx(
+  client,
+  {
+    pool,
+    tenantContext,
+    tenantCache = null,
+    payload,
+    idempotencyKey = null,
+    permissions,
+    context = {}
+  }
+) {
+  const orgId = tenantContext.organizationId;
+  const effectiveKey = payload.idempotencyKey || idempotencyKey || null;
+
+  return runWithPosIdempotency(
+    client,
+    orgId,
+    'POS_CHECKOUT',
+    effectiveKey,
+    payload,
+    async (key) => {
+      if (payload.offlineLocalId) {
+        const existingOffline = await repo.findTransactionByOfflineLocalId(
+          client,
+          orgId,
+          payload.offlineLocalId
+        );
+        if (existingOffline) {
+          const lines = await repo.listTransactionLines(client, orgId, existingOffline.id);
+          const payments = await repo.listPaymentsByTransaction(client, orgId, existingOffline.id);
+          return {
+            status: 200,
+            body: {
+              ...domain.serializeTransaction(existingOffline, lines, payments, null),
+              idempotentReplay: true
+            }
+          };
+        }
+      }
+
+      const session = await repo.findSessionById(client, orgId, payload.sessionId, {
+        forUpdate: true
+      });
+      if (!session) throw new NotFoundError('POS shift session was not found.');
+      if (session.status !== 'OPEN') {
+        throw new BusinessRuleError(
+          `Shift session "${session.session_number}" is ${session.status}; an OPEN shift is required for checkout.`
+        );
+      }
+
+      const register = await repo.findRegisterById(client, orgId, session.register_id);
+      if (!register || register.status !== 'ACTIVE') {
+        throw new BusinessRuleError('Register for this session is inactive or unavailable.');
+      }
+      if (payload.registerId && payload.registerId !== register.id) {
+        throw new BusinessRuleError('Checkout registerId does not match session register.');
+      }
+      if (register.require_customer && !payload.customerId) {
+        throw new BusinessRuleError(`Register "${register.register_code}" requires a customer.`);
+      }
+
+      const { computedLines, totals } = await resolveAndPricePosLines(client, orgId, payload.lines, {
+        taxExempt: Boolean(payload.taxExempt),
+        taxExemptReason: payload.taxExemptReason || null,
+        hasPriceOverridePermission: permissions.hasPriceOverridePermission,
+        hasDiscountPermission: permissions.hasDiscountPermission,
+        hasTaxExemptPermission: permissions.hasTaxExemptPermission
+      });
+
+      const paymentPlan = domain.allocateSplitPayments({
+        totalDueAmount: totals.totalAmount,
+        payments: payload.payments
+      });
+
+      let customer = null;
+      if (payload.customerId || toDecimal(paymentPlan.onAccountAmount).gt(0)) {
+        if (payload.customerId) {
+          customer = await repo.findCustomerById(client, orgId, payload.customerId, {
+            forUpdate: toDecimal(paymentPlan.onAccountAmount).gt(0)
+          });
+          if (!customer) throw new NotFoundError('Customer was not found.');
+        }
+        const openExposure = customer
+          ? await repo.computeCustomerOpenExposure(client, orgId, customer.id)
+          : '0.0000';
+        domain.assertCustomerOnAccountEligibility({
+          customer,
+          onAccountAmount: paymentPlan.onAccountAmount,
+          openOrderExposureAmount: openExposure
+        });
+      }
+
+      const txNumber = await repo.allocateSequenceNumber(client, orgId, 'POS_TX', 'POS');
+      const tx = await repo.insertTransaction(client, {
+        organizationId: orgId,
+        companyId: register.company_id,
+        branchId: register.branch_id,
+        registerId: register.id,
+        sessionId: session.id,
+        customerId: customer?.id || null,
+        sourceCartId: payload.sourceCartId || null,
+        transactionNumber: txNumber,
+        transactionType: 'SALE',
+        status: 'COMPLETED',
+        taxExempt: Boolean(payload.taxExempt),
+        taxExemptReason: payload.taxExemptReason || null,
+        subtotalAmount: totals.subtotalAmount,
+        discountAmount: totals.discountAmount,
+        taxAmount: totals.taxAmount,
+        totalAmount: totals.totalAmount,
+        paidAmount: paymentPlan.paidAmount,
+        changeDueAmount: paymentPlan.changeDueAmount,
+        currencyCode: register.currency_code,
+        inventoryTxId: null,
+        offlineLocalId: payload.offlineLocalId || null,
+        idempotencyKey: key,
+        receiptPayload: {},
+        cashierUserId: tenantContext.userId || null
+      });
+
+      for (const line of computedLines) {
+        await repo.insertTransactionLine(client, {
+          organizationId: orgId,
+          transactionId: tx.id,
+          lineNumber: line.lineNumber,
+          productId: line.productId,
+          variantId: line.variantId,
+          uomId: line.uomId,
+          quantity: line.quantity,
+          listUnitPrice: line.listUnitPrice,
+          unitPrice: line.unitPrice,
+          priceOverridden: line.priceOverridden,
+          discountPct: line.discountPct,
+          taxRatePct: line.taxRatePct,
+          lineSubtotal: line.lineSubtotal,
+          lineDiscountAmount: line.lineDiscountAmount,
+          lineTaxAmount: line.lineTaxAmount,
+          lineTotal: line.lineTotal
+        });
+      }
+
+      for (const tender of paymentPlan.payments) {
+        await repo.insertPayment(client, {
+          organizationId: orgId,
+          transactionId: tx.id,
+          sessionId: session.id,
+          paymentMethod: tender.paymentMethod,
+          amount: tender.amount,
+          tenderedAmount: tender.tenderedAmount,
+          changeAmount: tender.changeAmount,
+          externalReference: tender.externalReference,
+          tokenLast4: tender.tokenLast4,
+          status: 'CAPTURED'
+        });
+      }
+
+      const stockIssueLines = computedLines
+        .filter((l) => isStockTrackedProductType(l.productType))
+        .map((l) => ({
+          productId: l.productId,
+          variantId: l.variantId || undefined,
+          uomId: l.uomId,
+          quantity: l.quantity
+        }));
+
+      let inventoryTxId = null;
+      if (stockIssueLines.length > 0) {
+        if (register.warehouse_id) {
+          const whRes = await warehouseService.pickAndIssueFromWarehouseInTx(client, {
+            pool,
+            tenantContext,
+            tenantCache,
+            warehouseId: register.warehouse_id,
+            permissionCode: PERMISSIONS.POS_SALE_CREATE,
+            payload: {
+              referenceType: 'POS_TRANSACTION',
+              referenceId: tx.id,
+              referenceCode: txNumber,
+              reasonCode: 'POS_SALE',
+              notes: `POS checkout ${txNumber} on register ${register.register_code}`,
+              lines: stockIssueLines
+            },
+            context
+          });
+          inventoryTxId = whRes.transaction?.id || null;
+        } else {
+          const invRes = await inventoryService.postIssueInTx(client, tenantContext, {
+            payload: {
+              sourceLocationId: register.location_id,
+              referenceType: 'POS_TRANSACTION',
+              referenceId: tx.id,
+              referenceCode: txNumber,
+              reasonCode: 'POS_SALE',
+              notes: `POS checkout ${txNumber} on register ${register.register_code}`,
+              lines: stockIssueLines
+            },
+            context
+          });
+          inventoryTxId = invRes.body?.id || invRes.transactionId || null;
+        }
+      }
+
+      const freshTxLines = await repo.listTransactionLines(client, orgId, tx.id);
+      const freshPayments = await repo.listPaymentsByTransaction(client, orgId, tx.id);
+      const txWithInv = { ...tx, inventory_tx_id: inventoryTxId };
+      const receiptPayload = domain.buildReceiptPayload({
+        register,
+        session,
+        transaction: txWithInv,
+        lines: freshTxLines,
+        payments: freshPayments,
+        customer
+      });
+
+      await repo.updateTransactionReceiptAndInventory(client, {
+        organizationId: orgId,
+        transactionId: tx.id,
+        inventoryTxId,
+        receiptPayload
+      });
+
+      await repo.updateSessionBalancesAndTotals(client, {
+        organizationId: orgId,
+        sessionId: session.id,
+        expectedCashDelta: paymentPlan.netCashDelta,
+        salesGrossDelta: totals.totalAmount
+      });
+
+      if (payload.sourceCartId) {
+        const cart = await repo.findCartById(client, orgId, payload.sourceCartId, {
+          forUpdate: true
+        });
+        if (cart && cart.status === 'SUSPENDED') {
+          await repo.updateCartStatus(client, {
+            organizationId: orgId,
+            cartId: cart.id,
+            status: 'COMPLETED'
+          });
+        }
+      }
+
+      const updatedSession = await repo.findSessionById(client, orgId, session.id);
+      const netAmount = formatMoney(
+        toDecimal(totals.subtotalAmount).minus(toDecimal(totals.discountAmount))
+      );
+      const handoffNumber = await repo.allocateSequenceNumber(client, orgId, 'POS_HANDOFF', 'PHF');
+      const handoff = await repo.insertFinancialHandoff(client, {
+        organizationId: orgId,
+        companyId: register.company_id,
+        branchId: register.branch_id,
+        handoffNumber,
+        handoffType: 'POS_SALE_JOURNAL',
+        posTransactionId: tx.id,
+        posSessionId: session.id,
+        currencyCode: register.currency_code,
+        netAmount,
+        taxAmount: totals.taxAmount,
+        grossAmount: totals.totalAmount,
+        payload: domain.buildFinancialHandoffPayload({
+          handoffType: 'POS_SALE_JOURNAL',
+          transaction: txWithInv,
+          session: updatedSession,
+          payments: freshPayments
+        })
+      });
+
+      await repo.insertAuditEvent(client, {
+        organizationId: orgId,
+        entityType: 'TRANSACTION',
+        entityId: tx.id,
+        documentNumber: txNumber,
+        eventType: 'POS_SALE_COMPLETED',
+        actorUserId: tenantContext.userId || null,
+        summary: `Completed POS sale ${txNumber} for ${totals.totalAmount} ${register.currency_code}`,
+        metadata: { inventoryTxId, handoffId: handoff.id, offlineLocalId: payload.offlineLocalId || null }
+      });
+
+      const finalTx = await repo.findTransactionById(client, orgId, tx.id);
+      const serialized = domain.serializeTransaction(finalTx, freshTxLines, freshPayments, handoff);
+
+      await emitPosAuditAndOutbox(client, tenantContext, {
+        action: 'POS_SALE_COMPLETED',
+        entityType: 'POS_TRANSACTION',
+        entityId: tx.id,
+        summary: `Completed POS sale ${txNumber} (${totals.totalAmount} ${register.currency_code})`,
+        newState: serialized,
+        outboxEventType: 'pos.sale.completed',
+        outboxPayload: { transactionId: tx.id, transactionNumber: txNumber, sessionId: session.id },
+        context
+      });
+
+      return { status: 201, body: serialized };
+    }
+  );
+}
+
+async function resolveCheckoutPermissions({ pool, tenantContext, tenantCache, sessionMeta, registerMeta }) {
+  const scope = {
+    pool,
+    tenantContext,
+    tenantCache,
+    companyId: sessionMeta?.company_id || registerMeta?.company_id || null,
+    branchId: sessionMeta?.branch_id || registerMeta?.branch_id || null,
+    locationId: registerMeta?.location_id || null
+  };
+  await assertPosPermission({
+    ...scope,
+    warehouseId: registerMeta?.warehouse_id || null,
+    permissionCode: PERMISSIONS.POS_SALE_CREATE
+  });
+  return {
+    hasPriceOverridePermission: await hasPosPermission({
+      ...scope,
+      permissionCode: PERMISSIONS.POS_SALE_PRICE_OVERRIDE
+    }),
+    hasDiscountPermission: await hasPosPermission({
+      ...scope,
+      permissionCode: PERMISSIONS.POS_SALE_DISCOUNT
+    }),
+    hasTaxExemptPermission: await hasPosPermission({
+      ...scope,
+      permissionCode: PERMISSIONS.POS_SALE_TAX_EXEMPT
+    })
+  };
+}
+
+async function checkoutTransaction({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  payload,
+  idempotencyKey = null,
+  context = {}
+}) {
+  return executeWithDeadlockRetry(async () => {
+    const orgId = tenantContext.organizationId;
+    const meta = await withTenantTransaction(pool, tenantContext, async (c) => {
+      const s = await repo.findSessionById(c, orgId, payload.sessionId);
+      if (!s) return null;
+      const r = await repo.findRegisterById(c, orgId, s.register_id);
+      return { s, r };
+    });
+    if (!meta) throw new NotFoundError('POS shift session was not found.');
+
+    const permissions = await resolveCheckoutPermissions({
+      pool,
+      tenantContext,
+      tenantCache,
+      sessionMeta: meta.s,
+      registerMeta: meta.r
+    });
+
+    return withTenantTransaction(pool, tenantContext, (client) =>
+      checkoutTransactionInTx(client, {
+        pool,
+        tenantContext,
+        tenantCache,
+        payload,
+        idempotencyKey,
+        permissions,
+        context
+      })
+    );
+  });
+}
+
 module.exports = {
   isStockTrackedProductType,
   assertOptionalVersionLock,
@@ -1077,5 +1451,6 @@ module.exports = {
   suspendCart,
   listCarts,
   getCartById,
-  abandonCart
+  abandonCart,
+  checkoutTransaction
 };
