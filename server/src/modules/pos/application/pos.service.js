@@ -1472,6 +1472,193 @@ async function syncOfflineBatch({ pool, tenantContext, tenantCache = null, paylo
   };
 }
 
+// ---------------------------------------------------------------------------
+// 6. Authorized POS Receipt Void (SoD + Stock Restock + Reversal Handoff)
+// ---------------------------------------------------------------------------
+
+async function voidTransaction({
+  pool,
+  tenantContext,
+  tenantCache = null,
+  transactionId,
+  payload,
+  context = {}
+}) {
+  return executeWithDeadlockRetry(async () => {
+    const orgId = tenantContext.organizationId;
+    const meta = await withTenantTransaction(pool, tenantContext, async (c) => {
+      const tx = await repo.findTransactionById(c, orgId, transactionId);
+      if (!tx) return null;
+      const reg = await repo.findRegisterById(c, orgId, tx.register_id);
+      return { tx, reg };
+    });
+    if (!meta) throw new NotFoundError('POS transaction was not found.');
+
+    await assertPosPermission({
+      pool,
+      tenantContext,
+      tenantCache,
+      permissionCode: PERMISSIONS.POS_SALE_VOID,
+      companyId: meta.tx.company_id,
+      branchId: meta.tx.branch_id,
+      warehouseId: meta.reg?.warehouse_id || null,
+      locationId: meta.reg?.location_id || null
+    });
+
+    return withTenantTransaction(pool, tenantContext, async (client) => {
+      const tx = await repo.findTransactionById(client, orgId, transactionId, { forUpdate: true });
+      assertOptionalVersionLock(tx.version, payload.expectedVersion, 'POS transaction');
+
+      if (tx.transaction_type !== 'SALE') {
+        throw new BusinessRuleError('Only original POS SALE transactions can be voided.');
+      }
+      if (tx.status !== 'COMPLETED') {
+        throw new BusinessRuleError(
+          `Only COMPLETED POS receipts without refunds can be voided (currently ${tx.status}).`
+        );
+      }
+
+      domain.assertMakerCheckerSoD({
+        actionLabel: 'void',
+        actorUserId: tenantContext.userId,
+        creatorUserId: tx.cashier_user_id
+      });
+
+      const register = await repo.findRegisterById(client, orgId, tx.register_id);
+      const session = await repo.findSessionById(client, orgId, tx.session_id, { forUpdate: true });
+      const txLines = await repo.listTransactionLines(client, orgId, tx.id, { forUpdate: true });
+      const payments = await repo.listPaymentsByTransaction(client, orgId, tx.id);
+
+      let restockTxId = null;
+      if (payload.restockInventory !== false) {
+        const restockLines = txLines
+          .filter((l) => isStockTrackedProductType(l.product_type))
+          .map((l) => ({
+            productId: l.product_id,
+            variantId: l.variant_id || undefined,
+            uomId: l.uom_id,
+            quantity: l.quantity,
+            unitCost: l.standard_cost || '0.0000'
+          }));
+
+        if (restockLines.length > 0) {
+          if (register.warehouse_id) {
+            const whRes = await warehouseService.receiveIntoWarehouseInTx(client, {
+              pool,
+              tenantContext,
+              tenantCache,
+              warehouseId: register.warehouse_id,
+              permissionCode: PERMISSIONS.POS_SALE_VOID,
+              payload: {
+                referenceType: 'POS_VOID',
+                referenceId: tx.id,
+                referenceCode: tx.transaction_number,
+                reasonCode: 'POS_VOID_RESTOCK',
+                notes: `Void restock for ${tx.transaction_number}: ${payload.reason}`,
+                lines: restockLines
+              },
+              context
+            });
+            restockTxId = whRes.transaction?.id || null;
+          } else {
+            const invRes = await inventoryService.postReceiptInTx(client, tenantContext, {
+              payload: {
+                destinationLocationId: register.location_id,
+                referenceType: 'POS_VOID',
+                referenceId: tx.id,
+                referenceCode: tx.transaction_number,
+                reasonCode: 'POS_VOID_RESTOCK',
+                notes: `Void restock for ${tx.transaction_number}: ${payload.reason}`,
+                lines: restockLines
+              },
+              context
+            });
+            restockTxId = invRes.body?.id || invRes.transactionId || null;
+          }
+        }
+      }
+
+      await repo.updatePaymentsStatusByTransaction(client, {
+        organizationId: orgId,
+        transactionId: tx.id,
+        status: 'VOIDED'
+      });
+
+      const netCashPaid = payments
+        .filter((p) => p.payment_method === 'CASH')
+        .reduce((sum, p) => sum.plus(toDecimal(p.amount || '0')), toDecimal('0'));
+
+      if (session && session.status === 'OPEN') {
+        await repo.updateSessionBalancesAndTotals(client, {
+          organizationId: orgId,
+          sessionId: session.id,
+          expectedCashDelta: domain.negateMoney(netCashPaid),
+          salesGrossDelta: domain.negateMoney(tx.total_amount)
+        });
+      }
+
+      await repo.updateTransactionStatusAndVoid(client, {
+        organizationId: orgId,
+        transactionId: tx.id,
+        status: 'VOIDED',
+        voidReason: payload.reason,
+        voidedBy: tenantContext.userId || null
+      });
+
+      const netAmt = toDecimal(tx.subtotal_amount).minus(toDecimal(tx.discount_amount || '0'));
+      const handoffNumber = await repo.allocateSequenceNumber(client, orgId, 'POS_HANDOFF', 'PHF');
+      const freshSession = await repo.findSessionById(client, orgId, tx.session_id);
+      const handoff = await repo.insertFinancialHandoff(client, {
+        organizationId: orgId,
+        companyId: tx.company_id,
+        branchId: tx.branch_id,
+        handoffNumber,
+        handoffType: 'POS_VOID_REVERSAL',
+        posTransactionId: tx.id,
+        posSessionId: tx.session_id,
+        currencyCode: tx.currency_code,
+        netAmount: domain.negateMoney(netAmt),
+        taxAmount: domain.negateMoney(tx.tax_amount),
+        grossAmount: domain.negateMoney(tx.total_amount),
+        payload: domain.buildFinancialHandoffPayload({
+          handoffType: 'POS_VOID_REVERSAL',
+          transaction: tx,
+          session: freshSession,
+          payments
+        })
+      });
+
+      await repo.insertAuditEvent(client, {
+        organizationId: orgId,
+        entityType: 'TRANSACTION',
+        entityId: tx.id,
+        documentNumber: tx.transaction_number,
+        eventType: 'POS_SALE_VOIDED',
+        actorUserId: tenantContext.userId || null,
+        summary: `Voided receipt ${tx.transaction_number}: ${payload.reason}`,
+        metadata: { restockTxId, handoffId: handoff.id }
+      });
+
+      const freshTx = await repo.findTransactionById(client, orgId, tx.id);
+      const freshPayments = await repo.listPaymentsByTransaction(client, orgId, tx.id);
+      const serialized = domain.serializeTransaction(freshTx, txLines, freshPayments, handoff);
+
+      await emitPosAuditAndOutbox(client, tenantContext, {
+        action: 'POS_SALE_VOIDED',
+        entityType: 'POS_TRANSACTION',
+        entityId: tx.id,
+        summary: `Voided POS receipt ${tx.transaction_number}`,
+        newState: serialized,
+        outboxEventType: 'pos.sale.voided',
+        outboxPayload: { transactionId: tx.id, restockTxId, handoffId: handoff.id },
+        context
+      });
+
+      return serialized;
+    });
+  });
+}
+
 module.exports = {
   isStockTrackedProductType,
   assertOptionalVersionLock,
@@ -1496,5 +1683,6 @@ module.exports = {
   getCartById,
   abandonCart,
   checkoutTransaction,
-  syncOfflineBatch
+  syncOfflineBatch,
+  voidTransaction
 };
