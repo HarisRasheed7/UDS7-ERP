@@ -867,6 +867,194 @@ async function reconcileSession({
   });
 }
 
+// ---------------------------------------------------------------------------
+// 3. Suspended Carts (Hold / Recall / Abandon)
+// ---------------------------------------------------------------------------
+
+async function suspendCart({ pool, tenantContext, tenantCache = null, payload, context = {} }) {
+  const orgId = tenantContext.organizationId;
+  const regMeta = await withTenantTransaction(pool, tenantContext, (c) =>
+    repo.findRegisterById(c, orgId, payload.registerId)
+  );
+  if (!regMeta) throw new NotFoundError('POS register was not found.');
+
+  const scope = {
+    pool,
+    tenantContext,
+    tenantCache,
+    companyId: regMeta.company_id,
+    branchId: regMeta.branch_id,
+    locationId: regMeta.location_id
+  };
+  await assertPosPermission({
+    ...scope,
+    warehouseId: regMeta.warehouse_id,
+    permissionCode: PERMISSIONS.POS_SALE_CREATE
+  });
+
+  const hasPriceOverridePermission = await hasPosPermission({
+    ...scope,
+    permissionCode: PERMISSIONS.POS_SALE_PRICE_OVERRIDE
+  });
+  const hasDiscountPermission = await hasPosPermission({
+    ...scope,
+    permissionCode: PERMISSIONS.POS_SALE_DISCOUNT
+  });
+  const hasTaxExemptPermission = await hasPosPermission({
+    ...scope,
+    permissionCode: PERMISSIONS.POS_SALE_TAX_EXEMPT
+  });
+
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const { computedLines } = await resolveAndPricePosLines(client, orgId, payload.lines, {
+      taxExempt: Boolean(payload.taxExempt),
+      taxExemptReason: payload.taxExemptReason || null,
+      hasPriceOverridePermission,
+      hasDiscountPermission,
+      hasTaxExemptPermission
+    });
+
+    const cartNumber = await repo.allocateSequenceNumber(client, orgId, 'POS_CART', 'CRT');
+    const cart = await repo.insertCart(client, {
+      organizationId: orgId,
+      registerId: regMeta.id,
+      sessionId: payload.sessionId || null,
+      customerId: payload.customerId || null,
+      cartNumber,
+      taxExempt: Boolean(payload.taxExempt),
+      taxExemptReason: payload.taxExemptReason || null,
+      notes: payload.notes || null,
+      createdBy: tenantContext.userId || null
+    });
+
+    for (const line of computedLines) {
+      await repo.insertCartLine(client, {
+        organizationId: orgId,
+        cartId: cart.id,
+        lineNumber: line.lineNumber,
+        productId: line.productId,
+        variantId: line.variantId,
+        uomId: line.uomId,
+        quantity: line.quantity,
+        listUnitPrice: line.listUnitPrice,
+        unitPrice: line.unitPrice,
+        priceOverridden: line.priceOverridden,
+        discountPct: line.discountPct,
+        taxRatePct: line.taxRatePct,
+        notes: line.notes
+      });
+    }
+
+    await repo.insertAuditEvent(client, {
+      organizationId: orgId,
+      entityType: 'CART',
+      entityId: cart.id,
+      documentNumber: cartNumber,
+      eventType: 'CART_SUSPENDED',
+      actorUserId: tenantContext.userId || null,
+      summary: `Suspended POS cart ${cartNumber} with ${computedLines.length} line(s)`
+    });
+
+    const fresh = await repo.findCartById(client, orgId, cart.id);
+    const lines = await repo.listCartLines(client, orgId, cart.id);
+    const serialized = domain.serializeCart(fresh, lines);
+
+    await emitPosAuditAndOutbox(client, tenantContext, {
+      action: 'POS_CART_SUSPENDED',
+      entityType: 'POS_CART',
+      entityId: cart.id,
+      summary: `Held POS bill ${cartNumber}`,
+      newState: serialized,
+      context
+    });
+
+    return serialized;
+  });
+}
+
+async function listCarts({ pool, tenantContext, tenantCache = null, query = {} }) {
+  await assertPosPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.POS_SALE_VIEW
+  });
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const res = await repo.listCarts(client, tenantContext.organizationId, query);
+    return { ...res, items: res.items.map((row) => domain.serializeCart(row, [])) };
+  });
+}
+
+async function getCartById({ pool, tenantContext, tenantCache = null, cartId }) {
+  const orgId = tenantContext.organizationId;
+  const data = await withTenantTransaction(pool, tenantContext, async (client) => {
+    const cart = await repo.findCartById(client, orgId, cartId);
+    if (!cart) return null;
+    const reg = await repo.findRegisterById(client, orgId, cart.register_id);
+    const lines = await repo.listCartLines(client, orgId, cart.id);
+    return { cart, reg, lines };
+  });
+  if (!data) throw new NotFoundError('Suspended POS cart was not found.');
+
+  await assertPosPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.POS_SALE_VIEW,
+    companyId: data.reg?.company_id || null,
+    branchId: data.reg?.branch_id || null,
+    warehouseId: data.reg?.warehouse_id || null,
+    locationId: data.reg?.location_id || null
+  });
+
+  return domain.serializeCart(data.cart, data.lines);
+}
+
+async function abandonCart({ pool, tenantContext, tenantCache = null, cartId, context = {} }) {
+  const orgId = tenantContext.organizationId;
+  const data = await withTenantTransaction(pool, tenantContext, async (c) => {
+    const cart = await repo.findCartById(c, orgId, cartId);
+    if (!cart) return null;
+    const reg = await repo.findRegisterById(c, orgId, cart.register_id);
+    return { cart, reg };
+  });
+  if (!data) throw new NotFoundError('Suspended POS cart was not found.');
+
+  await assertPosPermission({
+    pool,
+    tenantContext,
+    tenantCache,
+    permissionCode: PERMISSIONS.POS_SALE_CREATE,
+    companyId: data.reg?.company_id || null,
+    branchId: data.reg?.branch_id || null,
+    warehouseId: data.reg?.warehouse_id || null,
+    locationId: data.reg?.location_id || null
+  });
+
+  return withTenantTransaction(pool, tenantContext, async (client) => {
+    const cart = await repo.findCartById(client, orgId, cartId, { forUpdate: true });
+    if (cart.status !== 'SUSPENDED') {
+      throw new BusinessRuleError(`Only SUSPENDED carts can be abandoned (currently ${cart.status}).`);
+    }
+    await repo.updateCartStatus(client, { organizationId: orgId, cartId: cart.id, status: 'ABANDONED' });
+
+    const fresh = await repo.findCartById(client, orgId, cart.id);
+    const lines = await repo.listCartLines(client, orgId, cart.id);
+    const serialized = domain.serializeCart(fresh, lines);
+
+    await emitPosAuditAndOutbox(client, tenantContext, {
+      action: 'POS_CART_ABANDONED',
+      entityType: 'POS_CART',
+      entityId: cart.id,
+      summary: `Abandoned suspended cart ${cart.cart_number}`,
+      newState: serialized,
+      context
+    });
+
+    return serialized;
+  });
+}
+
 module.exports = {
   isStockTrackedProductType,
   assertOptionalVersionLock,
@@ -885,5 +1073,9 @@ module.exports = {
   getSessionById,
   addCashMovement,
   closeSession,
-  reconcileSession
+  reconcileSession,
+  suspendCart,
+  listCarts,
+  getCartById,
+  abandonCart
 };
