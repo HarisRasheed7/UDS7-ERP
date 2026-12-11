@@ -111,6 +111,22 @@ function PosTerminalBody() {
   const [taxExemptReason, setTaxExemptReason] = useState('');
   const [sourceCartId, setSourceCartId] = useState(null);
 
+  const [checkoutModalOpen, setCheckoutModalOpen] = useState(false);
+  const [tenders, setTenders] = useState([{ paymentMethod: 'CASH', tenderedAmount: '' }]);
+  const [receiptModalOpen, setReceiptModalOpen] = useState(false);
+  const [activeReceiptTx, setActiveReceiptTx] = useState(null);
+
+  const openCheckoutModal = () => {
+    setTenders([{ paymentMethod: 'CASH', tenderedAmount: cartTotals.total || '0.00' }]);
+    setCheckoutModalOpen(true);
+  };
+
+  const tenderedTotal = useMemo(
+    () =>
+      tenders.reduce((sum, t) => sum + (Number.parseFloat(t.tenderedAmount || '0') || 0), 0),
+    [tenders]
+  );
+
   const addItemToCart = (item) => {
     setCartLines((prev) => {
       const idx = prev.findIndex(
@@ -168,6 +184,57 @@ function PosTerminalBody() {
       total: total.toFixed(2)
     };
   }, [cartLines, taxExempt]);
+
+  const buildCheckoutPayload = () => ({
+    sessionId: activeSession?.id,
+    registerId: selectedRegisterId,
+    customerId: cartCustomerId || null,
+    sourceCartId: sourceCartId || null,
+    taxExempt,
+    taxExemptReason: taxExempt ? taxExemptReason || 'Customer exemption' : null,
+    lines: cartLines.map((l) => ({
+      productId: l.productId,
+      variantId: l.variantId || null,
+      uomId: l.uomId,
+      quantity: String(l.quantity),
+      unitPrice: String(l.unitPrice),
+      discountPct: String(l.discountPct || '0')
+    })),
+    payments: tenders.map((t) => ({
+      paymentMethod: t.paymentMethod,
+      tenderedAmount: String(t.tenderedAmount || '0'),
+      externalReference: t.externalReference || null,
+      tokenLast4: t.tokenLast4 || null
+    }))
+  });
+
+  const handleCompleteCheckout = async (e) => {
+    e.preventDefault();
+    if (!tenantContext || !activeSession) return;
+    setSubmitting(true);
+    setErrorBanner(null);
+    try {
+      const payload = buildCheckoutPayload();
+      const idempotencyKey = `pos-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      const tx = await posService.checkoutTransaction(tenantContext, {
+        ...payload,
+        idempotencyKey
+      });
+      notify.success(`Completed sale ${tx.transactionNumber} (Change: ${tx.changeDueAmount}).`);
+      setActiveReceiptTx(tx);
+      setReceiptModalOpen(true);
+      setCheckoutModalOpen(false);
+      setCartLines([]);
+      setSourceCartId(null);
+      setTaxExempt(false);
+      setTaxExemptReason('');
+      await loadWorkspaceData();
+    } catch (err) {
+      setErrorBanner(err.message || 'POS checkout failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const activeSession = useMemo(
     () =>
@@ -544,6 +611,15 @@ function PosTerminalBody() {
                 <div className={posStyles.tileMeta}>Recalled from suspended cart</div>
               ) : null}
               <div className={posStyles.actionRow}>
+                <PermissionGate anyPermissions={[PERMISSIONS.POS_SALE_CREATE]}>
+                  <Button
+                    variant="primary"
+                    disabled={cartLines.length === 0 || !activeSession || submitting}
+                    onClick={openCheckoutModal}
+                  >
+                    Pay & Checkout ({cartTotals.total})
+                  </Button>
+                </PermissionGate>
                 <Button
                   size="sm"
                   variant="secondary"
@@ -624,6 +700,108 @@ function PosTerminalBody() {
             Start Cashier Session
           </Button>
         </form>
+      </Modal>
+
+      <Modal
+        open={checkoutModalOpen}
+        onClose={() => setCheckoutModalOpen(false)}
+        title={`Collect Split Payment — Total Due ${cartTotals.total}`}
+      >
+        <form className={posStyles.panelCard} onSubmit={handleCompleteCheckout}>
+          {tenders.map((t, idx) => (
+            <div key={idx} className={posStyles.formGrid}>
+              <FormField label={`Tender #${idx + 1} Method`}>
+                <SelectInput
+                  value={t.paymentMethod}
+                  onChange={(e) =>
+                    setTenders((prev) =>
+                      prev.map((row, i) => (i === idx ? { ...row, paymentMethod: e.target.value } : row))
+                    )
+                  }
+                >
+                  <option value="CASH">Cash</option>
+                  <option value="CARD_TERMINAL">Card Terminal (Tokenized)</option>
+                  <option value="MOBILE_WALLET">Mobile Wallet</option>
+                  <option value="GIFT_CARD">Gift Card</option>
+                  <option value="ON_ACCOUNT">Customer Credit (On Account)</option>
+                  <option value="BANK_TRANSFER">Bank Transfer</option>
+                </SelectInput>
+              </FormField>
+              <FormField label="Amount Tendered" required>
+                <TextInput
+                  value={t.tenderedAmount}
+                  onChange={(e) =>
+                    setTenders((prev) =>
+                      prev.map((row, i) => (i === idx ? { ...row, tenderedAmount: e.target.value } : row))
+                    )
+                  }
+                />
+              </FormField>
+            </div>
+          ))}
+          <div className={posStyles.actionRow}>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() =>
+                setTenders((prev) => [...prev, { paymentMethod: 'CARD_TERMINAL', tenderedAmount: '0.00' }])
+              }
+            >
+              + Add Split Tender
+            </Button>
+            {tenders.length > 1 ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="danger"
+                onClick={() => setTenders((prev) => prev.slice(0, -1))}
+              >
+                Remove Last
+              </Button>
+            ) : null}
+          </div>
+          <div>
+            Tendered: <strong>{tenderedTotal.toFixed(2)}</strong> | Estimated Change:{' '}
+            <strong>{Math.max(0, tenderedTotal - Number(cartTotals.total)).toFixed(2)}</strong>
+          </div>
+          <Button type="submit" variant="primary" disabled={submitting}>
+            Post POS Receipt
+          </Button>
+        </form>
+      </Modal>
+
+      <Modal
+        open={receiptModalOpen}
+        onClose={() => setReceiptModalOpen(false)}
+        title={activeReceiptTx ? `Receipt ${activeReceiptTx.transactionNumber}` : 'POS Receipt'}
+      >
+        {activeReceiptTx ? (
+          <div className={posStyles.panelCard}>
+            <div className={posStyles.receiptPaper}>
+              {`${activeReceiptTx.receiptPayload?.headerText || 'UDS7 POS RECEIPT'}\n`}
+              {`Receipt: ${activeReceiptTx.transactionNumber} (${activeReceiptTx.transactionType})\n`}
+              {`Register: ${activeReceiptTx.registerCode || '-'} | Shift: ${activeReceiptTx.sessionNumber || '-'}\n`}
+              {`Status: ${activeReceiptTx.status}\n`}
+              {`----------------------------------------\n`}
+              {(activeReceiptTx.lines || [])
+                .map((l) => `${l.productName || l.productId} x${l.quantity} @ ${l.unitPrice} = ${l.lineTotal}`)
+                .join('\n')}
+              {`\n----------------------------------------\n`}
+              {`Subtotal: ${activeReceiptTx.subtotalAmount}\n`}
+              {`Discount: -${activeReceiptTx.discountAmount}\n`}
+              {`Tax: ${activeReceiptTx.taxAmount}\n`}
+              {`TOTAL: ${activeReceiptTx.totalAmount} ${activeReceiptTx.currencyCode}\n`}
+              {`Paid: ${activeReceiptTx.paidAmount} | Change: ${activeReceiptTx.changeDueAmount}\n`}
+              {activeReceiptTx.receiptPayload?.footerText || ''}
+            </div>
+            <div className={posStyles.actionRow}>
+              <Button variant="secondary" onClick={() => typeof window !== 'undefined' && window.print()}>
+                Print / Save Receipt
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </Modal>
     </ListWorkspaceTemplate>
   );
