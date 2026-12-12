@@ -19,6 +19,14 @@ import posStyles from './pos.module.css';
 
 const { PERMISSIONS } = shared;
 
+function unwrapList(res) {
+  if (Array.isArray(res)) return res;
+  if (Array.isArray(res?.items)) return res.items;
+  if (Array.isArray(res?.data)) return res.data;
+  if (Array.isArray(res?.data?.items)) return res.data.items;
+  return [];
+}
+
 function hwBadgeVariant(status) {
   switch (String(status || '').toUpperCase()) {
     case 'ONLINE':
@@ -112,13 +120,13 @@ export function PosHardwarePanel({
         posHardwareService.listTerminalIntents(tenantContext, { ...regQuery, limit: 25 }),
         posHardwareService.listStoreDayCloses(tenantContext, { limit: 25 })
       ]);
-      setProfiles(pRes?.items || []);
-      setDevices(dRes?.items || []);
-      setDiagnostics(diagRes?.items || []);
-      setPrintJobs(prtRes?.items || []);
-      setDrawerKicks(drwRes?.items || []);
-      setTerminalIntents(trmRes?.items || []);
-      setStoreCloses(eodRes?.items || []);
+      setProfiles(unwrapList(pRes));
+      setDevices(unwrapList(dRes));
+      setDiagnostics(unwrapList(diagRes));
+      setPrintJobs(unwrapList(prtRes));
+      setDrawerKicks(unwrapList(drwRes));
+      setTerminalIntents(unwrapList(trmRes));
+      setStoreCloses(unwrapList(eodRes));
     } catch (err) {
       notify.error(err?.message || 'Failed to load POS hardware diagnostics');
     }
