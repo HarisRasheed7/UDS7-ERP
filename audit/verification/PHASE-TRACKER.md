@@ -331,10 +331,11 @@
 | Phase 24 — Supplier Management (`0018`) | Closed | `ADR-022`, `server/src/modules/suppliers/`, `client/src/app/suppliers/`, `test_phase_24.js` (`21/21`), `supplierGovernance.test.js` (`1/1`), `PHASE-24-VERIFICATION-REPORT.md` |
 | Phase 25 — Sales Order & Fulfillment Management (`0019`) | Closed | `ADR-023`, `server/src/modules/sales/`, `client/src/app/sales/`, `test_phase_25.js` (`21/21`), `salesLifecycle.test.js` (`1/1`), `PHASE-25-VERIFICATION-REPORT.md` |
 | Phase 26 — Point of Sale (POS) Core (`0020`) | Verified | `ADR-024`, `server/src/modules/pos/`, `client/src/app/pos/`, `test_phase_26.js` (`22/22`), `posCore.test.js` (`1/1`), `PHASE-26-VERIFICATION-REPORT.md` |
+| Phase 27 — POS Hardware & Operational Extensions (`0021`) | Verified | `ADR-025`, `server/src/modules/pos/*Hardware*`, `client/src/app/pos/PosHardwarePanel.jsx`, `test_phase_27.js` (`23/23`), `posHardware.test.js` (`1/1`), `POS-HARDWARE-CONFIGURATION.md` |
 
 ---
 
-## 24. What Needs to Be Done Next (Phase 27: POS Hardware and Operational Extensions)
+## 24. What Needs to Be Done Next (Phase 28: Customer Relationship Management — CRM)
 
-1. Proceed directly on `main` to **Phase 27 — POS Hardware and Operational Extensions** (`docs/PHASES.md` Phase 27).
-2. Implement supported receipt printing, barcode scanner, cash drawer kick, payment-terminal simulator/adapter contracts, device diagnostics, fallback handling, and multi-register shift controls.
+1. Proceed directly on `main` to **Phase 28 — Customer Relationship Management (CRM)** (`docs/PHASES.md` Phase 28).
+2. Implement leads, opportunities, activity tracking, customer segmentation, duplicate-identity guards, and sales/quote handoffs.
