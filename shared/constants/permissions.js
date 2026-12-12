@@ -186,7 +186,13 @@ const PERMISSIONS = Object.freeze({
   POS_SALE_TAX_EXEMPT: 'pos.sale.tax_exempt',
   POS_SALE_VOID: 'pos.sale.void',
   POS_SALE_REFUND: 'pos.sale.refund',
-  POS_CASH_MOVEMENT_MANAGE: 'pos.cash_movement.manage'
+  POS_CASH_MOVEMENT_MANAGE: 'pos.cash_movement.manage',
+  POS_HARDWARE_VIEW: 'pos.hardware.view',
+  POS_HARDWARE_MANAGE: 'pos.hardware.manage',
+  POS_HARDWARE_TEST: 'pos.hardware.test',
+  POS_PRINT_EXECUTE: 'pos.print.execute',
+  POS_TERMINAL_PAYMENT_EXECUTE: 'pos.terminal_payment.execute',
+  POS_STORE_OPS_RECONCILE: 'pos.store_ops.reconcile'
 });
 
 const ALL_PERMISSION_CODES = Object.freeze(Object.values(PERMISSIONS));
@@ -361,7 +367,13 @@ const DEFAULT_SYSTEM_ROLES = Object.freeze({
       PERMISSIONS.POS_SALE_TAX_EXEMPT,
       PERMISSIONS.POS_SALE_VOID,
       PERMISSIONS.POS_SALE_REFUND,
-      PERMISSIONS.POS_CASH_MOVEMENT_MANAGE
+      PERMISSIONS.POS_CASH_MOVEMENT_MANAGE,
+      PERMISSIONS.POS_HARDWARE_VIEW,
+      PERMISSIONS.POS_HARDWARE_MANAGE,
+      PERMISSIONS.POS_HARDWARE_TEST,
+      PERMISSIONS.POS_PRINT_EXECUTE,
+      PERMISSIONS.POS_TERMINAL_PAYMENT_EXECUTE,
+      PERMISSIONS.POS_STORE_OPS_RECONCILE
     ])
   }),
   FINANCE_MANAGER: Object.freeze({
@@ -438,7 +450,9 @@ const DEFAULT_SYSTEM_ROLES = Object.freeze({
       PERMISSIONS.POS_SESSION_RECONCILE,
       PERMISSIONS.POS_SALE_VIEW,
       PERMISSIONS.POS_SALE_VOID,
-      PERMISSIONS.POS_SALE_REFUND
+      PERMISSIONS.POS_SALE_REFUND,
+      PERMISSIONS.POS_HARDWARE_VIEW,
+      PERMISSIONS.POS_STORE_OPS_RECONCILE
     ])
   }),
   INVENTORY_OPERATOR: Object.freeze({
@@ -503,7 +517,11 @@ const DEFAULT_SYSTEM_ROLES = Object.freeze({
       PERMISSIONS.POS_SALE_VIEW,
       PERMISSIONS.POS_SALE_CREATE,
       PERMISSIONS.POS_SALE_DISCOUNT,
-      PERMISSIONS.POS_CASH_MOVEMENT_MANAGE
+      PERMISSIONS.POS_CASH_MOVEMENT_MANAGE,
+      PERMISSIONS.POS_HARDWARE_VIEW,
+      PERMISSIONS.POS_HARDWARE_TEST,
+      PERMISSIONS.POS_PRINT_EXECUTE,
+      PERMISSIONS.POS_TERMINAL_PAYMENT_EXECUTE
     ])
   }),
   VIEWER: Object.freeze({
@@ -550,7 +568,8 @@ const DEFAULT_SYSTEM_ROLES = Object.freeze({
       PERMISSIONS.SALES_HANDOFF_VIEW,
       PERMISSIONS.POS_REGISTER_VIEW,
       PERMISSIONS.POS_SESSION_VIEW,
-      PERMISSIONS.POS_SALE_VIEW
+      PERMISSIONS.POS_SALE_VIEW,
+      PERMISSIONS.POS_HARDWARE_VIEW
     ])
   })
 });
@@ -657,6 +676,14 @@ const DEFAULT_SOD_POLICIES = Object.freeze([
     name: 'POS Cashier Cannot Self-Reconcile Own Shift Drawer',
     permissionA: PERMISSIONS.POS_SESSION_CLOSE,
     permissionB: PERMISSIONS.POS_SESSION_RECONCILE,
+    enforceMakerChecker: true,
+    enforcementMode: 'BLOCK'
+  }),
+  Object.freeze({
+    code: 'SOD_POS_STORE_EOD_RECONCILE',
+    name: 'POS Store EOD Submitter Cannot Self-Reconcile Store Day Close',
+    permissionA: PERMISSIONS.POS_SESSION_CLOSE,
+    permissionB: PERMISSIONS.POS_STORE_OPS_RECONCILE,
     enforceMakerChecker: true,
     enforcementMode: 'BLOCK'
   })
