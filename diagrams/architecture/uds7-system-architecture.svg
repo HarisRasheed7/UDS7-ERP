@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 920" width="1400" height="920">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070B14"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10B981"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="920" fill="url(#bgGrad)"/>
+
+  <!-- Header -->
+  <rect x="40" y="30" width="1320" height="84" rx="14" fill="#111827" stroke="#1E293B" stroke-width="1.5"/>
+  <rect x="40" y="30" width="8" height="84" rx="4" fill="url(#accentGrad)"/>
+  <text x="72" y="68" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="26" font-weight="700" fill="#F8FAFC">UDS7 Enterprise ERP — System Architecture</text>
+  <text x="72" y="96" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="14" fill="#94A3B8">Multi-Organization Monorepo: Next.js App Router Client • Fastify Modular API • PostgreSQL with RLS &amp; 20 Domain Migrations</text>
+  <rect x="1150" y="50" width="185" height="40" rx="8" fill="#064E3B" stroke="#10B981"/>
+  <text x="1242" y="75" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#A7F3D0">Phases 0–26 Verified</text>
+
+  <!-- Tier 1: Client Layer -->
+  <rect x="40" y="140" width="1320" height="175" rx="14" fill="#0F172A" stroke="#334155" stroke-width="1.5"/>
+  <text x="64" y="170" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#38BDF8">1. PRESENTATION LAYER — client/ (Next.js App Router • Vanilla CSS Modules)</text>
+
+  <rect x="64" y="188" width="240" height="106" rx="10" fill="#1E293B" stroke="#475569"/>
+  <text x="84" y="216" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#F8FAFC">Shell &amp; Identity UI</text>
+  <text x="84" y="240" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• ShellGate &amp; App Navigation</text>
+  <text x="84" y="260" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• /login, /register, /verify-email</text>
+  <text x="84" y="280" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• /access-control, /organization</text>
+
+  <rect x="326" y="188" width="260" height="106" rx="10" fill="#1E293B" stroke="#475569"/>
+  <text x="346" y="216" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#F8FAFC">Core Platform Views</text>
+  <text x="346" y="240" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• /master-data, /documents</text>
+  <text x="346" y="260" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• /configuration, /customization</text>
+  <text x="346" y="280" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• /workflows, /notifications, /search</text>
+
+  <rect x="608" y="188" width="350" height="106" rx="10" fill="#1E293B" stroke="#10B981"/>
+  <text x="628" y="216" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#6EE7B7">Operations &amp; Commerce Modules</text>
+  <text x="628" y="240" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• /inventory &amp; /warehouses (Stock, Bins, Transfers)</text>
+  <text x="628" y="260" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• /purchasing &amp; /suppliers (POs, Receipts, Vendors)</text>
+  <text x="628" y="280" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• /sales &amp; /pos (Quotes, Fulfillment, POS Terminal)</text>
+
+  <rect x="980" y="188" width="356" height="106" rx="10" fill="#1E293B" stroke="#475569"/>
+  <text x="1000" y="216" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#F8FAFC">Shared Contracts &amp; Design</text>
+  <text x="1000" y="240" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• /design-system &amp; /audit-logs &amp; /jobs</text>
+  <text x="1000" y="260" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• shared/ (Shared JS helpers &amp; constants)</text>
+  <text x="1000" y="280" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• POS Local Offline Queue (Sync on reconnect)</text>
+
+  <!-- Arrows Client -> Server -->
+  <line x1="700" y1="315" x2="700" y2="352" stroke="#38BDF8" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="720" y="340" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#7DD3FC">REST JSON API • Session Cookies + CSRF + X-Organization-Id + Idempotency Keys</text>
+
+  <!-- Tier 2: API & Cross-Cutting -->
+  <rect x="40" y="358" width="1320" height="292" rx="14" fill="#0F172A" stroke="#334155" stroke-width="1.5"/>
+  <text x="64" y="388" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#10B981">2. APPLICATION &amp; SECURITY LAYER — server/src/ (Fastify JavaScript Backend)</text>
+
+  <!-- Cross-cutting strip -->
+  <rect x="64" y="406" width="1272" height="70" rx="10" fill="#111827" stroke="#0EA5E9" stroke-width="1.2"/>
+  <text x="84" y="430" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#7DD3FC">Request Middleware &amp; Platform Guards</text>
+  <text x="84" y="454" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">api/ (Routing)  →  auth/ (JWT/Sessions)  →  tenancy/ (Org Context &amp; Isolation)  →  authorization/ (RBAC Matrix)  →  audit/ &amp; observability/ (Structured Logs &amp; Audit Events)</text>
+
+  <!-- 15 Domain Modules Grid -->
+  <text x="64" y="502" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#A7F3D0">Domain Modules — server/src/modules/ (15 Active Business &amp; Platform Modules)</text>
+
+  <rect x="64" y="514" width="242" height="114" rx="8" fill="#1E293B" stroke="#334155"/>
+  <text x="80" y="538" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">Org &amp; Master Data</text>
+  <text x="80" y="560" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• organizations</text>
+  <text x="80" y="580" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• master-data</text>
+  <text x="80" y="600" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• documents</text>
+  <text x="80" y="618" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#64748B">Migrations 0004, 0007, 0008</text>
+
+  <rect x="322" y="514" width="242" height="114" rx="8" fill="#1E293B" stroke="#334155"/>
+  <text x="338" y="538" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">Platform Engine</text>
+  <text x="338" y="560" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• configuration</text>
+  <text x="338" y="580" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• customization</text>
+  <text x="338" y="600" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• workflow • search</text>
+  <text x="338" y="618" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#64748B">Migrations 0009–0011, 0014</text>
+
+  <rect x="580" y="514" width="242" height="114" rx="8" fill="#1E293B" stroke="#334155"/>
+  <text x="596" y="538" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">Messaging &amp; Async</text>
+  <text x="596" y="560" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• notifications</text>
+  <text x="596" y="580" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• jobs (Background Queue)</text>
+  <text x="596" y="600" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• config/ &amp; utils/</text>
+  <text x="596" y="618" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#64748B">Migrations 0012, 0013</text>
+
+  <rect x="838" y="514" width="242" height="114" rx="8" fill="#1E293B" stroke="#10B981"/>
+  <text x="854" y="538" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#6EE7B7">Supply &amp; Inventory</text>
+  <text x="854" y="560" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• inventory (Tx Ledger)</text>
+  <text x="854" y="580" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• warehouse (Bins/Zones)</text>
+  <text x="854" y="600" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• purchasing • suppliers</text>
+  <text x="854" y="618" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#64748B">Migrations 0015–0018</text>
+
+  <rect x="1096" y="514" width="240" height="114" rx="8" fill="#1E293B" stroke="#10B981"/>
+  <text x="1112" y="538" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#6EE7B7">Sales &amp; POS</text>
+  <text x="1112" y="560" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• sales (Quotes, SO, Ship)</text>
+  <text x="1112" y="580" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• pos (Registers, Shifts)</text>
+  <text x="1112" y="600" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Phase 27+ Hardware Ready</text>
+  <text x="1112" y="618" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#64748B">Migrations 0019, 0020</text>
+
+  <!-- Arrows Server -> DB -->
+  <line x1="700" y1="650" x2="700" y2="690" stroke="#10B981" stroke-width="2.5" marker-end="url(#arrowGreen)"/>
+  <text x="720" y="676" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#6EE7B7">Parameterized SQL Pool • Transaction Wrapper • SET LOCAL app.current_org_id (RLS)</text>
+
+  <!-- Tier 3: Data & Quality Gates -->
+  <rect x="40" y="696" width="880" height="190" rx="14" fill="#0F172A" stroke="#334155" stroke-width="1.5"/>
+  <text x="64" y="726" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#F59E0B">3. PERSISTENCE LAYER — PostgreSQL + database/migrations/ (0001 → 0020)</text>
+
+  <rect x="64" y="744" width="264" height="122" rx="8" fill="#1E293B" stroke="#475569"/>
+  <text x="80" y="768" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FDE68A">Core &amp; Security (0001–0006)</text>
+  <text x="80" y="790" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">Extensions, Tenants, Users,</text>
+  <text x="80" y="810" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">Sessions, Org Hierarchy,</text>
+  <text x="80" y="830" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">RBAC Roles/Permissions, Audit</text>
+  <text x="80" y="852" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#94A3B8">Row-Level Security Enabled</text>
+
+  <rect x="344" y="744" width="264" height="122" rx="8" fill="#1E293B" stroke="#475569"/>
+  <text x="360" y="768" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FDE68A">Platform Foundations (0007–0014)</text>
+  <text x="360" y="790" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">Master Data, Attachments,</text>
+  <text x="360" y="810" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">Feature Flags, Custom Fields,</text>
+  <text x="360" y="830" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">Approvals, Notifications, Jobs,</text>
+  <text x="360" y="852" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#94A3B8">Universal Search Indexes</text>
+
+  <rect x="624" y="744" width="272" height="122" rx="8" fill="#1E293B" stroke="#10B981"/>
+  <text x="640" y="768" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#6EE7B7">Business Core (0015–0020)</text>
+  <text x="640" y="790" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">Inventory Ledger, Warehouses,</text>
+  <text x="640" y="810" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">Purchase Orders, Suppliers,</text>
+  <text x="640" y="830" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">Sales Orders, POS Terminals,</text>
+  <text x="640" y="852" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#94A3B8">Up &amp; Down Rollback Scripts</text>
+
+  <!-- Quality Gates Box -->
+  <rect x="940" y="696" width="420" height="190" rx="14" fill="#0F172A" stroke="#334155" stroke-width="1.5"/>
+  <text x="964" y="726" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#C084FC">QUALITY &amp; POLICY GATES</text>
+  <text x="964" y="756" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">• Policy Check: JS-only (no TS), No Tailwind, Secret Hygiene</text>
+  <text x="964" y="782" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">• ESLint + Prettier Formatting Verification</text>
+  <text x="964" y="808" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">• Vitest Unit Suites + Phase 0–26 PostgreSQL Tests</text>
+  <text x="964" y="834" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">• Next.js Production Build Verification</text>
+  <text x="964" y="860" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#A7F3D0">• GitHub Actions CI + Dependency Audit</text>
+</svg>
