@@ -166,7 +166,7 @@ export const ROUTE_CATALOG = Object.freeze([
     title: 'Point of Sale (POS) Terminal',
     section: 'Operations',
     description:
-      'Cashier shifts, barcode lookup, touch checkout, split payments, hold/recall bills, offline queueing, voids, and refunds.',
+      'Cashier shifts, barcode lookup, touch checkout, split payments, peripherals/print fallback, terminal bridge, offline queueing, and multi-register store EOD reconciliation.',
     requiresAuth: true,
     requiresOrg: true,
     anyPermissions: ['pos.sale.view', 'pos.register.view', 'pos.session.view']
