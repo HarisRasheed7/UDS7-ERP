@@ -508,13 +508,14 @@ async function findSessionsForStoreDay(client, organizationId, filters = {}) {
 async function listPaymentsForSessions(client, organizationId, sessionIds) {
   if (!sessionIds || sessionIds.length === 0) return [];
   const { rows } = await client.query(
-    `SELECT p.payment_method, p.net_settled_amount
+    `SELECT p.payment_method, p.amount AS net_settled_amount
      FROM pos_payments p
      INNER JOIN pos_transactions t
        ON t.organization_id = p.organization_id AND t.id = p.transaction_id
      WHERE p.organization_id = $1
        AND t.session_id = ANY($2::uuid[])
-       AND t.status != 'VOIDED'`,
+       AND t.status != 'VOIDED'
+       AND p.status = 'CAPTURED'`,
     [organizationId, sessionIds]
   );
   return rows;

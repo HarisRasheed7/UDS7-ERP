@@ -402,7 +402,8 @@ function computeStoreDayCloseSummary({
   for (const p of payments) {
     const method = p.payment_method || 'OTHER';
     const current = toDecimal(tenderBreakdown[method] || 0);
-    tenderBreakdown[method] = formatMoney(current.plus(toDecimal(p.net_settled_amount || 0)));
+    const settled = p.net_settled_amount ?? p.amount ?? 0;
+    tenderBreakdown[method] = formatMoney(current.plus(toDecimal(settled)));
   }
 
   return {
