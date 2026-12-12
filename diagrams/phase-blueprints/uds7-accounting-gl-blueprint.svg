@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 840" width="1400" height="840">
+  <defs>
+    <marker id="glArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10B981"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="840" fill="#080D18"/>
+
+  <!-- Header -->
+  <rect x="40" y="28" width="1320" height="74" rx="12" fill="#111827" stroke="#1E293B"/>
+  <rect x="40" y="28" width="8" height="74" rx="4" fill="#F59E0B"/>
+  <text x="68" y="62" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#F8FAFC">Phases 29–35 Blueprint — Automated Double-Entry Accounting &amp; Tax Engine</text>
+  <text x="68" y="86" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#94A3B8">Balanced GL Posting Rules (DR = CR) • Immutable Posted Journals • AR/AP Subledger Reconciliation • Versioned Tax</text>
+
+  <!-- Operational Triggers Column -->
+  <text x="64" y="138" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#7DD3FC">SOURCE OPERATIONAL EVENTS</text>
+
+  <rect x="50" y="156" width="320" height="125" rx="10" fill="#0F172A" stroke="#F59E0B"/>
+  <text x="70" y="184" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#FDE68A">A. Purchasing &amp; Supplier Bill</text>
+  <text x="70" y="210" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Goods Receipt (Inventory +)</text>
+  <text x="70" y="232" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Approved Vendor Bill (AP)</text>
+  <text x="70" y="254" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Supplier Payment Settlement</text>
+
+  <rect x="50" y="306" width="320" height="125" rx="10" fill="#0F172A" stroke="#38BDF8"/>
+  <text x="70" y="334" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#E0F2FE">B. Sales Shipment &amp; Customer AR</text>
+  <text x="70" y="360" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Sales Fulfillment (COGS / Inv)</text>
+  <text x="70" y="382" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Customer Invoice (Revenue + Tax)</text>
+  <text x="70" y="404" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Customer Receipt / Credit Note</text>
+
+  <rect x="50" y="456" width="320" height="125" rx="10" fill="#0F172A" stroke="#14B8A6"/>
+  <text x="70" y="484" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#CCFBF1">C. POS Checkout &amp; Shift Close</text>
+  <text x="70" y="510" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Cash / Card Tender Clearing</text>
+  <text x="70" y="532" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Retail Revenue &amp; Sales Tax</text>
+  <text x="70" y="554" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• POS Return / Cash Variance</text>
+
+  <rect x="50" y="606" width="320" height="125" rx="10" fill="#0F172A" stroke="#C084FC"/>
+  <text x="70" y="634" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#E9D5FF">D. Expenses, Banking &amp; Tax</text>
+  <text x="70" y="660" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Approved Expense Claims</text>
+  <text x="70" y="682" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Bank Reconciliation Transfers</text>
+  <text x="70" y="704" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Effective-Dated Tax Rules (Ph 35)</text>
+
+  <!-- Arrows into Posting Engine -->
+  <line x1="370" y1="218" x2="455" y2="330" stroke="#10B981" stroke-width="2" marker-end="url(#glArrow)"/>
+  <line x1="370" y1="368" x2="455" y2="385" stroke="#10B981" stroke-width="2" marker-end="url(#glArrow)"/>
+  <line x1="370" y1="518" x2="455" y2="445" stroke="#10B981" stroke-width="2" marker-end="url(#glArrow)"/>
+  <line x1="370" y1="668" x2="455" y2="510" stroke="#10B981" stroke-width="2" marker-end="url(#glArrow)"/>
+
+  <!-- Middle: Posting Rules Engine -->
+  <rect x="460" y="156" width="440" height="575" rx="14" fill="#0F172A" stroke="#10B981" stroke-width="1.8"/>
+  <text x="680" y="190" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#6EE7B7">DOUBLE-ENTRY POSTING ENGINE (Phase 29)</text>
+
+  <rect x="485" y="214" width="390" height="106" rx="8" fill="#1E293B" stroke="#334155"/>
+  <text x="505" y="240" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FDE68A">1. GRN / Vendor Bill Posting Rule</text>
+  <text x="505" y="264" font-family="Consolas, monospace" font-size="12" fill="#A7F3D0">DR  1200 Inventory Asset / Expense</text>
+  <text x="505" y="284" font-family="Consolas, monospace" font-size="12" fill="#A7F3D0">DR  1410 Input Tax Recoverable</text>
+  <text x="505" y="304" font-family="Consolas, monospace" font-size="12" fill="#FCA5A5">CR  2000 Accounts Payable Control</text>
+
+  <rect x="485" y="336" width="390" height="118" rx="8" fill="#1E293B" stroke="#334155"/>
+  <text x="505" y="362" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#7DD3FC">2. Sales Invoice / POS Checkout Rule</text>
+  <text x="505" y="386" font-family="Consolas, monospace" font-size="12" fill="#A7F3D0">DR  1100 Accounts Receivable / Cash</text>
+  <text x="505" y="406" font-family="Consolas, monospace" font-size="12" fill="#FCA5A5">CR  4000 Sales Revenue</text>
+  <text x="505" y="426" font-family="Consolas, monospace" font-size="12" fill="#FCA5A5">CR  2200 Sales Tax Payable</text>
+  <text x="505" y="446" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1">DR  5000 COGS   /   CR 1200 Inventory</text>
+
+  <rect x="485" y="470" width="390" height="110" rx="8" fill="#1E293B" stroke="#334155"/>
+  <text x="505" y="496" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#F9A8D4">3. Integrity &amp; Immutability Checks</text>
+  <text x="505" y="520" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">• Exact Sum(Debits) == Sum(Credits)</text>
+  <text x="505" y="542" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">• Open Fiscal Period Lock Enforcement</text>
+  <text x="505" y="564" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">• Posted entries NEVER edited (Reversal only)</text>
+
+  <rect x="485" y="596" width="390" height="112" rx="8" fill="#1E293B" stroke="#C084FC"/>
+  <text x="505" y="622" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#E9D5FF">4. Budget Guardrails (Phase 34)</text>
+  <text x="505" y="646" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Compare Dept / Project / Cost Center</text>
+  <text x="505" y="668" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Configurable Warn or Block threshold</text>
+  <text x="505" y="690" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Uses authoritative posted balances only</text>
+
+  <!-- Right: Ledgers & Statements -->
+  <line x1="900" y1="440" x2="960" y2="440" stroke="#10B981" stroke-width="2.5" marker-end="url(#glArrow)"/>
+
+  <rect x="965" y="156" width="395" height="575" rx="14" fill="#111827" stroke="#38BDF8" stroke-width="1.5"/>
+  <text x="1162" y="190" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#7DD3FC">GENERAL LEDGER &amp; RECONCILIATION</text>
+
+  <rect x="990" y="216" width="345" height="115" rx="8" fill="#1E293B" stroke="#475569"/>
+  <text x="1010" y="244" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#F8FAFC">General Ledger (GL)</text>
+  <text x="1010" y="268" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Chart of Accounts &amp; Trial Balance</text>
+  <text x="1010" y="290" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Multi-currency &amp; rounding rules</text>
+  <text x="1010" y="312" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Audit evidence per journal line</text>
+
+  <rect x="990" y="350" width="345" height="115" rx="8" fill="#1E293B" stroke="#475569"/>
+  <text x="1010" y="378" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#F8FAFC">AR &amp; AP Subledgers (Ph 30–31)</text>
+  <text x="1010" y="402" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Customer aging &amp; partial receipts</text>
+  <text x="1010" y="424" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Supplier aging &amp; payment batching</text>
+  <text x="1010" y="446" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#6EE7B7">• Subledger totals == GL Control Acct</text>
+
+  <rect x="990" y="484" width="345" height="115" rx="8" fill="#1E293B" stroke="#475569"/>
+  <text x="1010" y="512" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#F8FAFC">Cash &amp; Bank (Phase 32)</text>
+  <text x="1010" y="536" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Bank statement matching</text>
+  <text x="1010" y="558" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• POS cash-drop &amp; float reconciliation</text>
+  <text x="1010" y="580" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Idempotent payment gateway hooks</text>
+
+  <rect x="990" y="618" width="345" height="92" rx="8" fill="#064E3B" stroke="#10B981"/>
+  <text x="1010" y="646" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#ECFDF5">Financial Statements &amp; Close</text>
+  <text x="1010" y="670" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#D1FAE5">• P&amp;L, Balance Sheet, Cash Flow</text>
+  <text x="1010" y="692" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#D1FAE5">• Tax Return Audit Snapshots</text>
+
+  <!-- Footer Note -->
+  <text x="40" y="786" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#94A3B8">Reference Specification: docs/PHASES.md (Phases 29–35). Designed so subledgers reconcile automatically to GL control accounts.</text>
+</svg>

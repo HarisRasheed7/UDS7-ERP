@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 840" width="1400" height="840">
+  <defs>
+    <marker id="posArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10B981"/>
+    </marker>
+    <marker id="warnArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#F59E0B"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="840" fill="#080D18"/>
+
+  <!-- Header -->
+  <rect x="40" y="28" width="1320" height="74" rx="12" fill="#111827" stroke="#1E293B"/>
+  <rect x="40" y="28" width="8" height="74" rx="4" fill="#14B8A6"/>
+  <text x="68" y="62" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#F8FAFC">Phase 26 &amp; 27 Blueprint — POS Offline Sync &amp; Hardware Fallback Flow</text>
+  <text x="68" y="86" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#94A3B8">Resilient Checkout Architecture: Local Offline Queue + Idempotent Server Sync + Printer / Drawer / Scanner / Scale Contracts</text>
+
+  <!-- Section 1: POS Offline Sync -->
+  <rect x="40" y="130" width="1320" height="310" rx="14" fill="#0F172A" stroke="#14B8A6" stroke-width="1.5"/>
+  <text x="64" y="162" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#5EEAD4">1. PHASE 26 POS OFFLINE QUEUE &amp; IDEMPOTENT RECONCILIATION</text>
+
+  <rect x="64" y="190" width="210" height="110" rx="10" fill="#1E293B" stroke="#14B8A6"/>
+  <text x="169" y="220" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#F8FAFC">Cashier Checkout</text>
+  <text x="169" y="244" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">Generate UUID</text>
+  <text x="169" y="264" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">idempotency_key</text>
+  <text x="169" y="284" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#5EEAD4">Online Check?</text>
+
+  <!-- Online Path -->
+  <line x1="274" y1="220" x2="360" y2="220" stroke="#10B981" stroke-width="2.5" marker-end="url(#posArrow)"/>
+  <text x="317" y="210" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#6EE7B7">ONLINE</text>
+
+  <rect x="364" y="176" width="260" height="88" rx="10" fill="#064E3B" stroke="#10B981"/>
+  <text x="494" y="206" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#ECFDF5">Immediate Server Post</text>
+  <text x="494" y="230" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#D1FAE5">Commit POS order, tender,</text>
+  <text x="494" y="248" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#D1FAE5">&amp; deduct warehouse stock</text>
+
+  <!-- Offline Path -->
+  <line x1="274" y1="275" x2="360" y2="335" stroke="#F59E0B" stroke-width="2.5" marker-end="url(#warnArrow)"/>
+  <text x="300" y="325" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#FDE68A">OFFLINE</text>
+
+  <rect x="364" y="294" width="260" height="114" rx="10" fill="#451A03" stroke="#F59E0B"/>
+  <text x="494" y="324" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#FEF3C7">Local Encrypted Queue</text>
+  <text x="494" y="348" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#FDE68A">Save order + idempotency key</text>
+  <text x="494" y="368" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#FDE68A">Print provisional 80mm slip</text>
+  <text x="494" y="390" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#FBBF24">Status: PENDING_SYNC</text>
+
+  <!-- Reconnect Sync -->
+  <line x1="624" y1="350" x2="700" y2="310" stroke="#F59E0B" stroke-width="2.5" marker-end="url(#warnArrow)"/>
+  <line x1="624" y1="220" x2="700" y2="255" stroke="#10B981" stroke-width="2.5" marker-end="url(#posArrow)"/>
+
+  <rect x="704" y="198" width="300" height="165" rx="10" fill="#1E293B" stroke="#38BDF8"/>
+  <text x="854" y="228" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#E0F2FE">Server Idempotency Check</text>
+  <text x="724" y="256" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">1. Check key in offline_sync_keys</text>
+  <text x="724" y="280" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">2. Duplicate retry? Return original</text>
+  <text x="724" y="304" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">3. New key? Commit order + stock (-)</text>
+  <text x="724" y="328" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#A7F3D0">4. Conflict (short stock)? Flag manager</text>
+
+  <line x1="1004" y1="280" x2="1062" y2="280" stroke="#10B981" stroke-width="2.5" marker-end="url(#posArrow)"/>
+
+  <rect x="1066" y="198" width="268" height="165" rx="10" fill="#1E293B" stroke="#10B981"/>
+  <text x="1200" y="228" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#A7F3D0">Shift Z-Report Ready</text>
+  <text x="1086" y="256" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• All synced receipts tallied</text>
+  <text x="1086" y="280" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Cash drawer expected balance</text>
+  <text x="1086" y="304" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Zero double stock deduction</text>
+  <text x="1086" y="328" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#6EE7B7">• Audit trail linked to terminal</text>
+
+  <!-- Section 2: Phase 27 Hardware Adapters -->
+  <rect x="40" y="470" width="1320" height="335" rx="14" fill="#0F172A" stroke="#334155" stroke-width="1.5"/>
+  <text x="64" y="502" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#38BDF8">2. PHASE 27 HARDWARE ADAPTERS &amp; DEGRADED-MODE FALLBACK STATES</text>
+
+  <rect x="64" y="528" width="295" height="248" rx="10" fill="#1E293B" stroke="#38BDF8"/>
+  <text x="84" y="558" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#E0F2FE">Thermal Receipt Printer</text>
+  <text x="84" y="584" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• ESC/POS / Network / USB</text>
+  <text x="84" y="606" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Spooler queue + retry (3x)</text>
+  <text x="84" y="638" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#FDE68A">Failure Fallback:</text>
+  <text x="84" y="660" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">Paper-out / offline opens</text>
+  <text x="84" y="680" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">browser PDF print dialog or</text>
+  <text x="84" y="700" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">sends e-receipt via email.</text>
+  <text x="84" y="748" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#7DD3FC">Sale never lost if printer jams</text>
+
+  <rect x="389" y="528" width="295" height="248" rx="10" fill="#1E293B" stroke="#10B981"/>
+  <text x="409" y="558" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#A7F3D0">Cash Drawer Kick</text>
+  <text x="409" y="584" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• RJ11 pulse via ESC/POS</text>
+  <text x="409" y="606" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Triggers on CASH tender only</text>
+  <text x="409" y="638" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#FDE68A">Failure / Audit Rule:</text>
+  <text x="409" y="660" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">Manual "No Sale" drawer open</text>
+  <text x="409" y="680" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">requires supervisor PIN +</text>
+  <text x="409" y="700" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">reason logged to shift events.</text>
+  <text x="409" y="748" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6EE7B7">Enforces cash-drawer auditability</text>
+
+  <rect x="714" y="528" width="295" height="248" rx="10" fill="#1E293B" stroke="#F59E0B"/>
+  <text x="734" y="558" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#FDE68A">Barcode &amp; QR Scanner</text>
+  <text x="734" y="584" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• USB HID keyboard wedge</text>
+  <text x="734" y="606" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• GS1 / EAN-13 / SKU lookup</text>
+  <text x="734" y="638" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#FDE68A">Failure Fallback:</text>
+  <text x="734" y="660" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">Camera scan fallback or rapid</text>
+  <text x="734" y="680" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">keyboard SKU search + visual</text>
+  <text x="734" y="700" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">unknown-barcode prompt.</text>
+  <text x="734" y="748" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#FBBF24">Supports rapid batch item scans</text>
+
+  <rect x="1039" y="528" width="295" height="248" rx="10" fill="#1E293B" stroke="#C084FC"/>
+  <text x="1059" y="558" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#E9D5FF">Scale &amp; Pole Display</text>
+  <text x="1059" y="584" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Serial / WebUSB bridge</text>
+  <text x="1059" y="606" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">• Stable-weight verification</text>
+  <text x="1059" y="638" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#FDE68A">Failure Fallback:</text>
+  <text x="1059" y="660" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">Permitted supervisor manual</text>
+  <text x="1059" y="680" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">weight entry tagged in order</text>
+  <text x="1059" y="700" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">line audit metadata.</text>
+  <text x="1059" y="748" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#D8B4FE">Tested via simulator contracts</text>
+</svg>
