@@ -25,6 +25,7 @@ const {
 } = require('../../../middleware');
 const { ServiceUnavailableError } = require('../../../utils/errors');
 const posService = require('../application/pos.service');
+const { registerPosHardwareRoutes } = require('./posHardware.routes');
 
 function requestMeta(request) {
   return {
@@ -483,6 +484,8 @@ async function registerPosRoutes(fastify, options = {}) {
       return sendPaginated(reply, request, toPageArgs(result));
     }
   );
+
+  await registerPosHardwareRoutes(fastify, options);
 }
 
 module.exports = { registerPosRoutes };
