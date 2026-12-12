@@ -111,6 +111,17 @@ assert(
   'Printer PAPER_OUT failure routes cleanly to BROWSER_PRINT fallback without losing sale'
 );
 
+const { buildOpenApiSpec } = require(
+  path.join(repoRoot, 'server/src/api/documentation/openapi')
+);
+const spec = buildOpenApiSpec();
+assert(
+  Boolean(spec.paths['/pos/hardware/devices']) &&
+    Boolean(spec.paths['/pos/hardware/print-jobs']) &&
+    Boolean(spec.paths['/pos/store-closes']),
+  'OpenAPI specification documents Phase 27 hardware, print spooler, and store EOD endpoints cleanly'
+);
+
 const policyCheck = verifyPolicy(repoRoot);
 assert(policyCheck.passed, 'Static policy check (JS-only, No-Tailwind, secrets) passes');
 
