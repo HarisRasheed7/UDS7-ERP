@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 960" width="1440" height="960">
+  <defs>
+    <marker id="erdArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="erdGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10B981"/>
+    </marker>
+  </defs>
+
+  <rect width="1440" height="960" fill="#090E1A"/>
+
+  <!-- Header -->
+  <rect x="40" y="28" width="1360" height="76" rx="12" fill="#111827" stroke="#1E293B"/>
+  <rect x="40" y="28" width="8" height="76" rx="4" fill="#38BDF8"/>
+  <text x="68" y="64" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#F8FAFC">UDS7 Enterprise — Master Domain Entity-Relationship Map</text>
+  <text x="68" y="88" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#94A3B8">Covers SQL Migrations 0001 → 0020 (Organization Tenancy, Identity, Platform Services, Supply Chain, Sales &amp; POS)</text>
+
+  <!-- 1. Tenancy & Identity -->
+  <rect x="40" y="130" width="420" height="230" rx="12" fill="#0F172A" stroke="#38BDF8" stroke-width="1.5"/>
+  <rect x="40" y="130" width="420" height="36" rx="12" fill="#0C4A6E"/>
+  <text x="58" y="153" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#E0F2FE">A. Tenant, Auth &amp; RBAC (0002–0006)</text>
+  <text x="58" y="190" font-family="Consolas, monospace" font-size="12" fill="#F8FAFC">organizations (id PK, code, status)</text>
+  <text x="58" y="212" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── organization_units / branches</text>
+  <text x="58" y="234" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── users &amp; user_sessions</text>
+  <text x="58" y="256" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── roles &amp; permissions (role_permissions)</text>
+  <text x="58" y="278" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── user_organization_roles</text>
+  <text x="58" y="300" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> └── audit_logs (immutable event trail)</text>
+  <text x="58" y="338" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#7DD3FC">All downstream tables carry organization_id + RLS policy</text>
+
+  <!-- 2. Master Data & Platform -->
+  <rect x="510" y="130" width="420" height="230" rx="12" fill="#0F172A" stroke="#818CF8" stroke-width="1.5"/>
+  <rect x="510" y="130" width="420" height="36" rx="12" fill="#312E81"/>
+  <text x="528" y="153" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#E0E7FF">B. Master Data &amp; Platform (0007–0014)</text>
+  <text x="528" y="190" font-family="Consolas, monospace" font-size="12" fill="#F8FAFC">items / products (id PK, org_id FK, sku)</text>
+  <text x="528" y="212" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── categories, units_of_measure, currencies</text>
+  <text x="528" y="234" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── customers (shared party identity)</text>
+  <text x="528" y="256" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── documents &amp; attachments (entity_ref)</text>
+  <text x="528" y="278" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── module_configs &amp; custom_fields</text>
+  <text x="528" y="300" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> └── approval_workflows, notifications, jobs</text>
+  <text x="528" y="338" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#A5B4FC">Shared across Inventory, Purchasing, Sales, POS</text>
+
+  <!-- 3. Inventory & Warehouse -->
+  <rect x="980" y="130" width="420" height="230" rx="12" fill="#0F172A" stroke="#10B981" stroke-width="1.5"/>
+  <rect x="980" y="130" width="420" height="36" rx="12" fill="#064E3B"/>
+  <text x="998" y="153" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#D1FAE5">C. Inventory &amp; Warehouse (0015–0016)</text>
+  <text x="998" y="190" font-family="Consolas, monospace" font-size="12" fill="#F8FAFC">warehouses (id PK, org_id FK, code)</text>
+  <text x="998" y="212" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── warehouse_zones &amp; storage_bins</text>
+  <text x="998" y="234" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── stock_balances (item_id, warehouse_id, bin)</text>
+  <text x="998" y="256" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── inventory_transactions (append ledger)</text>
+  <text x="998" y="278" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── stock_reservations (SO/POS holds)</text>
+  <text x="998" y="300" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> └── warehouse_transfers &amp; cycle_counts</text>
+  <text x="998" y="338" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6EE7B7">Single source of truth for on-hand &amp; available qty</text>
+
+  <!-- 4. Suppliers & Purchasing -->
+  <rect x="40" y="425" width="420" height="240" rx="12" fill="#0F172A" stroke="#F59E0B" stroke-width="1.5"/>
+  <rect x="40" y="425" width="420" height="36" rx="12" fill="#78350F"/>
+  <text x="58" y="448" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#FEF3C7">D. Purchasing &amp; Suppliers (0017–0018)</text>
+  <text x="58" y="486" font-family="Consolas, monospace" font-size="12" fill="#F8FAFC">suppliers (id PK, org_id FK, vendor_code)</text>
+  <text x="58" y="508" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── supplier_contacts &amp; supplier_items</text>
+  <text x="58" y="530" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── purchase_requisitions &amp; lines</text>
+  <text x="58" y="552" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── purchase_orders (supplier_id FK, status)</text>
+  <text x="58" y="574" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── purchase_order_lines (item_id FK)</text>
+  <text x="58" y="596" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> └── goods_receipts &amp; lines → Inventory +</text>
+  <text x="58" y="642" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#FDE68A">Goods Receipt triggers inbound stock ledger posting</text>
+
+  <!-- 5. Sales & Fulfillment -->
+  <rect x="510" y="425" width="420" height="240" rx="12" fill="#0F172A" stroke="#EC4899" stroke-width="1.5"/>
+  <rect x="510" y="425" width="420" height="36" rx="12" fill="#831843"/>
+  <text x="528" y="448" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#FCE7F3">E. Sales Order &amp; Fulfillment (0019)</text>
+  <text x="528" y="486" font-family="Consolas, monospace" font-size="12" fill="#F8FAFC">sales_quotes → sales_orders (customer_id FK)</text>
+  <text x="528" y="508" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── sales_order_lines (item_id FK, qty)</text>
+  <text x="528" y="530" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── stock_reservations (allocates bin qty)</text>
+  <text x="528" y="552" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── shipments / deliveries &amp; packages</text>
+  <text x="528" y="574" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── shipment_lines → Inventory -</text>
+  <text x="528" y="596" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> └── sales_returns (RMA &amp; restock)</text>
+  <text x="528" y="642" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#F9A8D4">Supports partial shipments &amp; reserved inventory</text>
+
+  <!-- 6. POS Core -->
+  <rect x="980" y="425" width="420" height="240" rx="12" fill="#0F172A" stroke="#14B8A6" stroke-width="1.5"/>
+  <rect x="980" y="425" width="420" height="36" rx="12" fill="#134E4A"/>
+  <text x="998" y="448" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#CCFBF1">F. Point of Sale Core (0020)</text>
+  <text x="998" y="486" font-family="Consolas, monospace" font-size="12" fill="#F8FAFC">pos_terminals (warehouse_id FK, code)</text>
+  <text x="998" y="508" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── pos_shifts (terminal_id, cashier_id)</text>
+  <text x="998" y="530" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── pos_cash_movements (drop / payout)</text>
+  <text x="998" y="552" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── pos_orders &amp; pos_order_lines</text>
+  <text x="998" y="574" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> ├── pos_payments (cash, card, split)</text>
+  <text x="998" y="596" font-family="Consolas, monospace" font-size="12" fill="#CBD5E1"> └── pos_returns &amp; offline_sync_keys</text>
+  <text x="998" y="642" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#5EEAD4">Idempotent checkout deducts stock immediately</text>
+
+  <!-- Connectors -->
+  <line x1="460" y1="245" x2="508" y2="245" stroke="#38BDF8" stroke-width="2" marker-end="url(#erdArrow)"/>
+  <line x1="930" y1="245" x2="978" y2="245" stroke="#38BDF8" stroke-width="2" marker-end="url(#erdArrow)"/>
+  <line x1="250" y1="360" x2="250" y2="422" stroke="#38BDF8" stroke-width="2" marker-end="url(#erdArrow)"/>
+  <line x1="720" y1="360" x2="720" y2="422" stroke="#38BDF8" stroke-width="2" marker-end="url(#erdArrow)"/>
+  <line x1="1190" y1="360" x2="1190" y2="422" stroke="#10B981" stroke-width="2" marker-end="url(#erdGreen)"/>
+
+  <!-- Future Phase 28-35 Strip -->
+  <rect x="40" y="725" width="1360" height="195" rx="12" fill="#111827" stroke="#475569" stroke-dasharray="7 5" stroke-width="1.8"/>
+  <text x="64" y="758" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#CBD5E1">PLANNED NEXT MODULES (Phases 27–35 Roadmap Integration Hooks)</text>
+
+  <rect x="64" y="778" width="305" height="118" rx="8" fill="#1E293B" stroke="#334155"/>
+  <text x="80" y="802" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#5EEAD4">Phase 27: POS Hardware</text>
+  <text x="80" y="826" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">Hardware profiles, ESC/POS printer,</text>
+  <text x="80" y="846" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">cash drawer, barcode &amp; scale adapters.</text>
+  <text x="80" y="874" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#94A3B8">Hooks into pos_terminals</text>
+
+  <rect x="394" y="778" width="305" height="118" rx="8" fill="#1E293B" stroke="#334155"/>
+  <text x="410" y="802" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#F9A8D4">Phase 28: CRM Pipeline</text>
+  <text x="410" y="826" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">Leads, opportunities, activity log,</text>
+  <text x="410" y="846" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">handoff to quotes without dupes.</text>
+  <text x="410" y="874" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#94A3B8">Hooks into customers &amp; sales_quotes</text>
+
+  <rect x="724" y="778" width="320" height="118" rx="8" fill="#1E293B" stroke="#334155"/>
+  <text x="740" y="802" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FDE68A">Phases 29–32: GL, AR, AP &amp; Banking</text>
+  <text x="740" y="826" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">Chart of Accounts, Fiscal Periods,</text>
+  <text x="740" y="846" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">Double-Entry Journals, AR/AP Subledgers.</text>
+  <text x="740" y="874" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#94A3B8">Consumes PO, Receipt, Sales &amp; POS events</text>
+
+  <rect x="1068" y="778" width="308" height="118" rx="8" fill="#1E293B" stroke="#334155"/>
+  <text x="1084" y="802" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#C4B5FD">Phases 33–35: Expense, Budget &amp; Tax</text>
+  <text x="1084" y="826" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">Expense claims, budget thresholds,</text>
+  <text x="1084" y="846" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#CBD5E1">effective-dated deterministic tax rules.</text>
+  <text x="1084" y="874" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#94A3B8">Preserves posted tax snapshots</text>
+</svg>
