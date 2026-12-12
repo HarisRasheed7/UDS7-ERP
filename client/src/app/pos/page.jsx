@@ -25,6 +25,7 @@ import { useNotifications } from '../../hooks/useNotifications';
 import { useOrganization } from '../../hooks/useOrganization';
 import { ListWorkspaceTemplate } from '../../layouts';
 import { masterDataService, posService, warehouseService } from '../../services';
+import { PosHardwarePanel } from './PosHardwarePanel';
 import posStyles from './pos.module.css';
 
 const { PERMISSIONS } = shared;
@@ -791,7 +792,9 @@ function PosTerminalBody() {
           { id: 'receipts', label: `Receipts (${transactions.length})` },
           { id: 'held', label: `Held Bills (${carts.length})` },
           { id: 'sessions', label: `Shifts & Drawer (${sessions.length})` },
-          { id: 'handoffs', label: `Journal Handoffs (${handoffs.length})` }
+          { id: 'handoffs', label: `Journal Handoffs (${handoffs.length})` },
+          { id: 'hardware', label: 'Peripherals & Print' },
+          { id: 'storeEod', label: 'Store EOD Close' }
         ].map((t) => (
           <button
             key={t.id}
@@ -1191,6 +1194,16 @@ function PosTerminalBody() {
             />
           )}
         </div>
+      ) : null}
+
+      {activeTab === 'hardware' || activeTab === 'storeEod' ? (
+        <PosHardwarePanel
+          mode={activeTab}
+          tenantContext={tenantContext}
+          selectedRegisterId={selectedRegisterId}
+          activeSession={activeSession}
+          warehouses={warehouses}
+        />
       ) : null}
 
       <Modal
