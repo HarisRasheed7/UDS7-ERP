@@ -2103,6 +2103,154 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Paginated POS financial handoffs list' } }
         }
+      },
+      '/pos/hardware/profiles': {
+        get: {
+          summary: 'List POS hardware profiles (paper width, fallback mode, scanner stripping)',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated POS hardware profiles list' } }
+        },
+        post: {
+          summary: 'Create POS hardware configuration profile',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'POS hardware profile created' } }
+        }
+      },
+      '/pos/hardware/profiles/{id}': {
+        patch: {
+          summary: 'Update POS hardware profile with optimistic version locking',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'POS hardware profile updated' } }
+        }
+      },
+      '/pos/hardware/devices': {
+        get: {
+          summary: 'List POS peripheral devices attached to registers',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated POS peripheral devices list' } }
+        },
+        post: {
+          summary: 'Register POS peripheral device (printer, scanner, drawer, terminal, scale)',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'POS hardware device created' } }
+        }
+      },
+      '/pos/hardware/devices/{id}': {
+        patch: {
+          summary: 'Update POS peripheral device status or simulator contract mode',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'POS hardware device updated' } }
+        }
+      },
+      '/pos/hardware/devices/{id}/diagnostics': {
+        post: {
+          summary: 'Execute peripheral self-test / heartbeat and append immutable diagnostic log',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Diagnostic check completed' } }
+        }
+      },
+      '/pos/hardware/diagnostics': {
+        get: {
+          summary: 'List append-only POS hardware diagnostic logs',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated hardware diagnostic log list' } }
+        }
+      },
+      '/pos/hardware/barcode/parse': {
+        post: {
+          summary: 'Normalize barcode scanner input and match POS catalog items',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Parsed barcode and matched catalog items' } }
+        }
+      },
+      '/pos/hardware/print-jobs': {
+        get: {
+          summary: 'List POS print spooler jobs and fallback recovery records',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated print jobs list' } }
+        },
+        post: {
+          summary: 'Dispatch 80mm/58mm print job with idempotency and failure fallback handling',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Print job dispatched or routed to fallback' } }
+        }
+      },
+      '/pos/hardware/print-jobs/{id}/resolve': {
+        post: {
+          summary: 'Retry printer dispatch or resolve via browser/email receipt fallback',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Print job resolved' } }
+        }
+      },
+      '/pos/hardware/drawer-kicks': {
+        get: {
+          summary: 'List audited cash drawer kick events',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated drawer kick audit logs' } }
+        },
+        post: {
+          summary: 'Trigger cash drawer kick (NO_SALE requires audit note)',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Drawer kick recorded' } }
+        }
+      },
+      '/pos/hardware/terminal-intents': {
+        get: {
+          summary: 'List payment-terminal authorization intents',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated payment terminal intents' } }
+        },
+        post: {
+          summary: 'Execute idempotent card terminal authorization/refund/void intent',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Payment terminal intent processed' } }
+        }
+      },
+      '/pos/hardware/terminal-intents/{id}/cancel': {
+        post: {
+          summary: 'Cancel non-settled payment-terminal intent',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Payment terminal intent cancelled' } }
+        }
+      },
+      '/pos/store-closes': {
+        get: {
+          summary: 'List multi-register store end-of-day (EOD) consolidations',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated store EOD close list' } }
+        },
+        post: {
+          summary: 'Submit multi-register store EOD consolidation (blocked if any shift is OPEN)',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Store EOD consolidation submitted' } }
+        }
+      },
+      '/pos/store-closes/{id}/reconcile': {
+        post: {
+          summary: 'Reconcile submitted store EOD consolidation (SoD enforced)',
+          tags: ['Point of Sale (POS) Hardware'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Store EOD consolidation reconciled' } }
+        }
       }
     }
   };
