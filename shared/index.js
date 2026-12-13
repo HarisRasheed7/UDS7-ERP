@@ -31,6 +31,8 @@ const supplierSchemas = require('./contracts/supplierSchemas');
 const salesSchemas = require('./contracts/salesSchemas');
 const posSchemas = require('./contracts/posSchemas');
 const posHardwareSchemas = require('./contracts/posHardwareSchemas');
+const crmLeadContactSchemas = require('./contracts/crmLeadContactSchemas');
+const crmOpportunityActivitySchemas = require('./contracts/crmOpportunityActivitySchemas');
 
 module.exports = {
   HTTP_STATUS,
@@ -61,5 +63,7 @@ module.exports = {
   ...supplierSchemas,
   ...salesSchemas,
   ...posSchemas,
-  ...posHardwareSchemas
+  ...posHardwareSchemas,
+  ...crmLeadContactSchemas,
+  ...crmOpportunityActivitySchemas
 };
