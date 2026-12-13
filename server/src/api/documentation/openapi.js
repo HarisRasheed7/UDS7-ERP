@@ -2251,6 +2251,166 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Store EOD consolidation reconciled' } }
         }
+      },
+      '/crm/leads': {
+        get: {
+          summary: 'List CRM leads filtered by status, owner, or search query',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated CRM leads list' } }
+        },
+        post: {
+          summary: 'Create CRM lead with duplicate identity check across customers and open leads',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'CRM lead created cleanly' } }
+        }
+      },
+      '/crm/leads/{id}': {
+        get: {
+          summary: 'Get CRM lead details with activities and immutable audit history',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'CRM lead details' } }
+        },
+        patch: {
+          summary: 'Update lead qualification score, stage, or consent settings',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'CRM lead updated' } }
+        }
+      },
+      '/crm/leads/{id}/assign': {
+        post: {
+          summary:
+            'Transfer CRM lead ownership (requires distinct crm.opportunity.assign permission)',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'CRM lead ownership transferred' } }
+        }
+      },
+      '/crm/leads/{id}/convert': {
+        post: {
+          summary:
+            'Convert qualified CRM lead to shared customer (no duplicates), contact, and opportunity',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'CRM lead converted cleanly' } }
+        }
+      },
+      '/crm/contacts': {
+        get: {
+          summary: 'List CRM contacts and communication consent status',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated CRM contacts list' } }
+        },
+        post: {
+          summary: 'Create CRM contact linked to customer or lead',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'CRM contact created cleanly' } }
+        }
+      },
+      '/crm/contacts/{id}': {
+        patch: {
+          summary: 'Update CRM contact profile or GDPR/Do-Not-Contact consent flags',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'CRM contact updated cleanly' } }
+        }
+      },
+      '/crm/opportunities': {
+        get: {
+          summary: 'List CRM pipeline opportunities and weighted revenue forecasts',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated CRM opportunities list' } }
+        },
+        post: {
+          summary: 'Create CRM opportunity bound to shared customer identity',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'CRM opportunity created cleanly' } }
+        }
+      },
+      '/crm/opportunities/{id}': {
+        patch: {
+          summary: 'Advance CRM opportunity stage, weighted forecast, or mark WON/LOST',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'CRM opportunity updated cleanly' } }
+        }
+      },
+      '/crm/opportunities/{id}/assign': {
+        post: {
+          summary:
+            'Transfer opportunity ownership (requires distinct crm.opportunity.assign permission)',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Opportunity ownership transferred' } }
+        }
+      },
+      '/crm/opportunities/{id}/convert-to-quote': {
+        post: {
+          summary: 'Hand off CRM opportunity to Phase 25 Sales Quotation',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Sales quotation generated from opportunity' } }
+        }
+      },
+      '/crm/activities': {
+        get: {
+          summary: 'List CRM calls, meetings, emails, and follow-up activities',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated CRM activities list' } }
+        },
+        post: {
+          summary: 'Log commercial activity (enforces consent/Do-Not-Contact suppression)',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'CRM activity logged cleanly' } }
+        }
+      },
+      '/crm/activities/{id}/complete': {
+        post: {
+          summary: 'Complete or cancel scheduled CRM activity with outcome',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'CRM activity updated' } }
+        }
+      },
+      '/crm/segments': {
+        get: {
+          summary: 'List CRM customer and lead segmentation groups',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated CRM segments list' } }
+        },
+        post: {
+          summary: 'Create CRM segment or campaign list',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'CRM segment created' } }
+        }
+      },
+      '/crm/segments/{id}/members': {
+        post: {
+          summary: 'Enroll customer/lead/contact in CRM segment (enforces campaign consent)',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'CRM segment membership added' } }
+        }
+      },
+      '/crm/customers/{id}/history': {
+        get: {
+          summary:
+            'Get Customer 360 commercial history (contacts, deals, activities, sales orders)',
+          tags: ['Customer Relationship Management (CRM)'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Customer 360 commercial timeline' } }
+        }
       }
     }
   };
