@@ -1,6 +1,6 @@
 'use strict';
 
-const { PERMISSIONS } = require('@platform/shared');
+const { PERMISSIONS, createCustomerSchema } = require('@platform/shared');
 const { withTenantTransaction } = require('../../../database');
 const { NotFoundError, BusinessRuleError } = require('../../../utils/errors');
 const { masterDataService } = require('../../master-data');
@@ -53,10 +53,8 @@ async function createLead({ pool, tenantContext, tenantCache = null, payload, co
   });
   return withTenantTransaction(pool, tenantContext, async (client) => {
     const orgId = tenantContext.organizationId;
-    const [existingCustomers, existingLeads] = await Promise.all([
-      repo.listActiveCustomersForMatch(client, orgId),
-      repo.listOpenLeadsForMatch(client, orgId)
-    ]);
+    const existingCustomers = await repo.listActiveCustomersForMatch(client, orgId);
+    const existingLeads = await repo.listOpenLeadsForMatch(client, orgId);
     const duplicates = domain.findIdentityDuplicates({
       candidate: payload,
       existingCustomers,
@@ -238,21 +236,22 @@ async function convertLead({
     const custCode =
       payload.customerCode ||
       `CUS-${leadAndMatches.lead.lead_number.replace(/[^A-Z0-9]/gi, '').slice(-8)}`;
+    const custInput = createCustomerSchema.parse({
+      companyId: leadAndMatches.lead.company_id || tenantContext.companyId || null,
+      branchId: leadAndMatches.lead.branch_id || tenantContext.branchId || null,
+      customerCode: custCode,
+      name:
+        payload.customerName || leadAndMatches.lead.company_name || leadAndMatches.lead.full_name,
+      customerType: payload.customerType || 'COMPANY',
+      email: leadAndMatches.lead.email || undefined,
+      phone: leadAndMatches.lead.phone || undefined,
+      currencyCode: leadAndMatches.lead.currency_code || 'USD'
+    });
     const createdCust = await masterDataService.createCustomer({
       pool,
       tenantContext,
       tenantCache,
-      input: {
-        companyId: leadAndMatches.lead.company_id || tenantContext.companyId || null,
-        branchId: leadAndMatches.lead.branch_id || tenantContext.branchId || null,
-        customerCode: custCode,
-        name:
-          payload.customerName || leadAndMatches.lead.company_name || leadAndMatches.lead.full_name,
-        customerType: payload.customerType || 'COMPANY',
-        email: leadAndMatches.lead.email || undefined,
-        phone: leadAndMatches.lead.phone || undefined,
-        currencyCode: leadAndMatches.lead.currency_code || 'USD'
-      },
+      input: custInput,
       context
     });
     resolvedCustomerId = createdCust.customer.id;
