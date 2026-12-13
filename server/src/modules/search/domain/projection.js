@@ -462,6 +462,25 @@ function buildCommandCenterCatalog() {
       href: '/pos',
       sectionLabel: 'Quick Create',
       requiredPermission: PERMISSIONS.POS_SESSION_OPEN
+    },
+    {
+      id: 'action-open-crm',
+      kind: 'NAVIGATION',
+      label: 'Open Customer Relationship Management (CRM)',
+      description:
+        'Manage leads, duplicate-safe customer conversions, opportunities, activities, consent, and sales handoffs',
+      href: '/crm',
+      sectionLabel: 'Operations',
+      requiredPermission: PERMISSIONS.CRM_LEAD_VIEW
+    },
+    {
+      id: 'action-create-crm-lead',
+      kind: 'QUICK_CREATE',
+      label: 'Capture New CRM Lead',
+      description: 'Register a commercial prospect lead with consent and duplicate verification',
+      href: '/crm',
+      sectionLabel: 'Quick Create',
+      requiredPermission: PERMISSIONS.CRM_LEAD_MANAGE
     }
   ];
 }
