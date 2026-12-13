@@ -331,11 +331,12 @@
 | Phase 24 — Supplier Management (`0018`) | Closed | `ADR-022`, `server/src/modules/suppliers/`, `client/src/app/suppliers/`, `test_phase_24.js` (`21/21`), `supplierGovernance.test.js` (`1/1`), `PHASE-24-VERIFICATION-REPORT.md` |
 | Phase 25 — Sales Order & Fulfillment Management (`0019`) | Closed | `ADR-023`, `server/src/modules/sales/`, `client/src/app/sales/`, `test_phase_25.js` (`21/21`), `salesLifecycle.test.js` (`1/1`), `PHASE-25-VERIFICATION-REPORT.md` |
 | Phase 26 — Point of Sale (POS) Core (`0020`) | Verified | `ADR-024`, `server/src/modules/pos/`, `client/src/app/pos/`, `test_phase_26.js` (`22/22`), `posCore.test.js` (`1/1`), `PHASE-26-VERIFICATION-REPORT.md` |
-| Phase 27 — POS Hardware & Operational Extensions (`0021`) | Verified | `ADR-025`, `server/src/modules/pos/*Hardware*`, `client/src/app/pos/PosHardwarePanel.jsx`, `test_phase_27.js` (`23/23`), `posHardware.test.js` (`1/1`), `POS-HARDWARE-CONFIGURATION.md` |
+| Phase 27 — POS Hardware & Operational Extensions (`0021`) | Verified | `ADR-025`, `server/src/modules/pos/*Hardware*`, `client/src/app/pos/PosHardwarePanel.jsx`, `test_phase_27.js` (`24/24`), `posHardware.test.js` (`1/1`), `POS-HARDWARE-CONFIGURATION.md` |
+| Phase 28 — Customer Relationship Management (`0022`) | Verified | `ADR-026`, `server/src/modules/crm/`, `client/src/app/crm/`, `test_phase_28.js` (`29/29`), `crmLifecycle.test.js` (`1/1`), `PHASE-28-VERIFICATION-REPORT.md` |
 
 ---
 
-## 24. What Needs to Be Done Next (Phase 28: Customer Relationship Management — CRM)
+## 24. What Needs to Be Done Next (Phase 29: Accounting Core and General Ledger)
 
-1. Proceed directly on `main` to **Phase 28 — Customer Relationship Management (CRM)** (`docs/PHASES.md` Phase 28).
-2. Implement leads, opportunities, activity tracking, customer segmentation, duplicate-identity guards, and sales/quote handoffs.
+1. Proceed directly on `main` to **Phase 29 — Accounting Core and General Ledger** (`docs/PHASES.md` Phase 29).
+2. Implement Chart of Accounts, fiscal periods/locks, balanced double-entry journal entries, automated posting rules, immutable posted ledger records, and controlled reversal workflows.
