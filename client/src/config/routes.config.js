@@ -172,6 +172,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['pos.sale.view', 'pos.register.view', 'pos.session.view']
   },
   {
+    path: '/crm',
+    title: 'Customer Relationship Management (CRM)',
+    section: 'Operations',
+    description:
+      'Leads, duplicate-safe customer conversion, contacts & consent governance, opportunities, activities, segmentation, and sales handoffs.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['crm.lead.view', 'crm.contact.view', 'crm.opportunity.view']
+  },
+  {
     path: '/modules/inventory',
     title: 'Inventory & Stock',
     section: 'Operations',
