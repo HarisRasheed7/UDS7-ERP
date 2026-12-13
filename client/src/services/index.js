@@ -18,3 +18,4 @@ export * as supplierService from './supplierService';
 export * as salesService from './salesService';
 export * as posService from './posService';
 export * as posHardwareService from './posHardwareService';
+export * as crmService from './crmService';
