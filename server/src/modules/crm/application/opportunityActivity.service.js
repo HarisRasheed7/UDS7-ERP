@@ -478,12 +478,10 @@ async function getCustomerHistory360({ pool, tenantContext, tenantCache = null, 
     const customer = await repo.findSharedCustomerById(client, orgId, customerId);
     if (!customer) throw new NotFoundError('Shared customer not found.');
 
-    const [contacts, opportunities, activities, salesOrders] = await Promise.all([
-      repo.listContacts(client, orgId, { customerId, limit: 50 }),
-      repo.listOpportunities(client, orgId, { customerId, limit: 50 }),
-      repo.listActivities(client, orgId, { customerId, limit: 50 }),
-      repo.getCustomerSalesOrdersSummary(client, orgId, customerId)
-    ]);
+    const contacts = await repo.listContacts(client, orgId, { customerId, limit: 50 });
+    const opportunities = await repo.listOpportunities(client, orgId, { customerId, limit: 50 });
+    const activities = await repo.listActivities(client, orgId, { customerId, limit: 50 });
+    const salesOrders = await repo.getCustomerSalesOrdersSummary(client, orgId, customerId);
 
     return {
       customer,
