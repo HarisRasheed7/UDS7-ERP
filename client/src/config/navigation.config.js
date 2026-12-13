@@ -140,6 +140,20 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-crm',
+        label: 'CRM & Pipeline',
+        href: '/crm',
+        shortCode: 'CR',
+        description:
+          'Leads, duplicate-safe customer conversions, opportunities, activities, consent tracking, and sales handoffs',
+        anyPermissions: [
+          PERMISSIONS.CRM_LEAD_VIEW,
+          PERMISSIONS.CRM_CONTACT_VIEW,
+          PERMISSIONS.CRM_OPPORTUNITY_VIEW
+        ],
+        requiresOrg: true
+      },
+      {
         id: 'nav-master-data',
         label: 'Master Data Hub',
         href: '/master-data',
