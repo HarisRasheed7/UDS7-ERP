@@ -40,6 +40,16 @@ function assertPeriodDateRangeValid(startDate, endDate) {
   }
 }
 
+function toDateOnlyString(val) {
+  if (val instanceof Date) {
+    const y = val.getFullYear();
+    const m = String(val.getMonth() + 1).padStart(2, '0');
+    const d = String(val.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  return String(val || '').slice(0, 10);
+}
+
 function assertPeriodOpenForPosting(period, postingDate) {
   if (!period) {
     throw new BusinessRuleError(`No fiscal period covers posting date "${postingDate}".`);
@@ -49,9 +59,9 @@ function assertPeriodOpenForPosting(period, postingDate) {
       `Fiscal period "${period.period_code}" is ${period.status}; posting and reversals are blocked.`
     );
   }
-  const pDate = String(postingDate).slice(0, 10);
-  const start = String(period.start_date).slice(0, 10);
-  const end = String(period.end_date).slice(0, 10);
+  const pDate = toDateOnlyString(postingDate);
+  const start = toDateOnlyString(period.start_date);
+  const end = toDateOnlyString(period.end_date);
   if (pDate < start || pDate > end) {
     throw new BusinessRuleError(
       `Posting date ${pDate} falls outside fiscal period "${period.period_code}" (${start} to ${end}).`
@@ -75,6 +85,7 @@ function assertPeriodTransitionAllowed(period, nextStatus) {
 
 module.exports = {
   DEFAULT_NORMAL_BALANCE,
+  toDateOnlyString,
   resolveNormalBalance,
   assertAccountPostable,
   assertPeriodDateRangeValid,
