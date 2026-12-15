@@ -2411,6 +2411,162 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Customer 360 commercial timeline' } }
         }
+      },
+      '/accounting/accounts': {
+        get: {
+          summary: 'List Chart of Accounts entries',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated Chart of Accounts' } }
+        },
+        post: {
+          summary: 'Create Chart of Accounts account',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'GL account created' } }
+        }
+      },
+      '/accounting/accounts/{id}': {
+        patch: {
+          summary: 'Update GL account status or posting controls',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'GL account updated' } }
+        }
+      },
+      '/accounting/periods': {
+        get: {
+          summary: 'List accounting fiscal periods',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated fiscal periods list' } }
+        },
+        post: {
+          summary: 'Create accounting fiscal period',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Fiscal period created' } }
+        }
+      },
+      '/accounting/periods/{id}/status': {
+        post: {
+          summary: 'Transition fiscal period between OPEN, SOFT_CLOSED, and permanent LOCKED',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Fiscal period status updated' } }
+        }
+      },
+      '/accounting/exchange-rates': {
+        get: {
+          summary: 'List multi-currency effective exchange rates',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated exchange rates list' } }
+        },
+        post: {
+          summary: 'Upsert effective-dated currency exchange rate',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Exchange rate saved' } }
+        }
+      },
+      '/accounting/posting-rules': {
+        get: {
+          summary: 'List automated accounting posting rule templates',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated posting rules' } }
+        },
+        post: {
+          summary: 'Create automated GL posting rule',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Posting rule created' } }
+        }
+      },
+      '/accounting/posting-rules/execute': {
+        post: {
+          summary: 'Generate and optionally post a balanced journal entry via rule code',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Automated journal created/posted' } }
+        }
+      },
+      '/accounting/journals': {
+        get: {
+          summary: 'List General Ledger journal entries',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated journal entries' } }
+        },
+        post: {
+          summary: 'Create balanced double-entry draft journal (validates open period and FX)',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Draft journal created cleanly' } }
+        }
+      },
+      '/accounting/journals/{id}': {
+        get: {
+          summary: 'Get journal entry with lines and immutable GL audit trail',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Journal entry detail' } }
+        },
+        patch: {
+          summary: 'Update DRAFT journal entry (blocked once POSTED)',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Draft journal updated' } }
+        }
+      },
+      '/accounting/journals/{id}/submit': {
+        post: {
+          summary: 'Submit draft journal for maker-checker approval',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Journal submitted for approval' } }
+        }
+      },
+      '/accounting/journals/{id}/approve': {
+        post: {
+          summary: 'Approve submitted journal (SOD_JOURNAL_MAKER_CHECKER enforced)',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Journal approved cleanly' } }
+        }
+      },
+      '/accounting/journals/{id}/post': {
+        post: {
+          summary: 'Post approved journal atomically to append-only General Ledger',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Journal posted to General Ledger' } }
+        }
+      },
+      '/accounting/journals/{id}/reverse': {
+        post: {
+          summary: 'Reverse posted journal via opposing immutable reversal entry',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Opposing reversal journal posted cleanly' } }
+        }
+      },
+      '/accounting/ledger-postings': {
+        get: {
+          summary: 'Query append-only posted General Ledger lines',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated GL ledger postings' } }
+        }
+      },
+      '/accounting/trial-balance': {
+        get: {
+          summary: 'Generate deterministic Trial Balance from posted General Ledger lines',
+          tags: ['Accounting Core & General Ledger'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Balanced Trial Balance report' } }
+        }
       }
     }
   };
