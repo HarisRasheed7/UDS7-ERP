@@ -154,6 +154,20 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-accounting',
+        label: 'Accounting & General Ledger',
+        href: '/accounting',
+        shortCode: 'GL',
+        description:
+          'Chart of Accounts, fiscal periods, FX rates, double-entry journals, reversals, and Trial Balance',
+        anyPermissions: [
+          PERMISSIONS.FINANCE_JOURNAL_VIEW,
+          PERMISSIONS.FINANCE_COA_VIEW,
+          PERMISSIONS.FINANCE_LEDGER_VIEW
+        ],
+        requiresOrg: true
+      },
+      {
         id: 'nav-master-data',
         label: 'Master Data Hub',
         href: '/master-data',
