@@ -152,12 +152,12 @@ async function insertFiscalPeriod(client, data) {
 async function updateFiscalPeriodStatus(client, organizationId, periodId, { status, actorUserId }) {
   const { rows } = await client.query(
     `UPDATE gl_fiscal_periods
-     SET status = $3,
-         closed_by = CASE WHEN $3 = 'SOFT_CLOSED' THEN $4 ELSE closed_by END,
-         closed_at = CASE WHEN $3 = 'SOFT_CLOSED' THEN NOW() ELSE closed_at END,
-         locked_by = CASE WHEN $3 = 'LOCKED' THEN $4 ELSE locked_by END,
-         locked_at = CASE WHEN $3 = 'LOCKED' THEN NOW() ELSE locked_at END,
-         updated_by = $4,
+     SET status = $3::varchar,
+         closed_by = CASE WHEN $3::varchar = 'SOFT_CLOSED' THEN $4::uuid ELSE closed_by END,
+         closed_at = CASE WHEN $3::varchar = 'SOFT_CLOSED' THEN NOW() ELSE closed_at END,
+         locked_by = CASE WHEN $3::varchar = 'LOCKED' THEN $4::uuid ELSE locked_by END,
+         locked_at = CASE WHEN $3::varchar = 'LOCKED' THEN NOW() ELSE locked_at END,
+         updated_by = $4::uuid,
          version = version + 1
      WHERE organization_id = $1 AND id = $2
      RETURNING *`,
