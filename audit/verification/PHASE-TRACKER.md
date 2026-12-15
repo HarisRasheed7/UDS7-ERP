@@ -333,10 +333,11 @@
 | Phase 26 — Point of Sale (POS) Core (`0020`) | Verified | `ADR-024`, `server/src/modules/pos/`, `client/src/app/pos/`, `test_phase_26.js` (`22/22`), `posCore.test.js` (`1/1`), `PHASE-26-VERIFICATION-REPORT.md` |
 | Phase 27 — POS Hardware & Operational Extensions (`0021`) | Verified | `ADR-025`, `server/src/modules/pos/*Hardware*`, `client/src/app/pos/PosHardwarePanel.jsx`, `test_phase_27.js` (`24/24`), `posHardware.test.js` (`1/1`), `POS-HARDWARE-CONFIGURATION.md` |
 | Phase 28 — Customer Relationship Management (`0022`) | Verified | `ADR-026`, `server/src/modules/crm/`, `client/src/app/crm/`, `test_phase_28.js` (`29/29`), `crmLifecycle.test.js` (`1/1`), `PHASE-28-VERIFICATION-REPORT.md` |
+| Phase 29 — Accounting Core & General Ledger (`0023`) | Verified | `ADR-027`, `server/src/modules/accounting/`, `client/src/app/accounting/`, `test_phase_29.js` (`29/29`), `accountingGlCore.test.js` (`1/1`), `PHASE-29-VERIFICATION-REPORT.md` |
 
 ---
 
-## 24. What Needs to Be Done Next (Phase 29: Accounting Core and General Ledger)
+## 24. What Needs to Be Done Next (Phase 30: Accounts Receivable and Customer Collections)
 
-1. Proceed directly on `main` to **Phase 29 — Accounting Core and General Ledger** (`docs/PHASES.md` Phase 29).
-2. Implement Chart of Accounts, fiscal periods/locks, balanced double-entry journal entries, automated posting rules, immutable posted ledger records, and controlled reversal workflows.
+1. Proceed directly on `main` to **Phase 30 — Accounts Receivable and Customer Collections** (`docs/PHASES.md` Phase 30).
+2. Implement customer receivables invoices, receipts, payment allocations, partial payments, credit notes, aging reports, subledger-to-GL control account reconciliation, and idempotent payment posting.
