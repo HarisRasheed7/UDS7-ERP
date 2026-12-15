@@ -182,6 +182,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['crm.lead.view', 'crm.contact.view', 'crm.opportunity.view']
   },
   {
+    path: '/accounting',
+    title: 'Accounting Core & General Ledger',
+    section: 'Operations',
+    description:
+      'Chart of Accounts, fiscal periods, FX rates, posting rules, double-entry journals, reversals, and Trial Balance.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['finance.journal.view', 'finance.coa.view', 'finance.ledger.view']
+  },
+  {
     path: '/modules/inventory',
     title: 'Inventory & Stock',
     section: 'Operations',
