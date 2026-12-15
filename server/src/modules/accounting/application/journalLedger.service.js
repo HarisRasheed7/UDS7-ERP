@@ -178,7 +178,7 @@ async function updateDraftJournal({
     assertVersion(existing.version, payload.expectedVersion, 'journal entry');
     domain.assertJournalTransitionAllowed(existing, ['DRAFT'], 'edit');
 
-    const nextDate = payload.postingDate || String(existing.posting_date).slice(0, 10);
+    const nextDate = payload.postingDate || domain.toDateOnlyString(existing.posting_date);
     let periodId = existing.fiscal_period_id;
     let totalsPatch = {};
     let lines = null;
@@ -327,7 +327,7 @@ async function approveJournalEntry({
 async function postJournalInTx(client, tenantContext, entry, context = {}) {
   const orgId = tenantContext.organizationId;
   const period = await repo.findFiscalPeriodById(client, orgId, entry.fiscal_period_id, true);
-  domain.assertPeriodOpenForPosting(period, String(entry.posting_date).slice(0, 10));
+  domain.assertPeriodOpenForPosting(period, domain.toDateOnlyString(entry.posting_date));
 
   const lines = await repo.listJournalLines(client, orgId, entry.id);
   if (lines.length < 2) {
@@ -412,7 +412,7 @@ async function reverseJournalEntry({
     assertVersion(existing.version, payload.expectedVersion, 'journal entry');
     domain.assertJournalTransitionAllowed(existing, ['POSTED'], 'reverse');
 
-    const revDate = payload.reversalPostingDate || String(existing.posting_date).slice(0, 10);
+    const revDate = payload.reversalPostingDate || domain.toDateOnlyString(existing.posting_date);
     const revPeriod = await repo.findFiscalPeriodForDate(client, orgId, revDate);
     domain.assertPeriodOpenForPosting(revPeriod, revDate);
 
