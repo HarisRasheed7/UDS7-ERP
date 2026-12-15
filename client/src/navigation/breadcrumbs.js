@@ -29,7 +29,8 @@ const SEGMENT_LABELS = Object.freeze({
   procurement: 'Purchasing & Orders',
   sales: 'Sales & Fulfillment',
   pos: 'Point of Sale (POS)',
-  crm: 'CRM & Pipeline'
+  crm: 'CRM & Pipeline',
+  accounting: 'Accounting & General Ledger'
 });
 
 /**
