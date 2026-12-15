@@ -481,6 +481,25 @@ function buildCommandCenterCatalog() {
       href: '/crm',
       sectionLabel: 'Quick Create',
       requiredPermission: PERMISSIONS.CRM_LEAD_MANAGE
+    },
+    {
+      id: 'action-open-accounting',
+      kind: 'NAVIGATION',
+      label: 'Open Accounting & General Ledger',
+      description:
+        'Manage Chart of Accounts, fiscal periods, double-entry journals, reversals, and Trial Balance',
+      href: '/accounting',
+      sectionLabel: 'Operations',
+      requiredPermission: PERMISSIONS.FINANCE_JOURNAL_VIEW
+    },
+    {
+      id: 'action-create-journal-entry',
+      kind: 'QUICK_CREATE',
+      label: 'Draft Double-Entry Journal',
+      description: 'Create a balanced multi-line General Ledger journal entry',
+      href: '/accounting',
+      sectionLabel: 'Quick Create',
+      requiredPermission: PERMISSIONS.FINANCE_JOURNAL_CREATE
     }
   ];
 }
