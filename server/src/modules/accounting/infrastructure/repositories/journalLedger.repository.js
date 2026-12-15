@@ -168,12 +168,12 @@ async function updateDraftJournalEntry(client, organizationId, entryId, data) {
 async function transitionJournalStatus(client, organizationId, entryId, data) {
   const { rows } = await client.query(
     `UPDATE gl_journal_entries
-     SET status = $3,
-         approved_by = COALESCE($4, approved_by),
-         approved_at = CASE WHEN $3 = 'APPROVED' THEN NOW() ELSE approved_at END,
-         posted_by = COALESCE($5, posted_by),
-         posted_at = CASE WHEN $3 = 'POSTED' THEN NOW() ELSE posted_at END,
-         reversed_by_entry_id = COALESCE($6, reversed_by_entry_id),
+     SET status = $3::varchar,
+         approved_by = COALESCE($4::uuid, approved_by),
+         approved_at = CASE WHEN $3::varchar = 'APPROVED' THEN NOW() ELSE approved_at END,
+         posted_by = COALESCE($5::uuid, posted_by),
+         posted_at = CASE WHEN $3::varchar = 'POSTED' THEN NOW() ELSE posted_at END,
+         reversed_by_entry_id = COALESCE($6::uuid, reversed_by_entry_id),
          version = version + 1
      WHERE organization_id = $1 AND id = $2
      RETURNING *`,
