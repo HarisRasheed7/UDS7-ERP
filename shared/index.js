@@ -35,6 +35,9 @@ const crmLeadContactSchemas = require('./contracts/crmLeadContactSchemas');
 const crmOpportunityActivitySchemas = require('./contracts/crmOpportunityActivitySchemas');
 const accountingCoaPeriodSchemas = require('./contracts/accountingCoaPeriodSchemas');
 const accountingJournalSchemas = require('./contracts/accountingJournalSchemas');
+const arInvoiceSchemas = require('./contracts/arInvoiceSchemas');
+const arReceiptCreditSchemas = require('./contracts/arReceiptCreditSchemas');
+const arCollectionsSchemas = require('./contracts/arCollectionsSchemas');
 
 module.exports = {
   HTTP_STATUS,
@@ -69,5 +72,8 @@ module.exports = {
   ...crmLeadContactSchemas,
   ...crmOpportunityActivitySchemas,
   ...accountingCoaPeriodSchemas,
-  ...accountingJournalSchemas
+  ...accountingJournalSchemas,
+  ...arInvoiceSchemas,
+  ...arReceiptCreditSchemas,
+  ...arCollectionsSchemas
 };
