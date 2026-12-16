@@ -32,13 +32,11 @@ async function getCreditNoteById({ pool, tenantContext, tenantCache = null, cred
     const orgId = tenantContext.organizationId;
     const cn = await repo.findCreditNoteById(client, orgId, creditId);
     if (!cn) throw new NotFoundError('AR credit note or write-off was not found.');
-    const [allocations, auditEvents] = await Promise.all([
-      repo.listAllocationsByCreditNote(client, orgId, cn.id),
-      repo.listArAuditEvents(client, orgId, {
-        entityType: cn.document_type === 'WRITE_OFF' ? 'WRITE_OFF' : 'CREDIT_NOTE',
-        entityId: cn.id
-      })
-    ]);
+    const allocations = await repo.listAllocationsByCreditNote(client, orgId, cn.id);
+    const auditEvents = await repo.listArAuditEvents(client, orgId, {
+      entityType: cn.document_type === 'WRITE_OFF' ? 'WRITE_OFF' : 'CREDIT_NOTE',
+      entityId: cn.id
+    });
     return { ...cn, allocations, auditEvents };
   });
 }
@@ -661,12 +659,10 @@ async function getAgingReport({ pool, tenantContext, tenantCache = null, query =
   });
   return withTenantTransaction(pool, tenantContext, async (client) => {
     const orgId = tenantContext.organizationId;
-    const [control, invoices, unappliedReceipts, unappliedCredits] = await Promise.all([
-      repo.findControlSettings(client, orgId),
-      repo.queryOpenInvoicesForAging(client, orgId, query),
-      repo.queryUnappliedReceipts(client, orgId, query),
-      repo.queryUnappliedCreditNotes(client, orgId, query)
-    ]);
+    const control = await repo.findControlSettings(client, orgId);
+    const invoices = await repo.queryOpenInvoicesForAging(client, orgId, query);
+    const unappliedReceipts = await repo.queryUnappliedReceipts(client, orgId, query);
+    const unappliedCredits = await repo.queryUnappliedCreditNotes(client, orgId, query);
 
     return domain.buildArAgingReport({
       invoices,
@@ -729,24 +725,22 @@ async function reconcileSubledgerToGl({
       );
     }
 
-    const [
-      controlAccountSummary,
-      openInvoices,
-      unappliedReceipts,
-      unappliedCredits,
-      unpostedReferences
-    ] = await Promise.all([
-      accountingService.getControlAccountBalanceInTx(
-        client,
-        orgId,
-        control.receivables_control_account_id,
-        { asOfDate: query.asOfDate }
-      ),
-      repo.queryOpenInvoicesForAging(client, orgId, { asOfDate: query.asOfDate }),
-      repo.queryUnappliedReceipts(client, orgId, { asOfDate: query.asOfDate }),
-      repo.queryUnappliedCreditNotes(client, orgId, { asOfDate: query.asOfDate }),
-      repo.queryUnpostedArReferences(client, orgId)
-    ]);
+    const controlAccountSummary = await accountingService.getControlAccountBalanceInTx(
+      client,
+      orgId,
+      control.receivables_control_account_id,
+      { asOfDate: query.asOfDate }
+    );
+    const openInvoices = await repo.queryOpenInvoicesForAging(client, orgId, {
+      asOfDate: query.asOfDate
+    });
+    const unappliedReceipts = await repo.queryUnappliedReceipts(client, orgId, {
+      asOfDate: query.asOfDate
+    });
+    const unappliedCredits = await repo.queryUnappliedCreditNotes(client, orgId, {
+      asOfDate: query.asOfDate
+    });
+    const unpostedReferences = await repo.queryUnpostedArReferences(client, orgId);
 
     const report = domain.buildSubledgerToGlReconciliation({
       controlAccountSummary,

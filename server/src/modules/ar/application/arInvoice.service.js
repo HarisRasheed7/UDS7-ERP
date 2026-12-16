@@ -81,11 +81,12 @@ async function getInvoiceById({ pool, tenantContext, tenantCache = null, invoice
     const orgId = tenantContext.organizationId;
     const invoice = await repo.findInvoiceById(client, orgId, invoiceId);
     if (!invoice) throw new NotFoundError('AR invoice was not found.');
-    const [lines, allocations, auditEvents] = await Promise.all([
-      repo.listInvoiceLines(client, orgId, invoice.id),
-      repo.listAllocationsByInvoice(client, orgId, invoice.id),
-      repo.listArAuditEvents(client, orgId, { entityType: 'INVOICE', entityId: invoice.id })
-    ]);
+    const lines = await repo.listInvoiceLines(client, orgId, invoice.id);
+    const allocations = await repo.listAllocationsByInvoice(client, orgId, invoice.id);
+    const auditEvents = await repo.listArAuditEvents(client, orgId, {
+      entityType: 'INVOICE',
+      entityId: invoice.id
+    });
     return { ...invoice, lines, allocations, auditEvents };
   });
 }

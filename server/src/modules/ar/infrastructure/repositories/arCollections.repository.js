@@ -360,20 +360,18 @@ async function queryUnappliedCreditNotes(
 }
 
 async function queryCustomerStatementData(client, organizationId, customerId) {
-  const [invRes, recRes, crRes] = await Promise.all([
-    client.query(
-      `SELECT * FROM ar_invoices WHERE organization_id = $1 AND customer_id = $2 ORDER BY invoice_date ASC`,
-      [organizationId, customerId]
-    ),
-    client.query(
-      `SELECT * FROM ar_receipts WHERE organization_id = $1 AND customer_id = $2 ORDER BY receipt_date ASC`,
-      [organizationId, customerId]
-    ),
-    client.query(
-      `SELECT * FROM ar_credit_notes WHERE organization_id = $1 AND customer_id = $2 ORDER BY issue_date ASC`,
-      [organizationId, customerId]
-    )
-  ]);
+  const invRes = await client.query(
+    `SELECT * FROM ar_invoices WHERE organization_id = $1 AND customer_id = $2 ORDER BY invoice_date ASC`,
+    [organizationId, customerId]
+  );
+  const recRes = await client.query(
+    `SELECT * FROM ar_receipts WHERE organization_id = $1 AND customer_id = $2 ORDER BY receipt_date ASC`,
+    [organizationId, customerId]
+  );
+  const crRes = await client.query(
+    `SELECT * FROM ar_credit_notes WHERE organization_id = $1 AND customer_id = $2 ORDER BY issue_date ASC`,
+    [organizationId, customerId]
+  );
   return {
     invoices: invRes.rows,
     receipts: recRes.rows,
@@ -382,26 +380,24 @@ async function queryCustomerStatementData(client, organizationId, customerId) {
 }
 
 async function queryUnpostedArReferences(client, organizationId) {
-  const [invRes, recRes, crRes] = await Promise.all([
-    client.query(
-      `SELECT id, invoice_number AS doc_number, 'INVOICE' AS doc_type
-       FROM ar_invoices
-       WHERE organization_id = $1 AND status IN ('POSTED', 'PARTIALLY_PAID', 'PAID', 'DISPUTED', 'WRITTEN_OFF') AND gl_journal_entry_id IS NULL`,
-      [organizationId]
-    ),
-    client.query(
-      `SELECT id, receipt_number AS doc_number, 'RECEIPT' AS doc_type
-       FROM ar_receipts
-       WHERE organization_id = $1 AND status = 'POSTED' AND gl_journal_entry_id IS NULL`,
-      [organizationId]
-    ),
-    client.query(
-      `SELECT id, credit_number AS doc_number, document_type AS doc_type
-       FROM ar_credit_notes
-       WHERE organization_id = $1 AND status IN ('POSTED', 'APPLIED') AND gl_journal_entry_id IS NULL`,
-      [organizationId]
-    )
-  ]);
+  const invRes = await client.query(
+    `SELECT id, invoice_number AS doc_number, 'INVOICE' AS doc_type
+     FROM ar_invoices
+     WHERE organization_id = $1 AND status IN ('POSTED', 'PARTIALLY_PAID', 'PAID', 'DISPUTED', 'WRITTEN_OFF') AND gl_journal_entry_id IS NULL`,
+    [organizationId]
+  );
+  const recRes = await client.query(
+    `SELECT id, receipt_number AS doc_number, 'RECEIPT' AS doc_type
+     FROM ar_receipts
+     WHERE organization_id = $1 AND status = 'POSTED' AND gl_journal_entry_id IS NULL`,
+    [organizationId]
+  );
+  const crRes = await client.query(
+    `SELECT id, credit_number AS doc_number, document_type AS doc_type
+     FROM ar_credit_notes
+     WHERE organization_id = $1 AND status IN ('POSTED', 'APPLIED') AND gl_journal_entry_id IS NULL`,
+    [organizationId]
+  );
   return [...invRes.rows, ...recRes.rows, ...crRes.rows];
 }
 

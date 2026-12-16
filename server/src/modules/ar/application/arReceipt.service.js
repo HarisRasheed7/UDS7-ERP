@@ -31,10 +31,11 @@ async function getReceiptById({ pool, tenantContext, tenantCache = null, receipt
     const orgId = tenantContext.organizationId;
     const receipt = await repo.findReceiptById(client, orgId, receiptId);
     if (!receipt) throw new NotFoundError('Customer receipt was not found.');
-    const [allocations, auditEvents] = await Promise.all([
-      repo.listAllocationsByReceipt(client, orgId, receipt.id),
-      repo.listArAuditEvents(client, orgId, { entityType: 'RECEIPT', entityId: receipt.id })
-    ]);
+    const allocations = await repo.listAllocationsByReceipt(client, orgId, receipt.id);
+    const auditEvents = await repo.listArAuditEvents(client, orgId, {
+      entityType: 'RECEIPT',
+      entityId: receipt.id
+    });
     return { ...receipt, allocations, auditEvents };
   });
 }
