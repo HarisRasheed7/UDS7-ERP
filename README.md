@@ -1,6 +1,6 @@
-# UDS7-ERP
+# UDS7 Enterprise
 
-UDS7 ERP is a comprehensive, scalable, and modular enterprise resource planning platform designed to manage multiple organizations and industries through a unified ecosystem, integrating business operations, finance, inventory, HR, sales, manufacturing, analytics, automation, and advanced management capabilities.
+UDS7 Enterprise is a comprehensive, scalable, and modular enterprise resource planning platform designed to manage multiple organizations and industries through a unified ecosystem, integrating business operations, finance, inventory, HR, sales, manufacturing, analytics, automation, and advanced management capabilities.
 
 > **Internal Engineering Baseline:** Per [docs/PROJECT-IDENTITY.md](docs/PROJECT-IDENTITY.md) and [ADR-001](audit/adr/ADR-001-governance-and-specs.md), internal source packages and UI strings use neutral platform naming (`@platform/*`, *"Multi-Organization ERP & Business Management Platform"*) until an official brand identity is finalized.
 
@@ -44,8 +44,8 @@ UDS7 ERP is a comprehensive, scalable, and modular enterprise resource planning 
 
 ### 2. Clean Checkout Installation & Database Bootstrap
 ```bash
-git clone https://github.com/HarisRasheed7/UDS7-ERP.git
-cd UDS7-ERP
+git clone https://github.com/HarisRasheed7/UDS7-Enterprise.git
+cd UDS7-Enterprise
 npm install
 cp .env.example .env
 # Edit .env locally with your PostgreSQL password for DATABASE_URL & TEST_DATABASE_URL
