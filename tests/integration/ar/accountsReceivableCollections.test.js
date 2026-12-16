@@ -500,7 +500,7 @@ describe('Phase 30 Live PostgreSQL Accounts Receivable & Customer Collections', 
         url: '/api/v1/ar/invoices',
         headers: hTenantB
       });
-      expect(tenantBList.json().data.items).toHaveLength(0);
+      expect(tenantBList.json().data).toHaveLength(0);
     } finally {
       await app.close();
     }
