@@ -2287,6 +2287,51 @@ async function updateInvoicingHandoffStatus({
   });
 }
 
+async function getInvoicingHandoffInTx(
+  client,
+  organizationId,
+  handoffId,
+  { forUpdate = false } = {}
+) {
+  const h = await repo.findInvoicingHandoffById(client, organizationId, handoffId, { forUpdate });
+  return h ? domain.serializeInvoicingHandoff(h) : null;
+}
+
+async function markInvoicingHandoffPostedInTx(
+  client,
+  tenantContext,
+  { handoffId, arInvoiceReference, status = 'POSTED_TO_AR' },
+  context = {}
+) {
+  const orgId = tenantContext.organizationId;
+  const h = await repo.findInvoicingHandoffById(client, orgId, handoffId, { forUpdate: true });
+  if (!h) {
+    throw new NotFoundError('Sales invoicing handoff was not found.');
+  }
+  if (h.status === 'CANCELLED') {
+    throw new BusinessRuleError('Cancelled invoicing handoffs cannot be posted to AR.');
+  }
+  await repo.updateInvoicingHandoffStatus(client, {
+    organizationId: orgId,
+    handoffId: h.id,
+    status,
+    arInvoiceReference: arInvoiceReference || null
+  });
+  const fresh = await repo.findInvoicingHandoffById(client, orgId, h.id);
+  const serialized = domain.serializeInvoicingHandoff(fresh);
+  await emitSalesAuditAndOutbox(client, tenantContext, {
+    action: 'SALES_HANDOFF_POSTED_TO_AR',
+    entityType: 'SALES_INVOICING_HANDOFF',
+    entityId: h.id,
+    summary: `Posted AR handoff ${h.handoff_number} (${arInvoiceReference || status})`,
+    newState: serialized,
+    outboxEventType: 'sales.handoff.posted_to_ar',
+    outboxPayload: { handoffId: h.id, status, arInvoiceReference: arInvoiceReference || null },
+    context
+  });
+  return serialized;
+}
+
 async function getCustomerSalesHistory({ pool, tenantContext, tenantCache = null, customerId }) {
   await assertSalesPermission({
     pool,
@@ -2365,6 +2410,8 @@ module.exports = {
   getSalesReturnById,
   listInvoicingHandoffs,
   getInvoicingHandoffById,
+  getInvoicingHandoffInTx,
   updateInvoicingHandoffStatus,
+  markInvoicingHandoffPostedInTx,
   getCustomerSalesHistory
 };
