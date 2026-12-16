@@ -30,7 +30,8 @@ const SEGMENT_LABELS = Object.freeze({
   sales: 'Sales & Fulfillment',
   pos: 'Point of Sale (POS)',
   crm: 'CRM & Pipeline',
-  accounting: 'Accounting & General Ledger'
+  accounting: 'Accounting & General Ledger',
+  receivables: 'Accounts Receivable & Collections'
 });
 
 /**

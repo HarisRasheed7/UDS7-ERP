@@ -168,6 +168,20 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-receivables',
+        label: 'Accounts Receivable',
+        href: '/receivables',
+        shortCode: 'AR',
+        description:
+          'Customer invoices, receipts, partial allocations, credit notes, aging, disputes, and GL reconciliation',
+        anyPermissions: [
+          PERMISSIONS.FINANCE_AR_VIEW,
+          PERMISSIONS.FINANCE_AR_INVOICE_MANAGE,
+          PERMISSIONS.FINANCE_AR_RECEIPT_POST
+        ],
+        requiresOrg: true
+      },
+      {
         id: 'nav-master-data',
         label: 'Master Data Hub',
         href: '/master-data',

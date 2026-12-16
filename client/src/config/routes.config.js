@@ -192,6 +192,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['finance.journal.view', 'finance.coa.view', 'finance.ledger.view']
   },
   {
+    path: '/receivables',
+    title: 'Accounts Receivable & Collections',
+    section: 'Operations',
+    description:
+      'Customer invoices, idempotent receipts, partial allocations, credit notes, aging, disputes, and GL reconciliation.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['finance.ar.view', 'finance.ar.invoice_manage', 'finance.ar.receipt_post']
+  },
+  {
     path: '/modules/inventory',
     title: 'Inventory & Stock',
     section: 'Operations',
