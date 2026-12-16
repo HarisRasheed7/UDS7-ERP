@@ -28,6 +28,7 @@ const { registerSalesRoutes } = require('./modules/sales');
 const { registerPosRoutes } = require('./modules/pos');
 const { registerCrmRoutes } = require('./modules/crm');
 const { registerAccountingRoutes } = require('./modules/accounting');
+const { registerArRoutes } = require('./modules/ar');
 const { TenantCache } = require('./tenancy');
 const { OperationalTelemetryTracker, registerResponseTelemetry } = require('./observability');
 const {
@@ -206,6 +207,11 @@ function createServerApp(options = {}) {
         tenantCache
       });
       await registerAccountingRoutes(v1, {
+        config,
+        pool: options.dbPool || null,
+        tenantCache
+      });
+      await registerArRoutes(v1, {
         config,
         pool: options.dbPool || null,
         tenantCache
