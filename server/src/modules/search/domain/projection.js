@@ -500,6 +500,25 @@ function buildCommandCenterCatalog() {
       href: '/accounting',
       sectionLabel: 'Quick Create',
       requiredPermission: PERMISSIONS.FINANCE_JOURNAL_CREATE
+    },
+    {
+      id: 'action-open-receivables',
+      kind: 'NAVIGATION',
+      label: 'Open Accounts Receivable & Collections',
+      description:
+        'Manage customer invoices, receipts, partial allocations, credit notes, aging, and GL reconciliation',
+      href: '/receivables',
+      sectionLabel: 'Operations',
+      requiredPermission: PERMISSIONS.FINANCE_AR_VIEW
+    },
+    {
+      id: 'action-create-ar-receipt',
+      kind: 'QUICK_CREATE',
+      label: 'Record Customer Receipt',
+      description: 'Post an idempotent customer payment and allocate across open AR invoices',
+      href: '/receivables',
+      sectionLabel: 'Quick Create',
+      requiredPermission: PERMISSIONS.FINANCE_AR_RECEIPT_POST
     }
   ];
 }
