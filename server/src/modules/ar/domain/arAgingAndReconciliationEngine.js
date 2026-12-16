@@ -1,6 +1,6 @@
 'use strict';
 
-const { toDecimal, formatMoney, addMoney, subtractMoney } = require('@platform/shared');
+const { toDecimal, formatMoney, addMoney, subMoney } = require('@platform/shared');
 const { toDateOnlyString } = require('./arInvoiceEngine');
 
 function diffDaysUtc(laterIso, earlierIso) {
@@ -99,7 +99,7 @@ function buildArAgingReport({
 
   const customers = Array.from(byCustomer.values())
     .map((c) => {
-      c.netReceivable = subtractMoney(c.grossOpenInvoices, c.unappliedCreditsAndReceipts);
+      c.netReceivable = subMoney(c.grossOpenInvoices, c.unappliedCreditsAndReceipts);
       totals.current = addMoney(totals.current, c.current);
       totals.bucket1 = addMoney(totals.bucket1, c.bucket1);
       totals.bucket2 = addMoney(totals.bucket2, c.bucket2);
@@ -186,7 +186,7 @@ function buildCustomerStatement({
 
   for (const ev of rawEvents) {
     if (fromDate && ev.date < fromDate) {
-      openingBalance = subtractMoney(addMoney(openingBalance, ev.debitAmount), ev.creditAmount);
+      openingBalance = subMoney(addMoney(openingBalance, ev.debitAmount), ev.creditAmount);
       runningBalance = openingBalance;
       continue;
     }
@@ -194,7 +194,7 @@ function buildCustomerStatement({
       continue;
     }
 
-    runningBalance = subtractMoney(addMoney(runningBalance, ev.debitAmount), ev.creditAmount);
+    runningBalance = subMoney(addMoney(runningBalance, ev.debitAmount), ev.creditAmount);
     if (ev.documentType === 'INVOICE') {
       totalInvoiced = addMoney(totalInvoiced, ev.debitAmount);
     } else if (ev.documentType === 'RECEIPT') {
@@ -257,16 +257,16 @@ function buildSubledgerToGlReconciliation({
     unappliedCreditsTotal = addMoney(unappliedCreditsTotal, funcRem);
   }
 
-  const netSubledgerReceivables = subtractMoney(
+  const netSubledgerReceivables = subMoney(
     subledgerOpenInvoicesTotal,
     addMoney(unappliedReceiptsTotal, unappliedCreditsTotal)
   );
 
   const glControlDebitTotal = formatMoney(controlAccountSummary?.functional_debit || '0');
   const glControlCreditTotal = formatMoney(controlAccountSummary?.functional_credit || '0');
-  const glControlNetBalance = subtractMoney(glControlDebitTotal, glControlCreditTotal);
+  const glControlNetBalance = subMoney(glControlDebitTotal, glControlCreditTotal);
 
-  const variance = subtractMoney(netSubledgerReceivables, glControlNetBalance);
+  const variance = subMoney(netSubledgerReceivables, glControlNetBalance);
   const reconciled = toDecimal(variance).eq(0) && unpostedReferences.length === 0;
 
   return {

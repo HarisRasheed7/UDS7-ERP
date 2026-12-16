@@ -1,12 +1,6 @@
 'use strict';
 
-const {
-  PERMISSIONS,
-  toDecimal,
-  formatMoney,
-  addMoney,
-  subtractMoney
-} = require('@platform/shared');
+const { PERMISSIONS, toDecimal, formatMoney, addMoney, subMoney } = require('@platform/shared');
 const { withTenantTransaction } = require('../../../database');
 const { BusinessRuleError, NotFoundError } = require('../../../utils/errors');
 const { accountingService } = require('../../accounting');
@@ -189,7 +183,7 @@ async function applyCreditToInvoiceInTx(
   });
 
   const nextApplied = addMoney(formatMoney(creditNote.applied_amount || '0'), applyAmount);
-  const nextRemaining = subtractMoney(formatMoney(creditNote.total_amount), nextApplied);
+  const nextRemaining = subMoney(formatMoney(creditNote.total_amount), nextApplied);
   const nextStatus = toDecimal(nextRemaining).eq(0) ? 'APPLIED' : 'POSTED';
 
   const updatedCredit = await repo.transitionCreditNoteStatus(client, orgId, creditNote.id, {

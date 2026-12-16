@@ -1,12 +1,6 @@
 'use strict';
 
-const {
-  PERMISSIONS,
-  toDecimal,
-  formatMoney,
-  addMoney,
-  subtractMoney
-} = require('@platform/shared');
+const { PERMISSIONS, toDecimal, formatMoney, addMoney, subMoney } = require('@platform/shared');
 const { withTenantTransaction } = require('../../../database');
 const { BusinessRuleError, NotFoundError } = require('../../../utils/errors');
 const { accountingService } = require('../../accounting');
@@ -104,7 +98,7 @@ async function applyReceiptAllocationsInTx(
     formatMoney(receipt.allocated_amount || '0'),
     validated.totalAllocated
   );
-  const nextUnapplied = subtractMoney(formatMoney(receipt.total_amount), nextAllocated);
+  const nextUnapplied = subMoney(formatMoney(receipt.total_amount), nextAllocated);
   const updatedReceipt = await repo.updateReceiptAllocationTotals(client, orgId, receipt.id, {
     allocatedAmount: nextAllocated,
     unappliedAmount: nextUnapplied,

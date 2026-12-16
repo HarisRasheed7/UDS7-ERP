@@ -1,6 +1,6 @@
 'use strict';
 
-const { toDecimal, formatMoney, addMoney, subtractMoney } = require('@platform/shared');
+const { toDecimal, formatMoney, addMoney, subMoney } = require('@platform/shared');
 const { BusinessRuleError } = require('../../../utils/errors');
 
 const ALLOCATABLE_INVOICE_STATUSES = new Set(['POSTED', 'PARTIALLY_PAID', 'DISPUTED']);
@@ -109,7 +109,7 @@ function computeInvoicePostSettlementState({
     );
   }
 
-  const balanceDue = subtractMoney(totalAmount, settledTotal);
+  const balanceDue = subMoney(totalAmount, settledTotal);
   let status;
   if (toDecimal(balanceDue).eq(0)) {
     status =

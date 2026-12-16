@@ -1,6 +1,6 @@
 'use strict';
 
-const { toDecimal, formatMoney, addMoney, subtractMoney } = require('@platform/shared');
+const { toDecimal, formatMoney, addMoney, subMoney } = require('@platform/shared');
 const { BusinessRuleError } = require('../../../utils/errors');
 
 function toDateOnlyString(val) {
@@ -63,7 +63,7 @@ function buildCalculatedInvoiceLines(rawLines = []) {
       );
     }
 
-    const netLine = subtractMoney(grossBeforeDiscount, formattedDiscount);
+    const netLine = subMoney(grossBeforeDiscount, formattedDiscount);
     const formattedTax = formatMoney(tax);
     const lineTotal = addMoney(netLine, formattedTax);
 
@@ -145,10 +145,7 @@ function buildInvoicePostingGlLines({ invoice, lines, controlSettings }) {
     if (!acctId) {
       throw new BusinessRuleError('Revenue account is required for AR invoice GL posting.');
     }
-    const lineNet = subtractMoney(
-      formatMoney(line.line_total),
-      formatMoney(line.tax_amount || '0')
-    );
+    const lineNet = subMoney(formatMoney(line.line_total), formatMoney(line.tax_amount || '0'));
     if (toDecimal(lineNet).gt(0)) {
       netByAccount.set(acctId, addMoney(netByAccount.get(acctId) || '0.0000', lineNet));
     }
