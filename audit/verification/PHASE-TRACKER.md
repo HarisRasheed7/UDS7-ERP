@@ -334,10 +334,11 @@
 | Phase 27 — POS Hardware & Operational Extensions (`0021`) | Verified | `ADR-025`, `server/src/modules/pos/*Hardware*`, `client/src/app/pos/PosHardwarePanel.jsx`, `test_phase_27.js` (`24/24`), `posHardware.test.js` (`1/1`), `POS-HARDWARE-CONFIGURATION.md` |
 | Phase 28 — Customer Relationship Management (`0022`) | Verified | `ADR-026`, `server/src/modules/crm/`, `client/src/app/crm/`, `test_phase_28.js` (`29/29`), `crmLifecycle.test.js` (`1/1`), `PHASE-28-VERIFICATION-REPORT.md` |
 | Phase 29 — Accounting Core & General Ledger (`0023`) | Verified | `ADR-027`, `server/src/modules/accounting/`, `client/src/app/accounting/`, `test_phase_29.js` (`29/29`), `accountingGlCore.test.js` (`1/1`), `PHASE-29-VERIFICATION-REPORT.md` |
+| Phase 30 — Accounts Receivable & Customer Collections (`0024`) | Verified | `ADR-028`, `server/src/modules/ar/`, `client/src/app/receivables/`, `test_phase_30.js` (`33/33`), `accountsReceivableCollections.test.js` (`1/1`), `PHASE-30-VERIFICATION-REPORT.md` |
 
 ---
 
-## 24. What Needs to Be Done Next (Phase 30: Accounts Receivable and Customer Collections)
+## 24. What Needs to Be Done Next (Phase 31: Accounts Payable and Supplier Payments)
 
-1. Proceed directly on `main` to **Phase 30 — Accounts Receivable and Customer Collections** (`docs/PHASES.md` Phase 30).
-2. Implement customer receivables invoices, receipts, payment allocations, partial payments, credit notes, aging reports, subledger-to-GL control account reconciliation, and idempotent payment posting.
+1. Proceed directly on `main` to **Phase 31 — Accounts Payable and Supplier Payments** (`docs/PHASES.md` Phase 31).
+2. Implement supplier bills, 3-way PO/Receipt/Invoice matching, payment scheduling and allocations, debit/credit notes, withholding/tax handling, duplicate invoice checks, SoD payment approval, and AP subledger-to-GL reconciliation.
