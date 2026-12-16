@@ -18,7 +18,7 @@ function resolveNormalBalance(accountType, explicitBalance = null) {
   return explicitBalance || expected;
 }
 
-function assertAccountPostable(account) {
+function assertAccountPostable(account, { allowControlAccount = false } = {}) {
   if (!account) {
     throw new BusinessRuleError('Referenced Chart of Accounts record was not found.');
   }
@@ -27,7 +27,10 @@ function assertAccountPostable(account) {
       `Account ${account.account_code} (${account.name}) is ${account.status} and cannot receive postings.`
     );
   }
-  if (account.allow_direct_posting === false) {
+  if (
+    account.allow_direct_posting === false &&
+    !(allowControlAccount && account.is_control_account)
+  ) {
     throw new BusinessRuleError(
       `Header/control account ${account.account_code} (${account.name}) does not allow direct posting.`
     );

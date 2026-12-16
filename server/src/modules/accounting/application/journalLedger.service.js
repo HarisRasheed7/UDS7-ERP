@@ -10,7 +10,7 @@ const { assertVersion, authorizeGl, emitGlAudit } = require('./accountingSupport
 async function resolveAndAssertAccountsAndPeriod(
   client,
   orgId,
-  { fiscalPeriodId, postingDate, lines }
+  { fiscalPeriodId, postingDate, lines, allowControlAccount = false }
 ) {
   const period = fiscalPeriodId
     ? await repo.findFiscalPeriodById(client, orgId, fiscalPeriodId)
@@ -21,7 +21,7 @@ async function resolveAndAssertAccountsAndPeriod(
   const accounts = await repo.findAccountsByIds(client, orgId, accountIds);
   const byId = new Map(accounts.map((a) => [a.id, a]));
   for (const id of accountIds) {
-    domain.assertAccountPostable(byId.get(id));
+    domain.assertAccountPostable(byId.get(id), { allowControlAccount });
   }
   return period;
 }
@@ -71,7 +71,8 @@ async function createJournalInTx(client, tenantContext, payload, context = {}) {
   const period = await resolveAndAssertAccountsAndPeriod(client, orgId, {
     fiscalPeriodId: payload.fiscalPeriodId,
     postingDate: payload.postingDate,
-    lines: payload.lines
+    lines: payload.lines,
+    allowControlAccount: payload.journalType === 'AUTOMATED_HANDOFF'
   });
 
   const currencyCode = payload.currencyCode || 'USD';
@@ -391,6 +392,69 @@ async function postJournalEntry({
   });
 }
 
+async function reverseJournalInTx(client, tenantContext, entryId, payload, context = {}) {
+  const orgId = tenantContext.organizationId;
+  const existing = await repo.findJournalEntryById(client, orgId, entryId, true);
+  if (!existing) throw new NotFoundError('Journal entry not found.');
+  assertVersion(existing.version, payload.expectedVersion, 'journal entry');
+  domain.assertJournalTransitionAllowed(existing, ['POSTED'], 'reverse');
+
+  const revDate = payload.reversalPostingDate || domain.toDateOnlyString(existing.posting_date);
+  const revPeriod = await repo.findFiscalPeriodForDate(client, orgId, revDate);
+  domain.assertPeriodOpenForPosting(revPeriod, revDate);
+
+  const origLines = await repo.listJournalLines(client, orgId, existing.id);
+  const revLines = domain.buildReversalLines(origLines);
+  const revNumber = await repo.allocateSequenceNumber(client, orgId, 'GL_REVERSAL', 'REV');
+
+  const revDraft = await repo.insertJournalEntry(client, {
+    organizationId: orgId,
+    companyId: existing.company_id,
+    branchId: existing.branch_id,
+    fiscalPeriodId: revPeriod.id,
+    entryNumber: revNumber,
+    journalType: 'REVERSAL',
+    sourceModule: payload.sourceModule || existing.source_module || 'ACCOUNTING',
+    sourceDocumentType: payload.sourceDocumentType || 'JOURNAL_REVERSAL',
+    sourceDocumentId: payload.sourceDocumentId || existing.id,
+    postingDate: revDate,
+    currencyCode: existing.currency_code,
+    functionalCurrency: existing.functional_currency,
+    exchangeRate: existing.exchange_rate,
+    totalDebit: existing.total_credit,
+    totalCredit: existing.total_debit,
+    functionalTotalDebit: existing.functional_total_credit,
+    functionalTotalCredit: existing.functional_total_debit,
+    memo: `Reversal of ${existing.entry_number}: ${payload.reversalReason}`,
+    status: 'APPROVED',
+    reversedEntryId: existing.id,
+    reversalReason: payload.reversalReason,
+    actorUserId: tenantContext.userId
+  });
+
+  await repo.insertJournalLines(client, orgId, revDraft.id, revLines);
+  const postedReversal = await postJournalInTx(client, tenantContext, revDraft, context);
+
+  const updatedOriginal = await repo.transitionJournalStatus(client, orgId, existing.id, {
+    status: 'REVERSED',
+    reversedByEntryId: postedReversal.id
+  });
+
+  await emitGlAudit(client, tenantContext, {
+    action: 'GL_JOURNAL_REVERSED',
+    entityType: 'gl_journal_entry',
+    auditEntityType: 'JOURNAL',
+    entityId: updatedOriginal.id,
+    documentNumber: updatedOriginal.entry_number,
+    summary: `Reversed posted journal ${updatedOriginal.entry_number} via ${postedReversal.entry_number}.`,
+    previousState: existing,
+    newState: updatedOriginal,
+    context
+  });
+
+  return { originalEntry: updatedOriginal, reversalEntry: postedReversal };
+}
+
 async function reverseJournalEntry({
   pool,
   tenantContext,
@@ -405,68 +469,33 @@ async function reverseJournalEntry({
     tenantCache,
     permissionCode: PERMISSIONS.FINANCE_JOURNAL_REVERSE
   });
-  return withTenantTransaction(pool, tenantContext, async (client) => {
-    const orgId = tenantContext.organizationId;
-    const existing = await repo.findJournalEntryById(client, orgId, entryId, true);
-    if (!existing) throw new NotFoundError('Journal entry not found.');
-    assertVersion(existing.version, payload.expectedVersion, 'journal entry');
-    domain.assertJournalTransitionAllowed(existing, ['POSTED'], 'reverse');
+  return withTenantTransaction(pool, tenantContext, (client) =>
+    reverseJournalInTx(client, tenantContext, entryId, payload, context)
+  );
+}
 
-    const revDate = payload.reversalPostingDate || domain.toDateOnlyString(existing.posting_date);
-    const revPeriod = await repo.findFiscalPeriodForDate(client, orgId, revDate);
-    domain.assertPeriodOpenForPosting(revPeriod, revDate);
+async function postAutomatedEntryInTx(client, tenantContext, payload, context = {}) {
+  const orgId = tenantContext.organizationId;
+  const created = await createJournalInTx(
+    client,
+    tenantContext,
+    {
+      ...payload,
+      journalType: 'AUTOMATED_HANDOFF'
+    },
+    context
+  );
+  if (created.replayed) return created;
 
-    const origLines = await repo.listJournalLines(client, orgId, existing.id);
-    const revLines = domain.buildReversalLines(origLines);
-    const revNumber = await repo.allocateSequenceNumber(client, orgId, 'GL_REVERSAL', 'REV');
-
-    const revDraft = await repo.insertJournalEntry(client, {
-      organizationId: orgId,
-      companyId: existing.company_id,
-      branchId: existing.branch_id,
-      fiscalPeriodId: revPeriod.id,
-      entryNumber: revNumber,
-      journalType: 'REVERSAL',
-      sourceModule: 'ACCOUNTING',
-      sourceDocumentType: 'JOURNAL_REVERSAL',
-      sourceDocumentId: existing.id,
-      postingDate: revDate,
-      currencyCode: existing.currency_code,
-      functionalCurrency: existing.functional_currency,
-      exchangeRate: existing.exchange_rate,
-      totalDebit: existing.total_credit,
-      totalCredit: existing.total_debit,
-      functionalTotalDebit: existing.functional_total_credit,
-      functionalTotalCredit: existing.functional_total_debit,
-      memo: `Reversal of ${existing.entry_number}: ${payload.reversalReason}`,
-      status: 'APPROVED',
-      reversedEntryId: existing.id,
-      reversalReason: payload.reversalReason,
-      actorUserId: tenantContext.userId
-    });
-
-    await repo.insertJournalLines(client, orgId, revDraft.id, revLines);
-    const postedReversal = await postJournalInTx(client, tenantContext, revDraft, context);
-
-    const updatedOriginal = await repo.transitionJournalStatus(client, orgId, existing.id, {
-      status: 'REVERSED',
-      reversedByEntryId: postedReversal.id
-    });
-
-    await emitGlAudit(client, tenantContext, {
-      action: 'GL_JOURNAL_REVERSED',
-      entityType: 'gl_journal_entry',
-      auditEntityType: 'JOURNAL',
-      entityId: updatedOriginal.id,
-      documentNumber: updatedOriginal.entry_number,
-      summary: `Reversed posted journal ${updatedOriginal.entry_number} via ${postedReversal.entry_number}.`,
-      previousState: existing,
-      newState: updatedOriginal,
-      context
-    });
-
-    return { originalEntry: updatedOriginal, reversalEntry: postedReversal };
+  const approved = await repo.transitionJournalStatus(client, orgId, created.id, {
+    status: 'APPROVED',
+    approvedBy: tenantContext.userId
   });
+  return postJournalInTx(client, tenantContext, approved, context);
+}
+
+async function getControlAccountBalanceInTx(client, organizationId, accountId, query = {}) {
+  return repo.queryAccountPostingTotals(client, organizationId, accountId, query);
 }
 
 async function executePostingRule({
@@ -561,6 +590,9 @@ module.exports = {
   approveJournalEntry,
   postJournalEntry,
   reverseJournalEntry,
+  reverseJournalInTx,
+  postAutomatedEntryInTx,
+  getControlAccountBalanceInTx,
   executePostingRule,
   listLedgerPostings,
   getTrialBalance

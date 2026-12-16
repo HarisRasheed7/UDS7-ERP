@@ -290,6 +290,34 @@ async function queryTrialBalanceAggregates(client, organizationId, query = {}) {
   return rows;
 }
 
+async function queryAccountPostingTotals(client, organizationId, accountId, { asOfDate } = {}) {
+  const params = [organizationId, accountId];
+  let dateFilter = '';
+  if (asOfDate) {
+    params.push(asOfDate);
+    dateFilter = ` AND p.posting_date <= $${params.length}::date`;
+  }
+  const { rows } = await client.query(
+    `SELECT
+       a.id AS account_id,
+       a.account_code,
+       a.name,
+       a.account_type,
+       a.normal_balance,
+       a.is_control_account,
+       COALESCE(SUM(p.functional_debit), 0)::numeric(20, 4) AS functional_debit,
+       COALESCE(SUM(p.functional_credit), 0)::numeric(20, 4) AS functional_credit
+     FROM gl_accounts a
+     LEFT JOIN gl_ledger_postings p
+       ON p.organization_id = a.organization_id
+      AND p.account_id = a.id${dateFilter}
+     WHERE a.organization_id = $1 AND a.id = $2
+     GROUP BY a.id, a.account_code, a.name, a.account_type, a.normal_balance, a.is_control_account`,
+    params
+  );
+  return rows[0] || null;
+}
+
 module.exports = {
   listJournalEntries,
   findJournalEntryById,
@@ -302,5 +330,6 @@ module.exports = {
   transitionJournalStatus,
   appendLedgerPostings,
   listLedgerPostings,
-  queryTrialBalanceAggregates
+  queryTrialBalanceAggregates,
+  queryAccountPostingTotals
 };
