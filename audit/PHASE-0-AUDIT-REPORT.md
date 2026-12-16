@@ -154,7 +154,7 @@ A scan across cross-document references identified the following key discrepanci
 
 ### 5.2 Project Naming Discrepancies
 * `docs/PROJECT-IDENTITY.md` mandates that the project name is **TBD** and must remain neutral.
-* The GitHub repository and desktop folder are named `UDS7-ERP` / `UDS7 ERP`.
+* The GitHub repository and desktop folder are named `UDS7-Enterprise` / `UDS7 Enterprise`.
 * The codebase and documentation should continue using neutral system naming internally until the formal branding decision is closed.
 
 ---
@@ -189,7 +189,7 @@ In accordance with strict instructions, the following architectural and project 
 | **DEC-01** | **Canonical Master Instructions** | Option A: `docs/00-MASTER-INSTRUCTIONS.md`<br>Option B: Root `00-MASTER-INSTRUCTIONS.md` | `docs/` has 161 sections including essential AI constraints and multi-tenancy rules; Root has only 50 sections. | **Adopt Option A (`docs/00-MASTER-INSTRUCTIONS.md`)** as canonical. |
 | **DEC-02** | **Roadmap Standard** | Option A: `docs/PHASES.md`<br>Option B: `IMPLEMENTATION-ROADMAP-STAGES.md` | `docs/PHASES.md` has the 5 milestone layers and test gate vocabulary; `STAGES` has granular milestone deliverables. | **Use `docs/PHASES.md` as primary tracker**, cross-referencing `STAGES` deliverables. |
 | **DEC-03** | **Module Specification Packaging** | Option A: Maintain consolidated `23-MODULES-SPECIFICATION.md`<br>Option B: Explode into 40 distinct module files per `md files structure .md` | Option A is easier to maintain during initial phases; Option B matches the structural file blueprint. | **Keep Option A for Phase 0**, explode into individual files in Phase 1 if desired. |
-| **DEC-04** | **Project Naming** | Option A: Retain neutral "ERP & Business Management Platform"<br>Option B: Officially adopt `UDS7 ERP` | `docs/PROJECT-IDENTITY.md` mandates name neutrality until approved. | **Maintain neutral naming internally** while retaining repository naming `UDS7-ERP`. |
+| **DEC-04** | **Project Naming** | Option A: Retain neutral "ERP & Business Management Platform"<br>Option B: Officially adopt `UDS7 Enterprise` | `docs/PROJECT-IDENTITY.md` mandates name neutrality until approved. | **Maintain neutral naming internally** while retaining repository naming `UDS7-Enterprise`. |
 | **DEC-05** | **Backend Architecture Structure** | Option A: Next.js API Routes / Route Handlers (integrated Monolith)<br>Option B: Standalone Node.js Express/Fastify service under `server/` | `docs/development/02-folder-structure.md` defines separate `client/` and `server/` directories. | **Adopt Option B (Modular Monolith with `client/` and `server/`)** to preserve clean boundaries. |
 
 ---

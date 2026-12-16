@@ -9,7 +9,7 @@
 
 ## 1. Context & Problem Statement
 
-UDS7 ERP requires a fast, reliable, keyboard/touch-friendly Point of Sale (POS) core supporting in-person retail checkout, shift cash drawer accountability, multi-tender split payments, hold/recall carts, controlled offline queueing with conflict-free sync, authorized voids and bounded refunds, without bypassing authoritative Phase 21 Inventory, Phase 22 Warehouse, or Phase 12 Master Data rules.
+UDS7 Enterprise requires a fast, reliable, keyboard/touch-friendly Point of Sale (POS) core supporting in-person retail checkout, shift cash drawer accountability, multi-tender split payments, hold/recall carts, controlled offline queueing with conflict-free sync, authorized voids and bounded refunds, without bypassing authoritative Phase 21 Inventory, Phase 22 Warehouse, or Phase 12 Master Data rules.
 
 ## 2. Architectural Decisions
 

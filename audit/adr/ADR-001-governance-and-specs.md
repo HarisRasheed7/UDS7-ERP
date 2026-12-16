@@ -10,7 +10,7 @@ The documentation archive contains overlapping governance documents:
 1. Root `00-MASTER-INSTRUCTIONS.md` (1,516 lines, 50 sections) vs `docs/00-MASTER-INSTRUCTIONS.md` (3,669 lines, 160 sections).
 2. Three execution schedules: `docs/PHASES.md` (86 granular phases), `IMPLEMENTATION-ROADMAP-STAGES.md` (25 stages), and `docs/IMPLEMENTATION-ROADMAP.md`.
 3. Consolidated module/industry specs (`docs/modules/23-MODULES-SPECIFICATION.md`, `docs/industries/24-INDUSTRY-SPECIFICATION.md`) vs an older exploded tree outline in `docs/md files structure .md`.
-4. Project naming: `docs/PROJECT-IDENTITY.md` specifies Status `TBD` and neutral naming, whereas the repository/workspace is named `UDS7-ERP`.
+4. Project naming: `docs/PROJECT-IDENTITY.md` specifies Status `TBD` and neutral naming, whereas the repository/workspace is named `UDS7-Enterprise`.
 
 ## Options Considered
 * **Option A:** Designate `docs/00-MASTER-INSTRUCTIONS.md` and `docs/PHASES.md` as primary canonical guides, retain the consolidated module/industry specifications, and keep source code/package names project-name neutral.
