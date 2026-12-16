@@ -2567,6 +2567,218 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'Balanced Trial Balance report' } }
         }
+      },
+      '/ar/control-settings': {
+        get: {
+          summary: 'Get organization AR control accounts and aging policy',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AR control settings' } }
+        },
+        put: {
+          summary: 'Configure AR control GL accounts, credit limit enforcement, and aging buckets',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AR control settings saved' } }
+        }
+      },
+      '/ar/invoices': {
+        get: {
+          summary: 'List customer AR invoices with status, customer, and overdue filters',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated AR invoices' } }
+        },
+        post: {
+          summary: 'Create customer AR invoice with optional atomic GL posting',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'AR invoice created' } }
+        }
+      },
+      '/ar/invoices/from-handoff': {
+        post: {
+          summary: 'Convert Phase 25 sales invoicing handoff into posted AR invoice atomically',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'AR invoice created from sales handoff' } }
+        }
+      },
+      '/ar/invoices/{id}': {
+        get: {
+          summary: 'Get AR invoice with lines, payment allocations, and audit trail',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AR invoice detail' } }
+        }
+      },
+      '/ar/invoices/{id}/post': {
+        post: {
+          summary: 'Post draft AR invoice to subledger and General Ledger (credit limit guarded)',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AR invoice posted' } }
+        }
+      },
+      '/ar/invoices/{id}/void': {
+        post: {
+          summary: 'Void unallocated posted AR invoice with opposing GL reversal',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AR invoice voided' } }
+        }
+      },
+      '/ar/receipts': {
+        get: {
+          summary: 'List customer receipts and unapplied balances',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated AR receipts' } }
+        },
+        post: {
+          summary: 'Create/post customer receipt idempotently with optional partial allocations',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Customer receipt created/posted' } }
+        }
+      },
+      '/ar/receipts/{id}': {
+        get: {
+          summary: 'Get customer receipt with allocations and audit history',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Customer receipt detail' } }
+        }
+      },
+      '/ar/receipts/{id}/post': {
+        post: {
+          summary: 'Post draft customer receipt idempotently to GL cash and AR control',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Customer receipt posted' } }
+        }
+      },
+      '/ar/receipts/{id}/allocate': {
+        post: {
+          summary: 'Allocate posted receipt across one or more open customer invoices',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Receipt allocations applied' } }
+        }
+      },
+      '/ar/receipts/{id}/reverse': {
+        post: {
+          summary: 'Reverse posted receipt, unapply allocations, and reverse GL journal',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Customer receipt reversed' } }
+        }
+      },
+      '/ar/credit-notes': {
+        get: {
+          summary: 'List AR credit notes and bad-debt write-offs',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated AR credit notes and write-offs' } }
+        },
+        post: {
+          summary: 'Create AR credit note or bad-debt write-off for SoD approval',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Credit note or write-off created' } }
+        }
+      },
+      '/ar/credit-notes/{id}': {
+        get: {
+          summary: 'Get credit note/write-off with invoice applications and audit trail',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Credit note detail' } }
+        }
+      },
+      '/ar/credit-notes/{id}/approve-post': {
+        post: {
+          summary: 'Approve and post credit note/write-off (SOD_AR_CREDIT_WRITEOFF_MAKER_CHECKER)',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Credit note approved and posted' } }
+        }
+      },
+      '/ar/credit-notes/{id}/apply': {
+        post: {
+          summary: 'Apply remaining posted credit note balance to an open customer invoice',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Credit note applied' } }
+        }
+      },
+      '/ar/credit-notes/{id}/reverse': {
+        post: {
+          summary: 'Reverse posted credit note/write-off and restore invoice balance',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Credit note reversed' } }
+        }
+      },
+      '/ar/disputes': {
+        get: {
+          summary: 'List customer invoice collection disputes',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated collection disputes' } }
+        },
+        post: {
+          summary: 'Open collection dispute and flag invoice DISPUTED',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Collection dispute opened' } }
+        }
+      },
+      '/ar/disputes/{id}': {
+        patch: {
+          summary: 'Update or resolve collection dispute and restore invoice status',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Collection dispute updated' } }
+        }
+      },
+      '/ar/reminders': {
+        get: {
+          summary: 'List customer dunning and collection reminders',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated collection reminders' } }
+        },
+        post: {
+          summary: 'Log or schedule customer collection reminder with balance snapshot',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Collection reminder logged' } }
+        }
+      },
+      '/ar/aging': {
+        get: {
+          summary: 'Generate AR aging report across Current and overdue day buckets',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AR aging summary by customer' } }
+        }
+      },
+      '/ar/customers/{id}/statement': {
+        get: {
+          summary: 'Generate chronological customer statement of account',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Customer statement of account' } }
+        }
+      },
+      '/ar/reconcile': {
+        get: {
+          summary: 'Reconcile AR subledger balances against General Ledger control account',
+          tags: ['Accounts Receivable & Collections'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AR-to-GL reconciliation report' } }
+        }
       }
     }
   };
