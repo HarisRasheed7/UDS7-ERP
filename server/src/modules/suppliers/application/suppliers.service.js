@@ -864,6 +864,13 @@ async function assertSupplierUsableForProcurementInTx(client, organizationId, su
   return { supplier, governance };
 }
 
+async function getSupplierApProfileInTx(client, organizationId, supplierId) {
+  const supplier = await repo.findSupplierById(client, organizationId, supplierId);
+  if (!supplier) return { supplier: null, governance: null };
+  const governance = await repo.findGovernanceBySupplierId(client, organizationId, supplier.id);
+  return { supplier, governance };
+}
+
 module.exports = {
   listSuppliersGovernance,
   getSupplierDetail,
@@ -878,5 +885,6 @@ module.exports = {
   verifySupplierComplianceDoc,
   createSupplierPerformanceReview,
   getSupplierPerformanceReport,
-  assertSupplierUsableForProcurementInTx
+  assertSupplierUsableForProcurementInTx,
+  getSupplierApProfileInTx
 };
