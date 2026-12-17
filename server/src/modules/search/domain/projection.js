@@ -519,6 +519,25 @@ function buildCommandCenterCatalog() {
       href: '/receivables',
       sectionLabel: 'Quick Create',
       requiredPermission: PERMISSIONS.FINANCE_AR_RECEIPT_POST
+    },
+    {
+      id: 'action-open-payables',
+      kind: 'NAVIGATION',
+      label: 'Open Accounts Payable & Supplier Payments',
+      description:
+        'Manage supplier bills, 3-way matching, holds, payment runs, debit notes, aging, and GL reconciliation',
+      href: '/payables',
+      sectionLabel: 'Operations',
+      requiredPermission: PERMISSIONS.FINANCE_AP_VIEW
+    },
+    {
+      id: 'action-create-ap-bill',
+      kind: 'QUICK_CREATE',
+      label: 'Enter Supplier AP Bill',
+      description: 'Create a supplier AP bill with duplicate invoice detection and 3-way matching',
+      href: '/payables',
+      sectionLabel: 'Quick Create',
+      requiredPermission: PERMISSIONS.FINANCE_AP_BILL_MANAGE
     }
   ];
 }
