@@ -59,6 +59,16 @@ const PERMISSIONS = Object.freeze({
   FINANCE_AR_REVERSE: 'finance.ar.reverse',
   FINANCE_AR_COLLECTIONS_MANAGE: 'finance.ar.collections_manage',
   FINANCE_AR_RECONCILE: 'finance.ar.reconcile',
+  FINANCE_AP_VIEW: 'finance.ap.view',
+  FINANCE_AP_BILL_MANAGE: 'finance.ap.bill_manage',
+  FINANCE_AP_BILL_APPROVE: 'finance.ap.bill_approve',
+  FINANCE_AP_HOLD_MANAGE: 'finance.ap.hold_manage',
+  FINANCE_AP_PAYMENT_CREATE: 'finance.ap.payment_create',
+  FINANCE_AP_PAYMENT_APPROVE: 'finance.ap.payment_approve',
+  FINANCE_AP_DEBIT_MANAGE: 'finance.ap.debit_manage',
+  FINANCE_AP_DEBIT_APPROVE: 'finance.ap.debit_approve',
+  FINANCE_AP_REVERSE: 'finance.ap.reverse',
+  FINANCE_AP_RECONCILE: 'finance.ap.reconcile',
   PURCHASE_ORDER_VIEW: 'purchase.order.view',
   PURCHASE_ORDER_CREATE: 'purchase.order.create',
   PURCHASE_ORDER_MANAGE: 'purchase.order.manage',
@@ -417,7 +427,17 @@ const DEFAULT_SYSTEM_ROLES = Object.freeze({
       PERMISSIONS.FINANCE_AR_CREDIT_APPROVE,
       PERMISSIONS.FINANCE_AR_REVERSE,
       PERMISSIONS.FINANCE_AR_COLLECTIONS_MANAGE,
-      PERMISSIONS.FINANCE_AR_RECONCILE
+      PERMISSIONS.FINANCE_AR_RECONCILE,
+      PERMISSIONS.FINANCE_AP_VIEW,
+      PERMISSIONS.FINANCE_AP_BILL_MANAGE,
+      PERMISSIONS.FINANCE_AP_BILL_APPROVE,
+      PERMISSIONS.FINANCE_AP_HOLD_MANAGE,
+      PERMISSIONS.FINANCE_AP_PAYMENT_CREATE,
+      PERMISSIONS.FINANCE_AP_PAYMENT_APPROVE,
+      PERMISSIONS.FINANCE_AP_DEBIT_MANAGE,
+      PERMISSIONS.FINANCE_AP_DEBIT_APPROVE,
+      PERMISSIONS.FINANCE_AP_REVERSE,
+      PERMISSIONS.FINANCE_AP_RECONCILE
     ])
   }),
   FINANCE_MANAGER: Object.freeze({
@@ -451,6 +471,16 @@ const DEFAULT_SYSTEM_ROLES = Object.freeze({
       PERMISSIONS.FINANCE_AR_REVERSE,
       PERMISSIONS.FINANCE_AR_COLLECTIONS_MANAGE,
       PERMISSIONS.FINANCE_AR_RECONCILE,
+      PERMISSIONS.FINANCE_AP_VIEW,
+      PERMISSIONS.FINANCE_AP_BILL_MANAGE,
+      PERMISSIONS.FINANCE_AP_BILL_APPROVE,
+      PERMISSIONS.FINANCE_AP_HOLD_MANAGE,
+      PERMISSIONS.FINANCE_AP_PAYMENT_CREATE,
+      PERMISSIONS.FINANCE_AP_PAYMENT_APPROVE,
+      PERMISSIONS.FINANCE_AP_DEBIT_MANAGE,
+      PERMISSIONS.FINANCE_AP_DEBIT_APPROVE,
+      PERMISSIONS.FINANCE_AP_REVERSE,
+      PERMISSIONS.FINANCE_AP_RECONCILE,
       PERMISSIONS.AUDIT_LOGS_VIEW,
       PERMISSIONS.MASTER_DATA_REFERENCE_VIEW,
       PERMISSIONS.MASTER_DATA_REFERENCE_MANAGE,
@@ -634,7 +664,8 @@ const DEFAULT_SYSTEM_ROLES = Object.freeze({
       PERMISSIONS.CRM_LEAD_VIEW,
       PERMISSIONS.CRM_CONTACT_VIEW,
       PERMISSIONS.CRM_OPPORTUNITY_VIEW,
-      PERMISSIONS.FINANCE_AR_VIEW
+      PERMISSIONS.FINANCE_AR_VIEW,
+      PERMISSIONS.FINANCE_AP_VIEW
     ])
   })
 });
@@ -757,6 +788,30 @@ const DEFAULT_SOD_POLICIES = Object.freeze([
     name: 'AR Credit Note or Write-Off Creator Cannot Self-Approve',
     permissionA: PERMISSIONS.FINANCE_AR_CREDIT_MANAGE,
     permissionB: PERMISSIONS.FINANCE_AR_CREDIT_APPROVE,
+    enforceMakerChecker: true,
+    enforcementMode: 'BLOCK'
+  }),
+  Object.freeze({
+    code: 'SOD_AP_BILL_MAKER_CHECKER',
+    name: 'Supplier Bill Creator Cannot Self-Approve Bill',
+    permissionA: PERMISSIONS.FINANCE_AP_BILL_MANAGE,
+    permissionB: PERMISSIONS.FINANCE_AP_BILL_APPROVE,
+    enforceMakerChecker: true,
+    enforcementMode: 'BLOCK'
+  }),
+  Object.freeze({
+    code: 'SOD_AP_PAYMENT_MAKER_CHECKER',
+    name: 'Supplier Payment Preparer Cannot Self-Approve Payment',
+    permissionA: PERMISSIONS.FINANCE_AP_PAYMENT_CREATE,
+    permissionB: PERMISSIONS.FINANCE_AP_PAYMENT_APPROVE,
+    enforceMakerChecker: true,
+    enforcementMode: 'BLOCK'
+  }),
+  Object.freeze({
+    code: 'SOD_AP_DEBIT_MAKER_CHECKER',
+    name: 'Supplier Debit Note Creator Cannot Self-Approve Note',
+    permissionA: PERMISSIONS.FINANCE_AP_DEBIT_MANAGE,
+    permissionB: PERMISSIONS.FINANCE_AP_DEBIT_APPROVE,
     enforceMakerChecker: true,
     enforcementMode: 'BLOCK'
   })
