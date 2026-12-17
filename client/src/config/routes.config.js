@@ -202,6 +202,16 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['finance.ar.view', 'finance.ar.invoice_manage', 'finance.ar.receipt_post']
   },
   {
+    path: '/payables',
+    title: 'Accounts Payable & Supplier Payments',
+    section: 'Operations',
+    description:
+      'Supplier bills, 3-way matching, holds, payment schedules, maker-checker payments, debit notes, AP aging, and GL reconciliation.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: ['finance.ap.view', 'finance.ap.bill_manage', 'finance.ap.payment_create']
+  },
+  {
     path: '/modules/inventory',
     title: 'Inventory & Stock',
     section: 'Operations',

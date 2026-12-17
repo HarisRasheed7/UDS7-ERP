@@ -182,6 +182,20 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-payables',
+        label: 'Accounts Payable',
+        href: '/payables',
+        shortCode: 'AP',
+        description:
+          'Supplier bills, 3-way matching, payment holds, schedules, supplier payments, debit notes, aging, and GL reconciliation',
+        anyPermissions: [
+          PERMISSIONS.FINANCE_AP_VIEW,
+          PERMISSIONS.FINANCE_AP_BILL_MANAGE,
+          PERMISSIONS.FINANCE_AP_PAYMENT_CREATE
+        ],
+        requiresOrg: true
+      },
+      {
         id: 'nav-master-data',
         label: 'Master Data Hub',
         href: '/master-data',

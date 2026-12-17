@@ -31,7 +31,8 @@ const SEGMENT_LABELS = Object.freeze({
   pos: 'Point of Sale (POS)',
   crm: 'CRM & Pipeline',
   accounting: 'Accounting & General Ledger',
-  receivables: 'Accounts Receivable & Collections'
+  receivables: 'Accounts Receivable & Collections',
+  payables: 'Accounts Payable & Supplier Payments'
 });
 
 /**
