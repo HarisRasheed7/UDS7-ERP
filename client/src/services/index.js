@@ -21,3 +21,4 @@ export * as posHardwareService from './posHardwareService';
 export * as crmService from './crmService';
 export * as accountingService from './accountingService';
 export * as arService from './arService';
+export * as apService from './apService';
