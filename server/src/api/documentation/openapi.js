@@ -2779,6 +2779,209 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'AR-to-GL reconciliation report' } }
         }
+      },
+      '/ap/control-settings': {
+        get: {
+          summary: 'Get organization AP control accounts, 3-way match tolerance, and aging policy',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AP control settings' } }
+        },
+        put: {
+          summary:
+            'Configure AP control GL accounts, 3-way match enforcement, WHT payable, and aging buckets',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AP control settings saved' } }
+        }
+      },
+      '/ap/bills': {
+        get: {
+          summary: 'List supplier AP bills with supplier, status, match, hold, and overdue filters',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated AP bills' } }
+        },
+        post: {
+          summary:
+            'Create supplier AP bill with duplicate invoice guard, withholding tax, and 3-way match',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'AP bill created' } }
+        }
+      },
+      '/ap/bills/from-handoff': {
+        post: {
+          summary:
+            'Convert purchasing ACCRUAL_RECEIPT AP handoff into supplier AP bill with 3-way match',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'AP bill created from handoff' } }
+        }
+      },
+      '/ap/bills/{id}': {
+        get: {
+          summary: 'Get supplier bill detail with lines, 3-way match verification, and audit trail',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AP bill detail' } }
+        }
+      },
+      '/ap/bills/{id}/approve-post': {
+        post: {
+          summary:
+            'Approve and post supplier AP bill to GL enforcing SoD and 3-way match tolerance',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AP bill approved and posted' } }
+        }
+      },
+      '/ap/bills/{id}/hold': {
+        post: {
+          summary: 'Place or release payment hold on supplier AP bill',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AP bill payment hold updated' } }
+        }
+      },
+      '/ap/bills/{id}/void': {
+        post: {
+          summary: 'Void unallocated AP bill with opposing GL reversal',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AP bill voided' } }
+        }
+      },
+      '/ap/schedules': {
+        get: {
+          summary: 'List supplier bill payment schedules',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated AP payment schedules' } }
+        },
+        post: {
+          summary: 'Schedule installment payment for supplier AP bill',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'AP payment schedule created' } }
+        }
+      },
+      '/ap/payments': {
+        get: {
+          summary: 'List supplier payments and unapplied balances',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated AP payments' } }
+        },
+        post: {
+          summary: 'Create supplier payment idempotently for SoD maker-checker approval',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Supplier payment created' } }
+        }
+      },
+      '/ap/payments/{id}': {
+        get: {
+          summary: 'Get supplier payment with bill allocations and audit history',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Supplier payment detail' } }
+        }
+      },
+      '/ap/payments/{id}/approve-post': {
+        post: {
+          summary:
+            'Approve and post supplier payment (SOD_AP_PAYMENT_MAKER_CHECKER) with optional allocations',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Supplier payment approved and posted' } }
+        }
+      },
+      '/ap/payments/{id}/allocate': {
+        post: {
+          summary: 'Allocate posted supplier payment across open unheld AP bills',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Supplier payment allocations applied' } }
+        }
+      },
+      '/ap/payments/{id}/reverse': {
+        post: {
+          summary: 'Reverse posted supplier payment, unapply allocations, and reverse GL journal',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Supplier payment reversed' } }
+        }
+      },
+      '/ap/debit-notes': {
+        get: {
+          summary: 'List supplier debit notes and credit adjustments',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated AP debit notes' } }
+        },
+        post: {
+          summary: 'Create supplier debit note or credit adjustment for SoD approval',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Supplier debit note created' } }
+        }
+      },
+      '/ap/debit-notes/{id}': {
+        get: {
+          summary: 'Get supplier debit note detail with bill applications and audit history',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Supplier debit note detail' } }
+        }
+      },
+      '/ap/debit-notes/{id}/approve-post': {
+        post: {
+          summary: 'Approve and post supplier debit note (SOD_AP_DEBIT_MAKER_CHECKER)',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Supplier debit note approved and posted' } }
+        }
+      },
+      '/ap/debit-notes/{id}/apply': {
+        post: {
+          summary: 'Apply remaining posted debit note balance against open AP bill',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Supplier debit note applied' } }
+        }
+      },
+      '/ap/debit-notes/{id}/reverse': {
+        post: {
+          summary: 'Reverse posted supplier debit note and restore bill open balance',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Supplier debit note reversed' } }
+        }
+      },
+      '/ap/aging': {
+        get: {
+          summary: 'Generate AP aging report across Current and overdue day buckets',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AP aging summary by supplier' } }
+        }
+      },
+      '/ap/suppliers/{id}/statement': {
+        get: {
+          summary: 'Generate chronological supplier statement of account',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Supplier statement of account' } }
+        }
+      },
+      '/ap/reconcile': {
+        get: {
+          summary: 'Reconcile AP subledger balances against General Ledger control account',
+          tags: ['Accounts Payable & Supplier Payments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'AP-to-GL reconciliation report' } }
+        }
       }
     }
   };
