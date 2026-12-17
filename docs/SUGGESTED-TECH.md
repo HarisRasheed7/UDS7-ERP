@@ -194,10 +194,10 @@ While core domain modules through **Phase 31 (Accounts Payable)** are thoroughly
 
 ### 8.8 Multi-Tenant Hosted Storefronts & Custom Domains (Phase 54 Extension)
 - **Current Gap:** Phase 54 (`docs/PHASES.md`, `docs/modules/23-MODULES-SPECIFICATION.md` Module 39) focuses on product/inventory/order sync with external commerce channels, without yet specifying a hosted public storefront engine per tenant organization.
-- **Recommended Addition:** Allow each organization (e.g., `alicosmetics`) to host its public web storefront directly on the platform via:
-  - **Subdomain routing:** `alicosmetics.uds7enterpriseerp.com` (wildcard `*.uds7enterpriseerp.com` resolved in Next.js hostname routing/proxy and rewritten internally to `/store/[slug]/*`).
-  - **Path fallback:** `www.uds7enterpriseerp.com/store/alicosmetics` for instant onboarding without wildcard DNS.
-  - **Custom branded domains:** `shop.alicosmetics.com` CNAME-verified (`DNS TXT` ownership check) with automated TLS via **Caddy**, **Traefik**, or **Cloudflare for SaaS**.
+- **Recommended Addition:** Allow each organization to host its public web storefront directly on the configured platform domain *(illustrative examples below use `www.uds7enterpriseerp.com` as the sample platform domain and `alicosmetics` as a sample tenant)* via:
+  - **Subdomain routing:** e.g., `alicosmetics.uds7enterpriseerp.com` (`<tenant-slug>.<platform-domain>`, wildcard DNS resolved in Next.js hostname routing/proxy and rewritten internally to `/store/[slug]/*`).
+  - **Path fallback:** e.g., `www.uds7enterpriseerp.com/store/alicosmetics` (`<platform-domain>/store/<tenant-slug>`) for instant onboarding without wildcard DNS.
+  - **Custom branded domains:** e.g., `shop.alicosmetics.com` CNAME-verified (`DNS TXT` ownership check) pointing to the platform host with automated TLS via **Caddy**, **Traefik**, or **Cloudflare for SaaS**.
 - **Security & ERP Integration Rules:**
   - **Strict public/internal API isolation:** Expose dedicated public storefront endpoints (`/api/v1/public/store/:slug/*`) returning only `published_online = true` products, public retail prices, and masked availability — never exposing `cost_price`, margins, supplier data, or internal ERP RBAC sessions (`erp_app_runtime`).
   - **Single-transaction ERP posting:** Online checkout atomically invokes Sales Order (`Phase 25`), Inventory Reservation (`Phase 21`), AR Invoice/Receipt (`Phase 30`), and GL (`Phase 29`) inside one ACID PostgreSQL transaction so online orders and POS branches share live stock without overselling.
@@ -211,4 +211,4 @@ To balance feature completion with real-world usability, execute additions in th
 1. **Complete Phase 32 (Cash, Banking, and Payment Instruments):** Closes the core Order-to-Cash + Procure-to-Pay + Cash/Bank reconciliation financial loop before adding infra layers.
 2. **Immediate Readiness Sprint (Items 8.1 -> 8.4):** Add `scripts/database/seed.js` -> `docker-compose.yml` -> Playwright E2E smoke suite + continuous P2P/O2C cross-module financial test.
 3. **Production Output & Infrastructure Sprint (Items 8.5 -> 8.6):** Add PDF document templates -> `server/src/worker.js` + Redis adapters -> S3/MinIO + SMTP -> `/api/v1/docs`, Prometheus `/metrics`, strict CSP, and backup/load drills.
-4. **Commerce & Storefront Expansion (Phase 54 + Item 8.8):** Layer wildcard subdomain (`<company>.uds7enterpriseerp.com`), verified CNAME custom domains, and isolated public storefront checkout cleanly atop Sales, Inventory, AR, and GL.
+4. **Commerce & Storefront Expansion (Phase 54 + Item 8.8):** Layer wildcard subdomains (`<tenant-slug>.<platform-domain>`, e.g., `alicosmetics.uds7enterpriseerp.com`), verified CNAME custom domains, and isolated public storefront checkout cleanly atop Sales, Inventory, AR, and GL.
