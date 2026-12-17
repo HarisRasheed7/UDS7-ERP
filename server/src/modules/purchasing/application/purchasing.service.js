@@ -2679,6 +2679,59 @@ async function updateApHandoffStatus({
   });
 }
 
+async function getApHandoffInTx(client, organizationId, handoffId) {
+  const row = await repo.findApHandoffById(client, organizationId, handoffId);
+  return row ? domain.serializeApHandoff(row) : null;
+}
+
+async function markApHandoffMatchedInTx(
+  client,
+  tenantContext,
+  { handoffId, apInvoiceReference, status = 'BILLED' },
+  context = {}
+) {
+  const orgId = tenantContext.organizationId;
+  const existing = await repo.findApHandoffById(client, orgId, handoffId);
+  if (!existing) throw new NotFoundError('AP handoff contract was not found.');
+  if (existing.status === 'CANCELLED') {
+    throw new BusinessRuleError('Cancelled AP handoffs cannot be billed.');
+  }
+  await repo.updateApHandoffStatus(client, {
+    organizationId: orgId,
+    id: existing.id,
+    status,
+    apInvoiceReference: apInvoiceReference || null
+  });
+  const fresh = await repo.findApHandoffById(client, orgId, existing.id);
+  const body = domain.serializeApHandoff(fresh);
+  await emitPurchasingAuditAndOutbox(client, tenantContext, {
+    action: 'PURCHASE_AP_HANDOFF_BILLED',
+    entityType: 'PURCHASE_AP_HANDOFF',
+    entityId: existing.id,
+    summary: `Marked AP handoff ${existing.handoff_number} -> ${status} (${apInvoiceReference || ''})`,
+    previousState: { status: existing.status },
+    newState: { status: body.status, apInvoiceReference: body.apInvoiceReference },
+    context
+  });
+  return body;
+}
+
+async function getThreeWayMatchBasisInTx(
+  client,
+  organizationId,
+  { purchaseOrderId = null, goodsReceiptId = null }
+) {
+  const po = purchaseOrderId
+    ? await repo.findPurchaseOrderById(client, organizationId, purchaseOrderId)
+    : null;
+  const poLines = po ? await repo.listPurchaseOrderLines(client, organizationId, po.id) : [];
+  const gr = goodsReceiptId
+    ? await repo.findGoodsReceiptById(client, organizationId, goodsReceiptId)
+    : null;
+  const grLines = gr ? await repo.listGoodsReceiptLines(client, organizationId, gr.id) : [];
+  return { po, poLines, gr, grLines };
+}
+
 module.exports = {
   createRequisition,
   listRequisitions,
@@ -2706,5 +2759,8 @@ module.exports = {
   getPurchaseReturnById,
   listCommitments,
   listApHandoffs,
-  updateApHandoffStatus
+  getApHandoffInTx,
+  updateApHandoffStatus,
+  markApHandoffMatchedInTx,
+  getThreeWayMatchBasisInTx
 };
