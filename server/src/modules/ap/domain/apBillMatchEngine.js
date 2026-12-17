@@ -141,10 +141,11 @@ function evaluateThreeWayMatch({
   let poAmount = '0.0000';
   if (poLines && poLines.length > 0) {
     for (const l of poLines) {
-      poAmount = addMoney(
-        poAmount,
-        formatMoney(toDecimal(l.ordered_qty || '0').times(l.unit_cost || '0'))
-      );
+      const linePoAmt =
+        l.line_subtotal !== undefined && l.line_subtotal !== null
+          ? formatMoney(l.line_subtotal)
+          : formatMoney(toDecimal(l.ordered_qty || '0').times(l.unit_price ?? l.unit_cost ?? '0'));
+      poAmount = addMoney(poAmount, linePoAmt);
     }
   } else if (po?.subtotal_amount) {
     poAmount = formatMoney(po.subtotal_amount);
