@@ -601,7 +601,7 @@ async function setBillPaymentHold({
     await emitApAudit(client, tenantContext, {
       action: payload.paymentHold ? 'AP_BILL_HOLD_PLACED' : 'AP_BILL_HOLD_RELEASED',
       entityType: 'ap_bill',
-      auditEntityType: 'HOLD',
+      auditEntityType: 'BILL',
       entityId: updated.id,
       documentNumber: updated.bill_number,
       summary: payload.paymentHold

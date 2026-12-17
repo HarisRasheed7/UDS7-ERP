@@ -35,7 +35,7 @@ async function getDebitNoteById({ pool, tenantContext, tenantCache = null, debit
     if (!dn) throw new NotFoundError('Supplier debit or credit note was not found.');
     const allocations = await repo.listAllocationsByDebitNote(client, orgId, dn.id);
     const auditEvents = await repo.listApAuditEvents(client, orgId, {
-      entityType: dn.document_type === 'CREDIT_ADJUSTMENT' ? 'CREDIT_ADJUSTMENT' : 'DEBIT_NOTE',
+      entityType: 'DEBIT_NOTE',
       entityId: dn.id
     });
     return { ...dn, allocations, auditEvents };
@@ -124,7 +124,7 @@ async function createDebitNote({ pool, tenantContext, tenantCache = null, payloa
     await emitApAudit(client, tenantContext, {
       action: `AP_${docType}_CREATED`,
       entityType: 'ap_debit_note',
-      auditEntityType: docType,
+      auditEntityType: 'DEBIT_NOTE',
       entityId: created.id,
       documentNumber: created.note_number,
       summary: `Created ${docType} ${created.note_number} (${created.total_amount} ${created.currency_code}) [${created.status}].`,
@@ -192,7 +192,7 @@ async function applyDebitToBillInTx(
   await emitApAudit(client, tenantContext, {
     action: 'AP_DEBIT_NOTE_APPLIED',
     entityType: 'ap_debit_note',
-    auditEntityType: debitNote.document_type,
+    auditEntityType: 'DEBIT_NOTE',
     entityId: debitNote.id,
     documentNumber: debitNote.note_number,
     summary: `Applied ${applyAmount} from ${debitNote.note_number} to bill ${bill.bill_number}.`,
@@ -296,7 +296,7 @@ async function approveAndPostDebitNote({
         await emitApAudit(client, tenantContext, {
           action: `AP_${dn.document_type}_POSTED`,
           entityType: 'ap_debit_note',
-          auditEntityType: dn.document_type,
+          auditEntityType: 'DEBIT_NOTE',
           entityId: updated.id,
           documentNumber: updated.note_number,
           summary: `Approved and posted ${dn.document_type} ${updated.note_number} (${updated.total_amount} ${updated.currency_code}).`,
@@ -452,7 +452,7 @@ async function reverseDebitNote({
     await emitApAudit(client, tenantContext, {
       action: `AP_${dn.document_type}_REVERSED`,
       entityType: 'ap_debit_note',
-      auditEntityType: dn.document_type,
+      auditEntityType: 'DEBIT_NOTE',
       entityId: reversed.id,
       documentNumber: reversed.note_number,
       summary: `Reversed ${dn.document_type} ${reversed.note_number}: ${payload.reversalReason}`,
