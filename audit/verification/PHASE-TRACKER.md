@@ -335,10 +335,11 @@
 | Phase 28 — Customer Relationship Management (`0022`) | Verified | `ADR-026`, `server/src/modules/crm/`, `client/src/app/crm/`, `test_phase_28.js` (`29/29`), `crmLifecycle.test.js` (`1/1`), `PHASE-28-VERIFICATION-REPORT.md` |
 | Phase 29 — Accounting Core & General Ledger (`0023`) | Verified | `ADR-027`, `server/src/modules/accounting/`, `client/src/app/accounting/`, `test_phase_29.js` (`29/29`), `accountingGlCore.test.js` (`1/1`), `PHASE-29-VERIFICATION-REPORT.md` |
 | Phase 30 — Accounts Receivable & Customer Collections (`0024`) | Verified | `ADR-028`, `server/src/modules/ar/`, `client/src/app/receivables/`, `test_phase_30.js` (`33/33`), `accountsReceivableCollections.test.js` (`1/1`), `PHASE-30-VERIFICATION-REPORT.md` |
+| Phase 31 — Accounts Payable & Supplier Payments (`0025`) | Verified | `ADR-029`, `server/src/modules/ap/`, `client/src/app/payables/`, `test_phase_31.js` (`36/36`), `apPaymentsEngine.test.js` (`3/3`), `accountsPayablePayments.test.js` (`1/1`), `PHASE-31-VERIFICATION-REPORT.md` |
 
 ---
 
-## 24. What Needs to Be Done Next (Phase 31: Accounts Payable and Supplier Payments)
+## 24. What Needs to Be Done Next (Phase 32: Cash, Banking, and Payment Instruments)
 
-1. Proceed directly on `main` to **Phase 31 — Accounts Payable and Supplier Payments** (`docs/PHASES.md` Phase 31).
-2. Implement supplier bills, 3-way PO/Receipt/Invoice matching, payment scheduling and allocations, debit/credit notes, withholding/tax handling, duplicate invoice checks, SoD payment approval, and AP subledger-to-GL reconciliation.
+1. Proceed directly on `main` to **Phase 32 — Cash, Banking, and Payment Instruments** (`docs/PHASES.md` Phase 32).
+2. Implement cash/bank accounts, receipts, disbursements, internal transfers, bank statement imports/reconciliation, payment instrument references, external payment provider integration boundaries, atomic/recoverable AR/AP settlement links, and reversal scenarios.
