@@ -38,6 +38,9 @@ const accountingJournalSchemas = require('./contracts/accountingJournalSchemas')
 const arInvoiceSchemas = require('./contracts/arInvoiceSchemas');
 const arReceiptCreditSchemas = require('./contracts/arReceiptCreditSchemas');
 const arCollectionsSchemas = require('./contracts/arCollectionsSchemas');
+const apBillSchemas = require('./contracts/apBillSchemas');
+const apPaymentDebitSchemas = require('./contracts/apPaymentDebitSchemas');
+const apReportingSchemas = require('./contracts/apReportingSchemas');
 
 module.exports = {
   HTTP_STATUS,
@@ -75,5 +78,8 @@ module.exports = {
   ...accountingJournalSchemas,
   ...arInvoiceSchemas,
   ...arReceiptCreditSchemas,
-  ...arCollectionsSchemas
+  ...arCollectionsSchemas,
+  ...apBillSchemas,
+  ...apPaymentDebitSchemas,
+  ...apReportingSchemas
 };
