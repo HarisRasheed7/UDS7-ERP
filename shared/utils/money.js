@@ -113,8 +113,53 @@ function verifyDoubleEntryBalance(lines) {
   };
 }
 
+const DEFAULT_CURRENCY_CODE = 'PKR';
+const DEFAULT_CURRENCY_SYMBOL = 'Rs';
+const CURRENCY_SYMBOLS = Object.freeze({
+  PKR: 'Rs',
+  USD: '$',
+  EUR: '€',
+  GBP: '£',
+  AED: 'AED',
+  SAR: 'SAR'
+});
+
+function getCurrencySymbol(currencyCode = DEFAULT_CURRENCY_CODE) {
+  const code = String(currencyCode || DEFAULT_CURRENCY_CODE)
+    .trim()
+    .toUpperCase();
+  return CURRENCY_SYMBOLS[code] || code;
+}
+
+function formatCurrencyDisplay(
+  value,
+  currencyCode = DEFAULT_CURRENCY_CODE,
+  { decimals = 2, includeCode = false } = {}
+) {
+  const code = String(currencyCode || DEFAULT_CURRENCY_CODE)
+    .trim()
+    .toUpperCase();
+  const normalizedInput =
+    value === null || value === undefined || String(value).trim() === '' ? '0' : value;
+  const decimalValue = toDecimal(normalizedInput);
+  const isNegative = decimalValue.isNegative();
+  const fixed = decimalValue.abs().toFixed(decimals);
+  const [integerPart, fractionPart] = fixed.split('.');
+  const groupedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const formattedNumber =
+    fractionPart !== undefined ? `${groupedInteger}.${fractionPart}` : groupedInteger;
+  const symbol = getCurrencySymbol(code);
+  const prefix = symbol.length === 1 ? symbol : `${symbol} `;
+  const sign = isNegative ? '-' : '';
+  const suffix = includeCode && symbol !== code ? ` ${code}` : '';
+  return `${sign}${prefix}${formattedNumber}${suffix}`;
+}
+
 module.exports = {
   MONEY_SCALE,
+  DEFAULT_CURRENCY_CODE,
+  DEFAULT_CURRENCY_SYMBOL,
+  CURRENCY_SYMBOLS,
   toDecimal,
   formatMoney,
   formatQuantity,
@@ -123,5 +168,7 @@ module.exports = {
   mulMoney,
   divMoney,
   sumMoney,
-  verifyDoubleEntryBalance
+  verifyDoubleEntryBalance,
+  getCurrencySymbol,
+  formatCurrencyDisplay
 };

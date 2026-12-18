@@ -1,8 +1,12 @@
 'use strict';
 
 const {
+  DEFAULT_CURRENCY_CODE,
+  DEFAULT_CURRENCY_SYMBOL,
   formatMoney,
   formatQuantity,
+  formatCurrencyDisplay,
+  getCurrencySymbol,
   addMoney,
   subMoney,
   mulMoney,
@@ -57,5 +61,18 @@ describe('shared/utils/money (decimal.js exact arithmetic)', () => {
         { debit: '0', credit: '-10' }
       ])
     ).toThrow(/negative/);
+  });
+
+  it('defaults to PKR (Rs) and formats currency amounts cleanly', () => {
+    expect(DEFAULT_CURRENCY_CODE).toBe('PKR');
+    expect(DEFAULT_CURRENCY_SYMBOL).toBe('Rs');
+    expect(getCurrencySymbol()).toBe('Rs');
+    expect(getCurrencySymbol('USD')).toBe('$');
+    expect(formatCurrencyDisplay('25000.0000')).toBe('Rs 25,000.00');
+    expect(formatCurrencyDisplay('25000.0000', 'PKR', { includeCode: true })).toBe(
+      'Rs 25,000.00 PKR'
+    );
+    expect(formatCurrencyDisplay('-1250.5', 'PKR')).toBe('-Rs 1,250.50');
+    expect(formatCurrencyDisplay('99.99', 'USD')).toBe('$99.99');
   });
 });
