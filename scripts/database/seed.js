@@ -312,16 +312,26 @@ async function seedDatabase(options = {}) {
         branchId,
         code: 'WH-CENTRAL',
         name: 'Central Distribution Hub',
-        isDefault: true
+        warehouseType: 'FULFILLMENT',
+        pickingStrategy: 'FEFO',
+        restrictToAssignedUsers: false,
+        createDefaultStructure: true
       }
     });
-    const warehouseId = whRes.json().data?.warehouse?.id || whRes.json().data?.id;
+    const warehouseId = whRes.json().data?.id || whRes.json().data?.warehouse?.id;
+
+    const whDetailRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/warehouses/${warehouseId}`,
+      headers: hOwner
+    });
+    const pickBin = (whDetailRes.json().data?.bins || []).find((b) => b.isPickable);
 
     const uomRes = await app.inject({
       method: 'POST',
       url: '/api/v1/master-data/uoms',
       headers: hOwner,
-      payload: { code: 'EA', name: 'Each', category: 'COUNT' }
+      payload: { code: 'EA', name: 'Each', uomCategory: 'COUNT', isBase: true }
     });
     const uomId = uomRes.json().data?.uom?.id || uomRes.json().data?.id;
 
@@ -332,12 +342,11 @@ async function seedDatabase(options = {}) {
       payload: {
         sku: 'CRM-SERUM-01',
         name: 'Hydrating Velvet Face Serum',
-        productType: 'GOODS',
-        baseUomId: uomId,
+        productType: 'STOCK_ITEM',
+        defaultUomId: uomId,
         sellingPrice: '48.0000',
         standardCost: '18.0000',
-        currencyCode: 'USD',
-        trackInventory: true
+        currencyCode: 'USD'
       }
     });
     const productId = prodRes.json().data?.product?.id || prodRes.json().data?.id;
@@ -367,20 +376,23 @@ async function seedDatabase(options = {}) {
     });
 
     // Seed Inventory Initial Stock Receipt (100 EA @ 18.00)
-    await app.inject({
-      method: 'POST',
-      url: '/api/v1/inventory/transactions/receive',
-      headers: hMaker,
-      payload: {
-        warehouseId,
-        productId,
-        uomId,
-        quantity: '100.0000',
-        unitCost: '18.0000',
-        referenceNumber: 'SEED-OPEN-01',
-        reason: 'Demo opening inventory stock'
-      }
-    });
+    if (warehouseId && pickBin?.id && productId) {
+      await app.inject({
+        method: 'POST',
+        url: `/api/v1/warehouses/${warehouseId}/receive`,
+        headers: hOwner,
+        payload: {
+          lines: [
+            {
+              productId,
+              quantity: '100',
+              unitCost: '18.0000',
+              binId: pickBin.id
+            }
+          ]
+        }
+      });
+    }
 
     // Seed Cash & Bank Accounts + Capital Deposit ($25,000.00)
     const bankMainRes = await app.inject({
