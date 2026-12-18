@@ -2982,6 +2982,212 @@ function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }, { cookieAuth: [] }],
           responses: { 200: { description: 'AP-to-GL reconciliation report' } }
         }
+      },
+      '/banking/accounts': {
+        get: {
+          summary: 'List cash and bank accounts with linked GL accounts and book balances',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated cash/bank accounts' } }
+        },
+        post: {
+          summary: 'Register cash box or bank account mapped to an active ASSET GL account',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Cash/bank account registered' } }
+        }
+      },
+      '/banking/accounts/{id}': {
+        get: {
+          summary: 'Get cash/bank account detail and append-only audit log',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Bank account detail' } }
+        },
+        patch: {
+          summary: 'Update bank account metadata or active status with optimistic version check',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Bank account updated' } }
+        }
+      },
+      '/banking/instruments': {
+        get: {
+          summary: 'List payment instruments (checks, wires, ACH, card batches, provider tokens)',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated payment instruments' } }
+        },
+        post: {
+          summary: 'Issue or register a new payment instrument reference',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Payment instrument created' } }
+        }
+      },
+      '/banking/instruments/{id}/transition': {
+        post: {
+          summary: 'Transition payment instrument status (PRESENTED, CLEARED, BOUNCED, CANCELLED)',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Payment instrument transitioned' } }
+        }
+      },
+      '/banking/transactions': {
+        get: {
+          summary:
+            'List cash and bank deposits, withdrawals, receipts, disbursements, fees, and transfers',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated bank transactions' } }
+        },
+        post: {
+          summary: 'Prepare idempotent cash/bank transaction for SoD approval and GL posting',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Bank transaction prepared' } }
+        }
+      },
+      '/banking/transactions/{id}/approve-post': {
+        post: {
+          summary:
+            'Approve and post cash/bank transaction to General Ledger (SOD_BANKING_TX_MAKER_CHECKER)',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Bank transaction posted' } }
+        }
+      },
+      '/banking/transactions/{id}/reverse': {
+        post: {
+          summary: 'Reverse posted unreconciled cash/bank transaction and reverse GL journal',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Bank transaction reversed' } }
+        }
+      },
+      '/banking/transfers': {
+        get: {
+          summary: 'List internal cash and bank transfers',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated internal transfers' } }
+        },
+        post: {
+          summary: 'Prepare idempotent internal cash/bank transfer between two accounts',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Internal transfer prepared' } }
+        }
+      },
+      '/banking/transfers/{id}/approve-post': {
+        post: {
+          summary:
+            'Approve and post internal transfer atomically (SOD_BANKING_TRANSFER_MAKER_CHECKER)',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Internal transfer posted' } }
+        }
+      },
+      '/banking/transfers/{id}/reverse': {
+        post: {
+          summary: 'Reverse posted internal bank transfer and restore both account balances',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Internal transfer reversed' } }
+        }
+      },
+      '/banking/provider-events': {
+        get: {
+          summary: 'List external payment provider webhook/settlement events',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated provider events' } }
+        },
+        post: {
+          summary:
+            'Ingest external payment provider event idempotently separated from internal GL posting',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Provider event processed or staged' } }
+        }
+      },
+      '/banking/provider-events/{id}/recover': {
+        post: {
+          summary: 'Retry and recover a FAILED_RECOVERABLE payment provider event cleanly',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Provider event recovery attempted' } }
+        }
+      },
+      '/banking/statements': {
+        get: {
+          summary: 'List imported bank statements',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated bank statements' } }
+        },
+        post: {
+          summary: 'Import bank statement lines and auto-match posted unreconciled transactions',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Bank statement imported' } }
+        }
+      },
+      '/banking/statements/{id}/match': {
+        post: {
+          summary: 'Manually match or unmatch a bank statement line to a posted bank transaction',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Statement line match updated' } }
+        }
+      },
+      '/banking/statements/{id}/fee-adjustment': {
+        post: {
+          summary:
+            'Create and post bank fee or interest adjustment from an unmatched statement line',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Fee/interest adjustment posted and matched' } }
+        }
+      },
+      '/banking/reconciliations': {
+        get: {
+          summary: 'List bank reconciliations and difference snapshots',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated bank reconciliations' } }
+        },
+        post: {
+          summary: 'Start bank reconciliation session for an imported bank statement',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Bank reconciliation opened' } }
+        }
+      },
+      '/banking/reconciliations/{id}/complete': {
+        post: {
+          summary:
+            'Complete bank reconciliation, verify zero difference, and lock reconciled transactions',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Bank reconciliation completed' } }
+        }
+      },
+      '/banking/reconciliations/{id}/reverse': {
+        post: {
+          summary: 'Reverse completed bank reconciliation and unlock matched transactions',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Bank reconciliation reversed' } }
+        }
+      },
+      '/banking/cash-position': {
+        get: {
+          summary: 'Compare cash/bank book balances against General Ledger asset accounts',
+          tags: ['Cash, Banking & Payment Instruments'],
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Cash position and GL reconciliation report' } }
+        }
       }
     }
   };
