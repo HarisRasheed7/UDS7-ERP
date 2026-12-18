@@ -193,6 +193,110 @@ async function postReceiptInTx(client, tenantContext, receipt, context = {}) {
   return posted;
 }
 
+async function getReceiptForBankingInTx(client, organizationId, receiptId) {
+  return repo.findReceiptById(client, organizationId, receiptId);
+}
+
+async function getArControlForBankingInTx(client, organizationId) {
+  return repo.findControlSettings(client, organizationId);
+}
+
+async function createReceiptInTx(client, tenantContext, payload, context = {}) {
+  const orgId = tenantContext.organizationId;
+  const { replayed, data } = await runWithArIdempotency(client, tenantContext, {
+    operationScope: 'RECEIPT_CREATE',
+    idempotencyKey: payload.idempotencyKey || null,
+    requestPayload: {
+      customerId: payload.customerId,
+      receiptDate: payload.receiptDate,
+      paymentMethod: payload.paymentMethod,
+      totalAmount: payload.totalAmount,
+      currencyCode: payload.currencyCode,
+      allocations: payload.allocations || []
+    },
+    responseStatus: 201,
+    execute: async () => {
+      if (payload.idempotencyKey) {
+        const existing = await repo.findReceiptByIdempotencyKey(
+          client,
+          orgId,
+          payload.idempotencyKey
+        );
+        if (existing) {
+          const allocations = await repo.listAllocationsByReceipt(client, orgId, existing.id);
+          return { ...existing, allocations, replayed: true };
+        }
+      }
+
+      const customer = await repo.findCustomerById(client, orgId, payload.customerId);
+      if (!customer) throw new NotFoundError('Customer master record was not found.');
+
+      const exchangeRate = payload.exchangeRate || '1.00000000';
+      const functionalTotalAmount = formatMoney(toDecimal(payload.totalAmount).times(exchangeRate));
+      const receiptNumber = await repo.allocateSequenceNumber(client, orgId, 'AR_RECEIPT', 'ARR');
+
+      let receipt = await repo.insertReceipt(client, {
+        organizationId: orgId,
+        companyId: payload.companyId || tenantContext.companyId || null,
+        branchId: payload.branchId || tenantContext.branchId || null,
+        customerId: payload.customerId,
+        receiptNumber,
+        receiptDate: payload.receiptDate,
+        paymentMethod: payload.paymentMethod || 'BANK_TRANSFER',
+        paymentReference: payload.paymentReference || null,
+        currencyCode: payload.currencyCode || customer.currency_code || 'USD',
+        functionalCurrency: payload.functionalCurrency || 'USD',
+        exchangeRate,
+        totalAmount: payload.totalAmount,
+        functionalTotalAmount,
+        depositAccountId: payload.depositAccountId || null,
+        idempotencyKey: payload.idempotencyKey || null,
+        notes: payload.notes || null,
+        actorUserId: tenantContext.userId
+      });
+
+      await emitArAudit(client, tenantContext, {
+        action: 'AR_RECEIPT_CREATED',
+        entityType: 'ar_receipt',
+        auditEntityType: 'RECEIPT',
+        entityId: receipt.id,
+        documentNumber: receipt.receipt_number,
+        summary: `Created draft AR receipt ${receipt.receipt_number} (${receipt.total_amount} ${receipt.currency_code}).`,
+        newState: receipt,
+        context
+      });
+
+      let createdAllocations = [];
+      if (payload.autoPost !== false) {
+        receipt = await postReceiptInTx(client, tenantContext, receipt, context);
+        if (Array.isArray(payload.allocations) && payload.allocations.length > 0) {
+          const allocRes = await applyReceiptAllocationsInTx(
+            client,
+            tenantContext,
+            receipt,
+            payload.allocations,
+            {
+              allocationDate: payload.receiptDate,
+              idempotencyKey: payload.idempotencyKey || null
+            },
+            context
+          );
+          receipt = allocRes.receipt;
+          createdAllocations = allocRes.createdAllocations;
+        }
+      } else if (Array.isArray(payload.allocations) && payload.allocations.length > 0) {
+        throw new BusinessRuleError(
+          'Allocations can only be applied when receipt autoPost is true or after posting.'
+        );
+      }
+
+      return { ...receipt, allocations: createdAllocations };
+    }
+  });
+
+  return replayed ? { ...data, replayed: true } : data;
+}
+
 async function createReceipt({ pool, tenantContext, tenantCache = null, payload, context = {} }) {
   await authorizeAr({
     pool,
@@ -203,103 +307,9 @@ async function createReceipt({ pool, tenantContext, tenantCache = null, payload,
     branchId: payload.branchId
   });
 
-  return withTenantTransaction(pool, tenantContext, async (client) => {
-    const orgId = tenantContext.organizationId;
-    const { replayed, data } = await runWithArIdempotency(client, tenantContext, {
-      operationScope: 'RECEIPT_CREATE',
-      idempotencyKey: payload.idempotencyKey || null,
-      requestPayload: {
-        customerId: payload.customerId,
-        receiptDate: payload.receiptDate,
-        paymentMethod: payload.paymentMethod,
-        totalAmount: payload.totalAmount,
-        currencyCode: payload.currencyCode,
-        allocations: payload.allocations || []
-      },
-      responseStatus: 201,
-      execute: async () => {
-        if (payload.idempotencyKey) {
-          const existing = await repo.findReceiptByIdempotencyKey(
-            client,
-            orgId,
-            payload.idempotencyKey
-          );
-          if (existing) {
-            const allocations = await repo.listAllocationsByReceipt(client, orgId, existing.id);
-            return { ...existing, allocations, replayed: true };
-          }
-        }
-
-        const customer = await repo.findCustomerById(client, orgId, payload.customerId);
-        if (!customer) throw new NotFoundError('Customer master record was not found.');
-
-        const exchangeRate = payload.exchangeRate || '1.00000000';
-        const functionalTotalAmount = formatMoney(
-          toDecimal(payload.totalAmount).times(exchangeRate)
-        );
-        const receiptNumber = await repo.allocateSequenceNumber(client, orgId, 'AR_RECEIPT', 'ARR');
-
-        let receipt = await repo.insertReceipt(client, {
-          organizationId: orgId,
-          companyId: payload.companyId || tenantContext.companyId || null,
-          branchId: payload.branchId || tenantContext.branchId || null,
-          customerId: payload.customerId,
-          receiptNumber,
-          receiptDate: payload.receiptDate,
-          paymentMethod: payload.paymentMethod || 'BANK_TRANSFER',
-          paymentReference: payload.paymentReference || null,
-          currencyCode: payload.currencyCode || customer.currency_code || 'USD',
-          functionalCurrency: payload.functionalCurrency || 'USD',
-          exchangeRate,
-          totalAmount: payload.totalAmount,
-          functionalTotalAmount,
-          depositAccountId: payload.depositAccountId || null,
-          idempotencyKey: payload.idempotencyKey || null,
-          notes: payload.notes || null,
-          actorUserId: tenantContext.userId
-        });
-
-        await emitArAudit(client, tenantContext, {
-          action: 'AR_RECEIPT_CREATED',
-          entityType: 'ar_receipt',
-          auditEntityType: 'RECEIPT',
-          entityId: receipt.id,
-          documentNumber: receipt.receipt_number,
-          summary: `Created draft AR receipt ${receipt.receipt_number} (${receipt.total_amount} ${receipt.currency_code}).`,
-          newState: receipt,
-          context
-        });
-
-        let createdAllocations = [];
-        if (payload.autoPost !== false) {
-          receipt = await postReceiptInTx(client, tenantContext, receipt, context);
-          if (Array.isArray(payload.allocations) && payload.allocations.length > 0) {
-            const allocRes = await applyReceiptAllocationsInTx(
-              client,
-              tenantContext,
-              receipt,
-              payload.allocations,
-              {
-                allocationDate: payload.receiptDate,
-                idempotencyKey: payload.idempotencyKey || null
-              },
-              context
-            );
-            receipt = allocRes.receipt;
-            createdAllocations = allocRes.createdAllocations;
-          }
-        } else if (Array.isArray(payload.allocations) && payload.allocations.length > 0) {
-          throw new BusinessRuleError(
-            'Allocations can only be applied when receipt autoPost is true or after posting.'
-          );
-        }
-
-        return { ...receipt, allocations: createdAllocations };
-      }
-    });
-
-    return replayed ? { ...data, replayed: true } : data;
-  });
+  return withTenantTransaction(pool, tenantContext, (client) =>
+    createReceiptInTx(client, tenantContext, payload, context)
+  );
 }
 
 async function postReceipt({
@@ -486,6 +496,9 @@ async function reverseReceipt({
 module.exports = {
   listReceipts,
   getReceiptById,
+  getReceiptForBankingInTx,
+  getArControlForBankingInTx,
+  createReceiptInTx,
   createReceipt,
   postReceipt,
   allocateReceipt,
