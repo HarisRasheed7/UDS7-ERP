@@ -1,0 +1,52 @@
+-- 0027_default_currency_pkr.sql
+-- Sets PostgreSQL default currency columns across core, master data, workflow,
+-- procurement, sales, POS, CRM, accounting, AR, AP, and banking tables to 'PKR'.
+
+ALTER TABLE organizations ALTER COLUMN default_currency SET DEFAULT 'PKR';
+ALTER TABLE organization_settings ALTER COLUMN default_currency SET DEFAULT 'PKR';
+ALTER TABLE companies ALTER COLUMN base_currency SET DEFAULT 'PKR';
+ALTER TABLE products ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE customers ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE suppliers ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE approval_authority_limits ALTER COLUMN currency SET DEFAULT 'PKR';
+ALTER TABLE approval_delegations ALTER COLUMN currency SET DEFAULT 'PKR';
+ALTER TABLE workflow_instances ALTER COLUMN currency SET DEFAULT 'PKR';
+ALTER TABLE workflow_instances ALTER COLUMN base_currency SET DEFAULT 'PKR';
+ALTER TABLE purchase_requisitions ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE purchase_orders ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE purchase_commitments ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE purchase_ap_handoffs ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE supplier_catalog_items ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE sales_quotations ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE sales_orders ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE sales_invoicing_handoffs ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE pos_registers ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE pos_transactions ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE pos_financial_handoffs ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE pos_payment_terminal_intents ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE crm_leads ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE crm_opportunities ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE gl_accounts ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE gl_journal_entries ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE gl_journal_entries ALTER COLUMN functional_currency SET DEFAULT 'PKR';
+ALTER TABLE ar_control_settings ALTER COLUMN default_currency SET DEFAULT 'PKR';
+ALTER TABLE ar_invoices ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE ar_invoices ALTER COLUMN functional_currency SET DEFAULT 'PKR';
+ALTER TABLE ar_receipts ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE ar_receipts ALTER COLUMN functional_currency SET DEFAULT 'PKR';
+ALTER TABLE ar_credit_notes ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE ar_credit_notes ALTER COLUMN functional_currency SET DEFAULT 'PKR';
+ALTER TABLE ap_control_settings ALTER COLUMN default_currency SET DEFAULT 'PKR';
+ALTER TABLE ap_bills ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE ap_bills ALTER COLUMN functional_currency SET DEFAULT 'PKR';
+ALTER TABLE ap_payments ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE ap_payments ALTER COLUMN functional_currency SET DEFAULT 'PKR';
+ALTER TABLE ap_debit_notes ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE ap_debit_notes ALTER COLUMN functional_currency SET DEFAULT 'PKR';
+ALTER TABLE bank_accounts ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE payment_instruments ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE payment_provider_events ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE bank_transfers ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE bank_transactions ALTER COLUMN currency_code SET DEFAULT 'PKR';
+ALTER TABLE bank_transactions ALTER COLUMN functional_currency SET DEFAULT 'PKR';
+ALTER TABLE bank_statements ALTER COLUMN currency_code SET DEFAULT 'PKR';
