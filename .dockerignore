@@ -1,0 +1,14 @@
+node_modules
+**/node_modules
+.git
+.next
+client/.next
+reports
+storage
+.env
+.env.*
+!.env.example
+audit
+coverage
+dist
+build
