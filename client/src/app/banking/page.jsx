@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { MetricCard, RouteAccessGuard } from '../../components';
+import { MetricCard, RouteAccessGuard, Tabs } from '../../components';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useOrganization } from '../../hooks/useOrganization';
 import { ListWorkspaceTemplate } from '../../layouts';
@@ -84,13 +84,6 @@ function BankingWorkspaceBody() {
     <ListWorkspaceTemplate
       title="Cash, Banking & Payment Instruments"
       subtitle="Manage cash boxes, bank accounts, checks & payment instruments, SoD transfers, provider webhooks, and bank statement reconciliation."
-      tabs={[
-        { id: 'accounts', label: 'Accounts & Instruments' },
-        { id: 'transactions', label: 'Transactions & Transfers' },
-        { id: 'reconciliation', label: 'Reconciliation & Providers' }
-      ]}
-      activeTab={activeTab}
-      onTabChange={setActiveTab}
     >
       <div className={styles.stack}>
         <div className={styles.kpiGrid}>
@@ -99,6 +92,17 @@ function BankingWorkspaceBody() {
           <MetricCard label="Total GL Cash" value={cashPosition?.totalGlBalance || '0.0000'} />
           <MetricCard label="Book-to-GL Variance" value={cashPosition?.totalVariance || '0.0000'} />
         </div>
+
+        <Tabs
+          label="Cash and Banking Sections"
+          activeTabId={activeTab}
+          onSelectTab={setActiveTab}
+          tabs={[
+            { id: 'accounts', label: 'Accounts & Instruments', count: bankAccounts.length },
+            { id: 'transactions', label: 'Transactions & Transfers', count: transactions.length },
+            { id: 'reconciliation', label: 'Reconciliation & Providers', count: statements.length }
+          ]}
+        />
 
         {activeTab === 'accounts' && (
           <AccountsInstrumentsTab
