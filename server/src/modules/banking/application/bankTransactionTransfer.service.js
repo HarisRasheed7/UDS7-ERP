@@ -825,7 +825,7 @@ async function executeProviderSettlementLinkInTx(
           {
             customerId: event.target_customer_id,
             receiptDate: domain.toDateOnlyString(event.event_date),
-            paymentMethod: 'ONLINE_GATEWAY',
+            paymentMethod: event.provider_code === 'BANK_FEED' ? 'BANK_TRANSFER' : 'CARD',
             paymentReference: `${event.provider_code}:${event.external_event_id}`,
             currencyCode: event.currency_code,
             totalAmount: event.amount,

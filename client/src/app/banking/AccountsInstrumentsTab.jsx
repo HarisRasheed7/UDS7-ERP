@@ -44,7 +44,9 @@ export function AccountsInstrumentsTab({
   const notify = useNotifications();
   const [busy, setBusy] = useState(false);
 
-  const assetAccounts = glAccounts.filter((a) => a.account_type === 'ASSET' && a.is_active);
+  const assetAccounts = glAccounts.filter(
+    (a) => a.account_type === 'ASSET' && (a.status === 'ACTIVE' || a.is_active)
+  );
 
   const [acctForm, setAcctForm] = useState({
     glAccountId: assetAccounts[0]?.id || '',
@@ -169,7 +171,7 @@ export function AccountsInstrumentsTab({
                   <option value="">Select GL Asset...</option>
                   {assetAccounts.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.code} - {a.name}
+                      {a.account_code || a.code} - {a.name}
                     </option>
                   ))}
                 </SelectInput>

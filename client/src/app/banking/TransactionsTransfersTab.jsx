@@ -189,7 +189,7 @@ export function TransactionsTransfersTab({
                   <option value="">Select Offset GL...</option>
                   {glAccounts.map((g) => (
                     <option key={g.id} value={g.id}>
-                      {g.code} - {g.name}
+                      {g.account_code || g.code} - {g.name}
                     </option>
                   ))}
                 </SelectInput>

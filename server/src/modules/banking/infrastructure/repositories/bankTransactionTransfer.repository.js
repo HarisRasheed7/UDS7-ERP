@@ -439,13 +439,13 @@ async function updateProviderEventStatus(
 ) {
   const { rows } = await client.query(
     `UPDATE payment_provider_events
-     SET processing_status = $3,
+     SET processing_status = $3::varchar,
          bank_tx_id = COALESCE($4::uuid, bank_tx_id),
          target_ar_receipt_id = COALESCE($5::uuid, target_ar_receipt_id),
          target_ap_payment_id = COALESCE($6::uuid, target_ap_payment_id),
-         error_message = $7,
+         error_message = $7::text,
          retry_count = retry_count + CASE WHEN $8::boolean THEN 1 ELSE 0 END,
-         processed_at = CASE WHEN $3 = 'PROCESSED' THEN NOW() ELSE processed_at END,
+         processed_at = CASE WHEN $3::varchar = 'PROCESSED' THEN NOW() ELSE processed_at END,
          version = version + 1
      WHERE organization_id = $1 AND id = $2
      RETURNING *`,

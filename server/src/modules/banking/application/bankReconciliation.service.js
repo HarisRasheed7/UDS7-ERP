@@ -592,7 +592,9 @@ async function getCashPositionAndGlReconciliation({
         { asOfDate: query.asOfDate }
       );
       const glDebitMinusCredit = formatMoney(
-        toDecimal(glSummary?.debit_total || '0').minus(toDecimal(glSummary?.credit_total || '0'))
+        toDecimal(glSummary?.functional_debit || '0').minus(
+          toDecimal(glSummary?.functional_credit || '0')
+        )
       );
       const bookBal = formatMoney(acct.book_balance || '0');
       const variance = formatMoney(toDecimal(bookBal).minus(toDecimal(glDebitMinusCredit)));

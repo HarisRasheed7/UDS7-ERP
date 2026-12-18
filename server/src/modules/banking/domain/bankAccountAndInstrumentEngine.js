@@ -16,12 +16,14 @@ function assertGlAccountValidForBanking(glAccount) {
   if (!glAccount) {
     throw new BusinessRuleError('Referenced General Ledger account does not exist.');
   }
-  if (!glAccount.is_active) {
-    throw new BusinessRuleError(`GL account ${glAccount.code} (${glAccount.name}) is inactive.`);
+  const codeLabel = glAccount.account_code || glAccount.code || glAccount.id;
+  const active = glAccount.status ? glAccount.status === 'ACTIVE' : Boolean(glAccount.is_active);
+  if (!active) {
+    throw new BusinessRuleError(`GL account ${codeLabel} (${glAccount.name}) is not ACTIVE.`);
   }
   if (glAccount.account_type !== 'ASSET') {
     throw new BusinessRuleError(
-      `Cash/Bank accounts must link to an ASSET GL account; ${glAccount.code} is ${glAccount.account_type}.`
+      `Cash/Bank accounts must link to an ASSET GL account; ${codeLabel} is ${glAccount.account_type}.`
     );
   }
 }

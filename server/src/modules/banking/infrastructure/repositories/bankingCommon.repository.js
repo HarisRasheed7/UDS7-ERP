@@ -80,7 +80,7 @@ async function listBankAuditEvents(
 async function findGlAccountById(client, organizationId, glAccountId) {
   if (!glAccountId) return null;
   const { rows } = await client.query(
-    `SELECT id, code, name, account_type, normal_balance, currency_code, is_active, is_control_account
+    `SELECT id, account_code, name, account_type, normal_balance, currency_code, status, is_control_account
      FROM gl_accounts
      WHERE organization_id = $1 AND id = $2`,
     [organizationId, glAccountId]

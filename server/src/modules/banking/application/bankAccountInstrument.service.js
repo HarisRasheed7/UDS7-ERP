@@ -89,7 +89,7 @@ async function createBankAccount({
       auditEntityType: 'ACCOUNT',
       entityId: created.id,
       documentNumber: created.account_code,
-      summary: `Registered ${created.account_type} account ${created.account_code} (${created.account_name}) linked to GL ${glAccount.code}.`,
+      summary: `Registered ${created.account_type} account ${created.account_code} (${created.account_name}) linked to GL ${glAccount.account_code}.`,
       newState: created,
       context
     });

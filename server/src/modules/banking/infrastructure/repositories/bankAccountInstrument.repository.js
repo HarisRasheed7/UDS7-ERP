@@ -31,7 +31,7 @@ async function listBankAccounts(client, organizationId, query = {}) {
   const limit = Number(query.limit || 50);
   const offset = Number(query.offset || 0);
   const { rows } = await client.query(
-    `SELECT ba.*, ga.code AS gl_account_code, ga.name AS gl_account_name
+    `SELECT ba.*, ga.account_code AS gl_account_code, ga.name AS gl_account_name
      FROM bank_accounts ba
      LEFT JOIN gl_accounts ga ON ga.organization_id = ba.organization_id AND ga.id = ba.gl_account_id
      WHERE ${where}
@@ -46,7 +46,7 @@ async function listBankAccounts(client, organizationId, query = {}) {
 async function findBankAccountById(client, organizationId, accountId, forUpdate = false) {
   const lock = forUpdate ? ' FOR UPDATE OF ba' : '';
   const { rows } = await client.query(
-    `SELECT ba.*, ga.code AS gl_account_code, ga.name AS gl_account_name
+    `SELECT ba.*, ga.account_code AS gl_account_code, ga.name AS gl_account_name
      FROM bank_accounts ba
      LEFT JOIN gl_accounts ga ON ga.organization_id = ba.organization_id AND ga.id = ba.gl_account_id
      WHERE ba.organization_id = $1 AND ba.id = $2${lock}`,
