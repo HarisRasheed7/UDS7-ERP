@@ -146,7 +146,7 @@ const createRequisitionSchema = z.object({
   title: z.string().trim().min(2).max(200),
   priority: z.enum(PURCHASE_PRIORITIES).default('NORMAL'),
   neededByDate: isoDateField.nullable().optional(),
-  currencyCode: z.string().trim().length(3).toUpperCase().default('USD'),
+  currencyCode: z.string().trim().length(3).toUpperCase().default('PKR'),
   justification: z.string().trim().max(1500).nullable().optional(),
   submitImmediately: z.boolean().optional().default(false),
   lines: z.array(requisitionLineSchema).min(1).max(100)

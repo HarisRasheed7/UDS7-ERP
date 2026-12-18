@@ -50,7 +50,7 @@ const createCrmLeadSchema = z.object({
   source: z.enum(CRM_LEAD_SOURCES).optional().default('INBOUND'),
   qualificationScore: z.coerce.number().int().min(0).max(100).optional().default(0),
   estimatedValue: nonNegativeDecimalField.optional().default('0'),
-  currencyCode: z.string().trim().length(3).toUpperCase().optional().default('USD'),
+  currencyCode: z.string().trim().length(3).toUpperCase().optional().default('PKR'),
   consentEmail: z.boolean().optional().default(true),
   consentSms: z.boolean().optional().default(false),
   doNotContact: z.boolean().optional().default(false),

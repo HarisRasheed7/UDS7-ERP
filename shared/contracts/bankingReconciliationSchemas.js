@@ -58,7 +58,7 @@ const importBankStatementSchema = z.object({
   periodEndDate: isoDateSchema,
   openingBalance: signedDecimalField,
   closingBalance: signedDecimalField,
-  currencyCode: z.string().trim().length(3).toUpperCase().optional().default('USD'),
+  currencyCode: z.string().trim().length(3).toUpperCase().optional(),
   notes: z.string().trim().max(500).optional().nullable(),
   lines: z.array(bankStatementLineInputSchema).min(1).max(500),
   idempotencyKey: z.string().trim().min(4).max(128).optional()

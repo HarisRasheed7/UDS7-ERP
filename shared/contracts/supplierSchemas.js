@@ -139,7 +139,7 @@ const upsertSupplierCatalogItemSchema = z.object({
   uomId: z.string().uuid().nullable().optional(),
   supplierSku: z.string().trim().max(120).nullable().optional(),
   agreedUnitPrice: nonNegativeMoneyField,
-  currencyCode: z.string().trim().length(3).toUpperCase().default('USD'),
+  currencyCode: z.string().trim().length(3).toUpperCase().default('PKR'),
   minOrderQty: positiveQtyField.default('1.0000'),
   contractLeadTimeDays: z.coerce.number().int().min(0).max(3650).default(0),
   isPreferred: z.boolean().default(false),

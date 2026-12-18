@@ -204,7 +204,7 @@ const createPaymentTerminalIntentSchema = z.object({
   transactionId: uuidSchema.optional().nullable(),
   intentType: z.enum(POS_TERMINAL_INTENT_TYPES).optional().default('AUTH_CAPTURE'),
   requestedAmount: positiveDecimalField,
-  currencyCode: z.string().trim().length(3).toUpperCase().optional().default('USD'),
+  currencyCode: z.string().trim().length(3).toUpperCase().optional(),
   idempotencyKey: z.string().trim().min(4).max(128).optional()
 });
 

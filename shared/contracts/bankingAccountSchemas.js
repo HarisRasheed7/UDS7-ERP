@@ -68,7 +68,7 @@ const createBankAccountSchema = z.object({
   bankName: z.string().trim().max(160).optional().nullable(),
   accountNumber: z.string().trim().max(64).optional().nullable(),
   routingOrIban: z.string().trim().max(64).optional().nullable(),
-  currencyCode: z.string().trim().length(3).toUpperCase().optional().default('USD'),
+  currencyCode: z.string().trim().length(3).toUpperCase().optional().default('PKR'),
   openingBalance: nonNegativeDecimalField.optional().default('0.0000'),
   notes: z.string().trim().max(500).optional().nullable()
 });
@@ -104,7 +104,7 @@ const createPaymentInstrumentSchema = z.object({
   counterpartyName: z.string().trim().max(160).optional().nullable(),
   issueDate: isoDateSchema,
   maturityDate: isoDateSchema.optional().nullable(),
-  currencyCode: z.string().trim().length(3).toUpperCase().optional().default('USD'),
+  currencyCode: z.string().trim().length(3).toUpperCase().optional(),
   amount: positiveDecimalField,
   statusReason: z.string().trim().max(300).optional().nullable()
 });

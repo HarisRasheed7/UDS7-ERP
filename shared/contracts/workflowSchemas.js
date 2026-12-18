@@ -180,7 +180,7 @@ const approvalRuleSpecSchema = z.object({
   quorumRequired: z.coerce.number().int().min(1).max(50).nullable().optional(),
   minAmount: z.coerce.number().min(0).nullable().optional(),
   maxAmount: z.coerce.number().min(0).nullable().optional(),
-  thresholdCurrency: z.string().trim().toUpperCase().length(3).default('USD'),
+  thresholdCurrency: z.string().trim().toUpperCase().length(3).default('PKR'),
   condition: workflowConditionSchema.nullable().optional(),
   approvedNextState: z.string().trim().toUpperCase().default('APPROVED'),
   rejectedNextState: z.string().trim().toUpperCase().default('REJECTED'),
@@ -248,9 +248,9 @@ const startWorkflowInstanceSchema = z.object({
   branchId: z.string().uuid().nullable().optional(),
   departmentId: z.string().uuid().nullable().optional(),
   amount: z.coerce.number().min(0).nullable().optional(),
-  currency: z.string().trim().toUpperCase().length(3).default('USD'),
+  currency: z.string().trim().toUpperCase().length(3).default('PKR'),
   exchangeRateToBase: z.coerce.number().positive().max(1000000).default(1),
-  baseCurrency: z.string().trim().toUpperCase().length(3).default('USD'),
+  baseCurrency: z.string().trim().toUpperCase().length(3).default('PKR'),
   contextData: z.record(z.string(), z.unknown()).default({}),
   autoTransitionKey: z.string().trim().toLowerCase().max(64).optional()
 });
@@ -295,7 +295,7 @@ const createDelegationSchema = z.object({
   scopeId: z.string().uuid().nullable().optional(),
   entityTypes: z.array(z.enum(WORKFLOW_ENTITY_TYPES)).default([]),
   maxAmount: z.coerce.number().min(0).nullable().optional(),
-  currency: z.string().trim().toUpperCase().length(3).default('USD'),
+  currency: z.string().trim().toUpperCase().length(3).default('PKR'),
   startsAt: z.string().datetime(),
   endsAt: z.string().datetime(),
   reason: z.string().trim().min(3).max(400)
@@ -309,7 +309,7 @@ const upsertApprovalLimitSchema = z.object({
   companyId: z.string().uuid().nullable().optional(),
   branchId: z.string().uuid().nullable().optional(),
   departmentId: z.string().uuid().nullable().optional(),
-  currency: z.string().trim().toUpperCase().length(3).default('USD'),
+  currency: z.string().trim().toUpperCase().length(3).default('PKR'),
   maxAmount: z.coerce.number().min(0),
   status: z.enum(['ACTIVE', 'DISABLED']).default('ACTIVE')
 });

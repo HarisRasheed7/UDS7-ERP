@@ -28,7 +28,7 @@ const createGlAccountSchema = z.object({
   name: z.string().trim().min(2).max(160),
   accountType: z.enum(GL_ACCOUNT_TYPES),
   normalBalance: z.enum(GL_NORMAL_BALANCES).optional(),
-  currencyCode: z.string().trim().length(3).toUpperCase().optional().default('USD'),
+  currencyCode: z.string().trim().length(3).toUpperCase().optional().default('PKR'),
   isControlAccount: z.boolean().optional().default(false),
   allowDirectPosting: z.boolean().optional().default(true),
   description: z.string().trim().max(500).optional().nullable()

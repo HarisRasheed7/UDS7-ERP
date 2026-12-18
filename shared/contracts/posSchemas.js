@@ -80,7 +80,7 @@ const createPosRegisterSchema = z.object({
   warehouseId: uuidSchema.optional().nullable(),
   registerCode: z.string().trim().min(2).max(48),
   name: z.string().trim().min(2).max(160),
-  currencyCode: z.string().trim().length(3).toUpperCase().optional().default('USD'),
+  currencyCode: z.string().trim().length(3).toUpperCase().optional().default('PKR'),
   defaultOpeningFloat: nonNegativeDecimalField.optional().default('0'),
   requireCustomer: z.boolean().optional().default(false),
   allowOfflineMode: z.boolean().optional().default(true),

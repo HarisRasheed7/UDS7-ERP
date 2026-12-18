@@ -30,7 +30,7 @@ const createOrganizationSchema = z.object({
     .regex(ORG_CODE_RE, 'Organization code must be 2-64 lowercase alphanumeric, "_" or "-" chars.'),
   name: z.string().trim().min(2).max(200),
   legalName: z.string().trim().min(2).max(255).optional(),
-  defaultCurrency: z.string().trim().toUpperCase().regex(CURRENCY_CODE_RE).default('USD'),
+  defaultCurrency: z.string().trim().toUpperCase().regex(CURRENCY_CODE_RE).default('PKR'),
   timezone: z.string().trim().min(2).max(64).default('UTC'),
   locale: z.string().trim().min(2).max(16).default('en-US'),
   fiscalYearStartMonth: z.coerce.number().int().min(1).max(12).default(1),
@@ -63,7 +63,7 @@ const createCompanySchema = z.object({
   name: z.string().trim().min(2).max(200),
   legalName: z.string().trim().min(2).max(255).optional(),
   taxRegistrationNumber: z.string().trim().max(100).optional(),
-  baseCurrency: z.string().trim().toUpperCase().regex(CURRENCY_CODE_RE).default('USD'),
+  baseCurrency: z.string().trim().toUpperCase().regex(CURRENCY_CODE_RE).default('PKR'),
   timezone: z.string().trim().min(2).max(64).default('UTC'),
   countryCode: z.string().trim().toUpperCase().length(2).optional(),
   isDefault: z.boolean().optional().default(false)

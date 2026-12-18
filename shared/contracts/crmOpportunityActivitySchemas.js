@@ -66,7 +66,7 @@ const createCrmOpportunitySchema = z.object({
   stage: z.enum(CRM_OPPORTUNITY_STAGES).optional().default('QUALIFICATION'),
   probabilityPct: percentageDecimalField.optional(),
   expectedAmount: nonNegativeDecimalField.optional().default('0'),
-  currencyCode: z.string().trim().length(3).toUpperCase().optional().default('USD'),
+  currencyCode: z.string().trim().length(3).toUpperCase().optional().default('PKR'),
   expectedCloseDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
