@@ -547,11 +547,21 @@ async function reversePayment({
   });
 }
 
+async function getPaymentForBankingInTx(client, organizationId, paymentId) {
+  return repo.findPaymentById(client, organizationId, paymentId);
+}
+
+async function getApControlForBankingInTx(client, organizationId) {
+  return repo.findControlSettings(client, organizationId);
+}
+
 module.exports = {
   listPaymentSchedules,
   createPaymentSchedule,
   listPayments,
   getPaymentById,
+  getPaymentForBankingInTx,
+  getApControlForBankingInTx,
   createPayment,
   approveAndPostPayment,
   allocatePayment,
