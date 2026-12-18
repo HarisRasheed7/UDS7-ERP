@@ -196,6 +196,20 @@ export const NAVIGATION_SECTIONS = Object.freeze([
         requiresOrg: true
       },
       {
+        id: 'nav-banking',
+        label: 'Cash & Banking',
+        href: '/banking',
+        shortCode: 'BK',
+        description:
+          'Cash/bank accounts, payment instruments, transfers, provider settlements, and statement reconciliations',
+        anyPermissions: [
+          PERMISSIONS.FINANCE_BANKING_VIEW,
+          PERMISSIONS.FINANCE_BANKING_ACCOUNT_MANAGE,
+          PERMISSIONS.FINANCE_BANKING_TX_CREATE
+        ],
+        requiresOrg: true
+      },
+      {
         id: 'nav-master-data',
         label: 'Master Data Hub',
         href: '/master-data',

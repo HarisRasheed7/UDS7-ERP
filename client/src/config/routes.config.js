@@ -212,6 +212,20 @@ export const ROUTE_CATALOG = Object.freeze([
     anyPermissions: ['finance.ap.view', 'finance.ap.bill_manage', 'finance.ap.payment_create']
   },
   {
+    path: '/banking',
+    title: 'Cash, Banking & Payment Instruments',
+    section: 'Operations',
+    description:
+      'Cash/bank accounts, checks & payment instruments, deposits, withdrawals, transfers, external provider settlements, and bank reconciliations.',
+    requiresAuth: true,
+    requiresOrg: true,
+    anyPermissions: [
+      'finance.banking.view',
+      'finance.banking.account_manage',
+      'finance.banking.tx_create'
+    ]
+  },
+  {
     path: '/modules/inventory',
     title: 'Inventory & Stock',
     section: 'Operations',

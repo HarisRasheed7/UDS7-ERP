@@ -32,7 +32,8 @@ const SEGMENT_LABELS = Object.freeze({
   crm: 'CRM & Pipeline',
   accounting: 'Accounting & General Ledger',
   receivables: 'Accounts Receivable & Collections',
-  payables: 'Accounts Payable & Supplier Payments'
+  payables: 'Accounts Payable & Supplier Payments',
+  banking: 'Cash, Banking & Payment Instruments'
 });
 
 /**
