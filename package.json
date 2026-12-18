@@ -25,6 +25,7 @@
     "db:bootstrap": "node scripts/database/bootstrap.js",
     "db:migrate": "node scripts/database/migrate.js up",
     "db:migrate:test": "node scripts/database/migrate.js up --test",
+    "db:seed": "node scripts/database/seed.js",
     "db:rollback": "node scripts/database/migrate.js down",
     "db:status": "node scripts/database/migrate.js status",
     "audit:deps": "npm audit --audit-level=high",
