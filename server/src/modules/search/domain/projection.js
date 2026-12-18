@@ -538,6 +538,25 @@ function buildCommandCenterCatalog() {
       href: '/payables',
       sectionLabel: 'Quick Create',
       requiredPermission: PERMISSIONS.FINANCE_AP_BILL_MANAGE
+    },
+    {
+      id: 'action-open-banking',
+      kind: 'NAVIGATION',
+      label: 'Open Cash, Banking & Reconciliation',
+      description:
+        'Manage cash/bank accounts, payment instruments, transfers, provider settlements, and bank reconciliations',
+      href: '/banking',
+      sectionLabel: 'Operations',
+      requiredPermission: PERMISSIONS.FINANCE_BANKING_VIEW
+    },
+    {
+      id: 'action-create-bank-tx',
+      kind: 'QUICK_CREATE',
+      label: 'Record Cash or Bank Movement',
+      description: 'Prepare an idempotent cash/bank deposit, withdrawal, transfer, or settlement',
+      href: '/banking',
+      sectionLabel: 'Quick Create',
+      requiredPermission: PERMISSIONS.FINANCE_BANKING_TX_CREATE
     }
   ];
 }
