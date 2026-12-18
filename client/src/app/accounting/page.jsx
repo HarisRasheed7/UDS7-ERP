@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import shared from '@platform/shared';
 import { MetricCard, RouteAccessGuard } from '../../components';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useOrganization } from '../../hooks/useOrganization';
@@ -9,6 +10,8 @@ import { accountingService } from '../../services';
 import { CoaPeriodsTab } from './CoaPeriodsTab';
 import { JournalsLedgerTab } from './JournalsLedgerTab';
 import styles from './accounting.module.css';
+
+const { DEFAULT_CURRENCY_CODE, formatCurrencyDisplay } = shared;
 
 function unwrapList(res) {
   if (Array.isArray(res)) return res;
@@ -83,7 +86,10 @@ function AccountingWorkspaceBody() {
           <MetricCard label="Journal Entries" value={String(journals.length)} />
           <MetricCard
             label="Trial Balance Debits"
-            value={trialBalance?.grandTotalDebit || '0.0000'}
+            value={formatCurrencyDisplay(
+              trialBalance?.grandTotalDebit || '0.0000',
+              activeOrganization?.defaultCurrency || DEFAULT_CURRENCY_CODE
+            )}
           />
         </div>
 

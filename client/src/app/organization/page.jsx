@@ -42,7 +42,7 @@ export default function OrganizationHierarchyPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [companyCode, setCompanyCode] = useState('');
   const [companyName, setCompanyName] = useState('');
-  const [companyCurrency, setCompanyCurrency] = useState('USD');
+  const [companyCurrency, setCompanyCurrency] = useState('PKR');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
 
@@ -131,7 +131,7 @@ export default function OrganizationHierarchyPage() {
       render: (row) => (
         <span className={styles.mutedCopy}>
           {activeEntityTab === 'companies'
-            ? `${row.base_currency || 'USD'} · ${row.timezone || 'UTC'}`
+            ? `${row.base_currency || 'PKR'} · ${row.timezone || 'UTC'}`
             : activeEntityTab === 'branches'
               ? `${row.branch_type || 'BRANCH'}`
               : activeEntityTab === 'locations'

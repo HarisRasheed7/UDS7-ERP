@@ -56,7 +56,7 @@ export function AccountsInstrumentsTab({
     bankName: '',
     accountNumber: '',
     routingOrIban: '',
-    currencyCode: 'USD'
+    currencyCode: 'PKR'
   });
 
   const [instForm, setInstForm] = useState({

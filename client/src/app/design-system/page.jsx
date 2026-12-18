@@ -312,10 +312,10 @@ export default function DesignSystemShowcasePage() {
               },
               {
                 key: 'amount',
-                label: 'Amount (USD)',
+                label: 'Amount (PKR)',
                 align: 'right',
                 sortable: true,
-                render: (row) => `$${row.amount.toLocaleString()}`
+                render: (row) => `Rs ${row.amount.toLocaleString()}`
               }
             ]}
           />

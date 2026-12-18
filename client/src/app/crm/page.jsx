@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import shared from '@platform/shared';
 import { MetricCard, RouteAccessGuard } from '../../components';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useOrganization } from '../../hooks/useOrganization';
@@ -9,6 +10,8 @@ import { crmService, masterDataService } from '../../services';
 import { LeadsContactsTab } from './LeadsContactsTab';
 import { OpportunitiesActivitiesTab } from './OpportunitiesActivitiesTab';
 import crmStyles from './crm.module.css';
+
+const { DEFAULT_CURRENCY_CODE, formatCurrencyDisplay } = shared;
 
 function unwrapList(res) {
   if (Array.isArray(res)) return res;
@@ -90,7 +93,13 @@ function CrmWorkspaceBody() {
           <MetricCard label="Active Leads" value={String(leads.length)} />
           <MetricCard label="CRM Contacts" value={String(contacts.length)} />
           <MetricCard label="Pipeline Opportunities" value={String(opportunities.length)} />
-          <MetricCard label="Weighted Forecast" value={openDealsTotal} />
+          <MetricCard
+            label="Weighted Forecast"
+            value={formatCurrencyDisplay(
+              openDealsTotal,
+              activeOrganization?.defaultCurrency || DEFAULT_CURRENCY_CODE
+            )}
+          />
         </div>
 
         <div className={crmStyles.tabBar} role="tablist" aria-label="CRM workspace tabs">

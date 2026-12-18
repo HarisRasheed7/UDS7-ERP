@@ -141,7 +141,7 @@ async function seedDatabase(options = {}) {
       method: 'POST',
       url: '/api/v1/organizations',
       headers: { authorization: `Bearer ${users.owner.accessToken}` },
-      payload: { name: 'UDS7 Demo Corp', code: 'UDS7_DEMO' }
+      payload: { name: 'UDS7 Demo Corp', code: 'UDS7_DEMO', defaultCurrency: 'PKR' }
     });
     if (orgCreate.statusCode !== 201) {
       throw new Error(`Failed creating demo organization: ${orgCreate.body}`);
@@ -346,7 +346,7 @@ async function seedDatabase(options = {}) {
         defaultUomId: uomId,
         sellingPrice: '48.0000',
         standardCost: '18.0000',
-        currencyCode: 'USD'
+        currencyCode: 'PKR'
       }
     });
     const productId = prodRes.json().data?.product?.id || prodRes.json().data?.id;
@@ -358,7 +358,7 @@ async function seedDatabase(options = {}) {
       payload: {
         customerCode: 'CUST-ALI-01',
         name: 'Ali Cosmetics Flagship Store',
-        currencyCode: 'USD',
+        currencyCode: 'PKR',
         creditLimit: '25000.0000'
       }
     });
@@ -371,7 +371,7 @@ async function seedDatabase(options = {}) {
       payload: {
         supplierCode: 'SUP-BOT-01',
         name: 'Pure Botanicals Formulation Lab',
-        currencyCode: 'USD'
+        currencyCode: 'PKR'
       }
     });
 
@@ -394,7 +394,7 @@ async function seedDatabase(options = {}) {
       });
     }
 
-    // Seed Cash & Bank Accounts + Capital Deposit ($25,000.00)
+    // Seed Cash & Bank Accounts + Capital Deposit (Rs 25,000.00)
     const bankMainRes = await app.inject({
       method: 'POST',
       url: '/api/v1/banking/accounts',
@@ -408,7 +408,7 @@ async function seedDatabase(options = {}) {
         accountType: 'CHECKING',
         bankName: 'First Enterprise Bank',
         accountNumber: '987654321098',
-        currencyCode: 'USD'
+        currencyCode: 'PKR'
       }
     });
     const bankMainId = bankMainRes.json().data.id;
@@ -424,7 +424,7 @@ async function seedDatabase(options = {}) {
         accountCode: 'PETTY-HQ',
         accountName: 'HQ Petty Cash Drawer',
         accountType: 'PETTY_CASH',
-        currencyCode: 'USD'
+        currencyCode: 'PKR'
       }
     });
 
@@ -479,7 +479,7 @@ async function seedDatabase(options = {}) {
     console.log('   UDS7 ENTERPRISE DEMO SEED COMPLETED CLEANLY');
     console.log('====================================================');
     console.log(`  Organization: UDS7 Demo Corp (id: ${orgId})`);
-    console.log(`  Inventory GL: ${glInv.account_code} | Bank Book: $25,000.0000`);
+    console.log(`  Inventory GL: ${glInv.account_code} | Bank Book: Rs 25,000.00`);
     console.log('  Demo Logins:');
     for (const spec of DEMO_USERS) {
       console.log(`    - [${spec.roleCode}] ${spec.email}  /  ${spec.password}`);

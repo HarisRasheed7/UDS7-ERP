@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import shared from '@platform/shared';
 import { MetricCard, RouteAccessGuard } from '../../components';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useOrganization } from '../../hooks/useOrganization';
@@ -10,6 +11,8 @@ import { AgingReconciliationTab } from './AgingReconciliationTab';
 import { BillsMatchTab } from './BillsMatchTab';
 import { PaymentsSchedulesTab } from './PaymentsSchedulesTab';
 import styles from './payables.module.css';
+
+const { DEFAULT_CURRENCY_CODE, formatCurrencyDisplay } = shared;
 
 function unwrapList(res) {
   if (Array.isArray(res)) return res;
@@ -107,7 +110,10 @@ function PayablesWorkspaceBody() {
           <MetricCard label="Supplier Payments" value={String(payments.length)} />
           <MetricCard
             label="Net Open Payables"
-            value={agingReport?.totals?.netPayable || '0.0000'}
+            value={formatCurrencyDisplay(
+              agingReport?.totals?.netPayable || '0.0000',
+              activeOrganization?.defaultCurrency || DEFAULT_CURRENCY_CODE
+            )}
           />
           <MetricCard
             label="GL Reconciliation"

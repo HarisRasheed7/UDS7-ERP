@@ -71,7 +71,7 @@ const PARTY_CONFIG = Object.freeze({
   }
 });
 
-function createInitialFormState(defaultCurrency = 'USD') {
+function createInitialFormState(defaultCurrency = 'PKR') {
   return {
     code: '',
     name: '',
@@ -105,7 +105,7 @@ function PartyDirectoryInner({ partyKind }) {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
   const [form, setForm] = useState(() =>
-    createInitialFormState(activeOrganization?.defaultCurrency || 'USD')
+    createInitialFormState(activeOrganization?.defaultCurrency || 'PKR')
   );
 
   const [detailParty, setDetailParty] = useState(null);
@@ -180,7 +180,7 @@ function PartyDirectoryInner({ partyKind }) {
         ...(form.email.trim() ? { email: form.email.trim() } : {}),
         ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
         ...(form.taxNumber.trim() ? { taxNumber: form.taxNumber.trim() } : {}),
-        currencyCode: form.currencyCode.trim().toUpperCase() || 'USD',
+        currencyCode: form.currencyCode.trim().toUpperCase() || 'PKR',
         ...(partyKind === 'CUSTOMER'
           ? { creditLimit: form.creditLimit || '0.0000' }
           : { leadTimeDays: Number(form.leadTimeDays || 0) }),
@@ -207,7 +207,7 @@ function PartyDirectoryInner({ partyKind }) {
       await cfg.createFn(ctx, payload);
       pushNotification({ title: `${cfg.singular} created`, tone: 'success' });
       setCreateOpen(false);
-      setForm(createInitialFormState(activeOrganization?.defaultCurrency || 'USD'));
+      setForm(createInitialFormState(activeOrganization?.defaultCurrency || 'PKR'));
       await loadParties();
     } catch (err) {
       setFormError({

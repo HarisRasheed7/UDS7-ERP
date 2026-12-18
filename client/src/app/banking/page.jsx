@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import shared from '@platform/shared';
 import { MetricCard, RouteAccessGuard, Tabs } from '../../components';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useOrganization } from '../../hooks/useOrganization';
@@ -10,6 +11,8 @@ import { AccountsInstrumentsTab } from './AccountsInstrumentsTab';
 import { ReconciliationProviderTab } from './ReconciliationProviderTab';
 import { TransactionsTransfersTab } from './TransactionsTransfersTab';
 import styles from './banking.module.css';
+
+const { DEFAULT_CURRENCY_CODE, formatCurrencyDisplay } = shared;
 
 function unwrapList(res) {
   if (Array.isArray(res)) return res;
@@ -88,9 +91,27 @@ function BankingWorkspaceBody() {
       <div className={styles.stack}>
         <div className={styles.kpiGrid}>
           <MetricCard label="Cash & Bank Accounts" value={String(bankAccounts.length)} />
-          <MetricCard label="Total Book Cash" value={cashPosition?.totalBookBalance || '0.0000'} />
-          <MetricCard label="Total GL Cash" value={cashPosition?.totalGlBalance || '0.0000'} />
-          <MetricCard label="Book-to-GL Variance" value={cashPosition?.totalVariance || '0.0000'} />
+          <MetricCard
+            label="Total Book Cash"
+            value={formatCurrencyDisplay(
+              cashPosition?.totalBookBalance || '0.0000',
+              activeOrganization?.defaultCurrency || DEFAULT_CURRENCY_CODE
+            )}
+          />
+          <MetricCard
+            label="Total GL Cash"
+            value={formatCurrencyDisplay(
+              cashPosition?.totalGlBalance || '0.0000',
+              activeOrganization?.defaultCurrency || DEFAULT_CURRENCY_CODE
+            )}
+          />
+          <MetricCard
+            label="Book-to-GL Variance"
+            value={formatCurrencyDisplay(
+              cashPosition?.totalVariance || '0.0000',
+              activeOrganization?.defaultCurrency || DEFAULT_CURRENCY_CODE
+            )}
+          />
         </div>
 
         <Tabs

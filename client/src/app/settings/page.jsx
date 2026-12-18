@@ -44,7 +44,7 @@ function OrganizationSettingsBody() {
   const { success, error: notifyError } = useNotifications();
 
   const [activeSection, setActiveSection] = useState('localization');
-  const [defaultCurrency, setDefaultCurrency] = useState(settings?.defaultCurrency || 'USD');
+  const [defaultCurrency, setDefaultCurrency] = useState(settings?.defaultCurrency || 'PKR');
   const [timezone, setTimezone] = useState(settings?.timezone || 'UTC');
   const [defaultLanguage, setDefaultLanguage] = useState(settings?.defaultLanguage || 'en-US');
   const [dateFormat, setDateFormat] = useState(settings?.dateFormat || 'YYYY-MM-DD');
@@ -60,7 +60,7 @@ function OrganizationSettingsBody() {
 
   useEffect(() => {
     if (!settings) return;
-    setDefaultCurrency(settings.defaultCurrency || 'USD');
+    setDefaultCurrency(settings.defaultCurrency || 'PKR');
     setTimezone(settings.timezone || 'UTC');
     setDefaultLanguage(settings.defaultLanguage || 'en-US');
     setDateFormat(settings.dateFormat || 'YYYY-MM-DD');

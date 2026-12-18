@@ -32,7 +32,7 @@ import styles from '../../workspace.module.css';
 
 const { PERMISSIONS, PRODUCT_TYPES, TRACKING_TYPES } = shared;
 
-function createEmptyProductForm(defaultCurrency = 'USD', defaultUomId = '') {
+function createEmptyProductForm(defaultCurrency = 'PKR', defaultUomId = '') {
   return {
     sku: '',
     name: '',
@@ -74,7 +74,7 @@ function ProductsCatalogBody() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
   const [form, setForm] = useState(() =>
-    createEmptyProductForm(activeOrganization?.defaultCurrency || 'USD')
+    createEmptyProductForm(activeOrganization?.defaultCurrency || 'PKR')
   );
 
   const [detailProduct, setDetailProduct] = useState(null);
@@ -166,7 +166,7 @@ function ProductsCatalogBody() {
         ...(form.categoryId ? { categoryId: form.categoryId } : {}),
         ...(form.brandId ? { brandId: form.brandId } : {}),
         ...(form.taxProfileId ? { taxProfileId: form.taxProfileId } : {}),
-        currencyCode: form.currencyCode.trim().toUpperCase() || 'USD',
+        currencyCode: form.currencyCode.trim().toUpperCase() || 'PKR',
         sellingPrice: form.sellingPrice || '0.0000',
         ...(canEditCost && form.standardCost.trim()
           ? { standardCost: form.standardCost.trim() }
@@ -188,7 +188,7 @@ function ProductsCatalogBody() {
       pushNotification({ title: 'Product created cleanly', tone: 'success' });
       setCreateOpen(false);
       setForm(
-        createEmptyProductForm(activeOrganization?.defaultCurrency || 'USD', uoms[0]?.id || '')
+        createEmptyProductForm(activeOrganization?.defaultCurrency || 'PKR', uoms[0]?.id || '')
       );
       await loadCatalog();
     } catch (err) {

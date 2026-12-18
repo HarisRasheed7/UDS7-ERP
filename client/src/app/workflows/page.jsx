@@ -80,7 +80,7 @@ function WorkflowWorkspaceBody() {
     referenceCode: '',
     title: '',
     amount: '25000',
-    currency: 'USD',
+    currency: 'PKR',
     autoTransitionKey: 'submit'
   });
   const [startSubmitting, setStartSubmitting] = useState(false);
@@ -120,7 +120,7 @@ function WorkflowWorkspaceBody() {
     roleCode: 'FINANCE_MANAGER',
     userId: '',
     entityType: 'ALL',
-    currency: 'USD',
+    currency: 'PKR',
     maxAmount: '100000'
   });
   const [limitSubmitting, setLimitSubmitting] = useState(false);
@@ -224,7 +224,7 @@ function WorkflowWorkspaceBody() {
         referenceCode: startForm.referenceCode.trim() || undefined,
         title: startForm.title.trim() || `${startForm.entityType} Workflow`,
         amount: startForm.amount ? Number(startForm.amount) : undefined,
-        currency: startForm.currency.trim().toUpperCase() || 'USD',
+        currency: startForm.currency.trim().toUpperCase() || 'PKR',
         autoTransitionKey: startForm.autoTransitionKey.trim() || undefined
       });
       notify.success('Workflow started', `Initialized workflow for ${startForm.entityType}.`);
@@ -358,7 +358,7 @@ function WorkflowWorkspaceBody() {
         roleCode: limitForm.subjectType === 'ROLE' ? limitForm.roleCode.trim() : null,
         userId: limitForm.subjectType === 'USER' ? limitForm.userId.trim() : null,
         entityType: limitForm.entityType,
-        currency: limitForm.currency.trim().toUpperCase() || 'USD',
+        currency: limitForm.currency.trim().toUpperCase() || 'PKR',
         maxAmount: Number(limitForm.maxAmount)
       });
       notify.success('Authority limit saved', 'Approval threshold updated.');

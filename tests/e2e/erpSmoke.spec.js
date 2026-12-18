@@ -31,7 +31,7 @@ test.describe('UDS7 Enterprise Browser E2E Smoke Suite', () => {
       page.getByRole('heading', { name: 'Cash, Banking & Payment Instruments' })
     ).toBeVisible();
     await expect(page.locator('body')).toContainText('BANK-MAIN', { timeout: 15000 });
-    await expect(page.locator('body')).toContainText('25000.0000');
+    await expect(page.locator('body')).toContainText('Rs 25,000.00');
 
     await page.getByRole('tab', { name: /Transactions & Transfers/i }).click();
     await expect(page.locator('body')).toContainText('Prepare Deposit / Withdrawal / Adjustment');

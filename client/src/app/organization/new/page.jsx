@@ -20,7 +20,7 @@ export default function ProvisionOrganizationPage() {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [legalName, setLegalName] = useState('');
-  const [defaultCurrency, setDefaultCurrency] = useState('USD');
+  const [defaultCurrency, setDefaultCurrency] = useState('PKR');
   const [timezone, setTimezone] = useState('UTC');
   const [locale, setLocale] = useState('en-US');
   const [fiscalYearStartMonth, setFiscalYearStartMonth] = useState(1);

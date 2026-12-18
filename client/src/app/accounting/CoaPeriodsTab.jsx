@@ -49,7 +49,7 @@ export function CoaPeriodsTab({
     accountCode: '',
     name: '',
     accountType: 'ASSET',
-    currencyCode: 'USD'
+    currencyCode: 'PKR'
   });
 
   const [periodForm, setPeriodForm] = useState({
@@ -60,10 +60,10 @@ export function CoaPeriodsTab({
   });
 
   const [rateForm, setRateForm] = useState({
-    fromCurrency: 'EUR',
-    toCurrency: 'USD',
+    fromCurrency: 'USD',
+    toCurrency: 'PKR',
     effectiveDate: new Date().toISOString().slice(0, 10),
-    rate: '1.10000000'
+    rate: '278.50000000'
   });
 
   const [ruleForm, setRuleForm] = useState({

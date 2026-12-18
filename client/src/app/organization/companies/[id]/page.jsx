@@ -81,7 +81,7 @@ function CompanyDetailBody({ companyId }) {
       }
       summaryFields={[
         { label: 'Company Code', value: company?.code || '—' },
-        { label: 'Base Currency', value: company?.base_currency || 'USD' },
+        { label: 'Base Currency', value: company?.base_currency || 'PKR' },
         { label: 'Timezone', value: company?.timezone || 'UTC' },
         { label: 'Branches', value: String(companyBranches.length) }
       ]}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import shared from '@platform/shared';
 import { MetricCard, RouteAccessGuard } from '../../components';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useOrganization } from '../../hooks/useOrganization';
@@ -10,6 +11,8 @@ import { CollectionsAgingTab } from './CollectionsAgingTab';
 import { InvoicesCreditsTab } from './InvoicesCreditsTab';
 import { ReceiptsAllocationsTab } from './ReceiptsAllocationsTab';
 import styles from './receivables.module.css';
+
+const { DEFAULT_CURRENCY_CODE, formatCurrencyDisplay } = shared;
 
 function unwrapList(res) {
   if (Array.isArray(res)) return res;
@@ -111,7 +114,10 @@ function ReceivablesWorkspaceBody() {
           <MetricCard label="Customer Receipts" value={String(receipts.length)} />
           <MetricCard
             label="Net Open Receivables"
-            value={agingReport?.totals?.netReceivable || '0.0000'}
+            value={formatCurrencyDisplay(
+              agingReport?.totals?.netReceivable || '0.0000',
+              activeOrganization?.defaultCurrency || DEFAULT_CURRENCY_CODE
+            )}
           />
           <MetricCard
             label="GL Reconciliation"
