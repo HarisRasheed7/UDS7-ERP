@@ -30,6 +30,7 @@
     "db:status": "node scripts/database/migrate.js status",
     "audit:deps": "npm audit --audit-level=high",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "test:phases": "node scripts/testing/run-phase-checks.js",
     "verify:fast": "node scripts/testing/run-fast-checks.js",
     "verify:full": "node scripts/testing/run-full-checks.js",
@@ -37,6 +38,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",
+    "@playwright/test": "^1.66.1",
     "eslint": "^9.22.0",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react": "^7.37.4",
