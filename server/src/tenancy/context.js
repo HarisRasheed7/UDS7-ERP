@@ -57,7 +57,7 @@ function createTenantContext(input) {
     correlationId: input.correlationId || null,
     companyId: input.companyId || null,
     branchId: input.branchId || null,
-    defaultCurrency: input.defaultCurrency || 'USD',
+    defaultCurrency: input.defaultCurrency || 'PKR',
     timezone: input.timezone || 'UTC',
     locale: input.locale || 'en-US'
   });

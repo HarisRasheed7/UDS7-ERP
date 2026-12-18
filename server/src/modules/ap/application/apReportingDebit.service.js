@@ -108,8 +108,9 @@ async function createDebitNote({ pool, tenantContext, tenantCache = null, payloa
       purchaseHandoffId: payload.purchaseHandoffId || null,
       noteNumber,
       issueDate: payload.issueDate,
-      currencyCode: payload.currencyCode || supplier.currency_code || 'USD',
-      functionalCurrency: payload.functionalCurrency || 'USD',
+      currencyCode: payload.currencyCode || supplier.currency_code || 'PKR',
+      functionalCurrency:
+        payload.functionalCurrency || payload.currencyCode || supplier.currency_code || 'PKR',
       exchangeRate,
       netAmount: formatMoney(payload.netAmount),
       taxAmount: formatMoney(payload.taxAmount || '0'),

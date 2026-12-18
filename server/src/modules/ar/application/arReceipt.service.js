@@ -244,8 +244,9 @@ async function createReceiptInTx(client, tenantContext, payload, context = {}) {
         receiptDate: payload.receiptDate,
         paymentMethod: payload.paymentMethod || 'BANK_TRANSFER',
         paymentReference: payload.paymentReference || null,
-        currencyCode: payload.currencyCode || customer.currency_code || 'USD',
-        functionalCurrency: payload.functionalCurrency || 'USD',
+        currencyCode: payload.currencyCode || customer.currency_code || 'PKR',
+        functionalCurrency:
+          payload.functionalCurrency || payload.currencyCode || customer.currency_code || 'PKR',
         exchangeRate,
         totalAmount: payload.totalAmount,
         functionalTotalAmount,

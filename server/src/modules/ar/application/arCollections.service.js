@@ -105,8 +105,9 @@ async function createCreditNote({
       salesHandoffId: payload.salesHandoffId || null,
       creditNumber,
       issueDate: payload.issueDate,
-      currencyCode: payload.currencyCode || customer.currency_code || 'USD',
-      functionalCurrency: payload.functionalCurrency || 'USD',
+      currencyCode: payload.currencyCode || customer.currency_code || 'PKR',
+      functionalCurrency:
+        payload.functionalCurrency || payload.currencyCode || customer.currency_code || 'PKR',
       exchangeRate,
       netAmount: formatMoney(payload.netAmount),
       taxAmount: formatMoney(payload.taxAmount || '0'),

@@ -66,7 +66,7 @@ async function insertOpportunity(client, data) {
       data.probabilityPct,
       data.expectedAmount,
       data.weightedAmount,
-      data.currencyCode || 'USD',
+      data.currencyCode || 'PKR',
       data.expectedCloseDate || null,
       data.ownerUserId || data.actorUserId || null,
       data.notes || null,

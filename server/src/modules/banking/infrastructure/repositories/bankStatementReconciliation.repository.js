@@ -68,7 +68,7 @@ async function insertBankStatement(client, data) {
       data.periodEndDate,
       data.openingBalance,
       data.closingBalance,
-      data.currencyCode || 'USD',
+      data.currencyCode || 'PKR',
       data.status || 'IMPORTED',
       data.idempotencyKey || null,
       data.notes || null,

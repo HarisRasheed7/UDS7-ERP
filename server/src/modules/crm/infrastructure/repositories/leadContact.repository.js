@@ -74,7 +74,7 @@ async function insertLead(client, data) {
       data.status || 'NEW',
       data.qualificationScore ?? 0,
       data.estimatedValue ?? '0.0000',
-      data.currencyCode || 'USD',
+      data.currencyCode || 'PKR',
       data.ownerUserId || data.actorUserId || null,
       data.consentEmail ?? true,
       data.consentSms ?? false,

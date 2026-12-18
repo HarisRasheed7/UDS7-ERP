@@ -245,7 +245,7 @@ async function convertLead({
       customerType: payload.customerType || 'COMPANY',
       email: leadAndMatches.lead.email || undefined,
       phone: leadAndMatches.lead.phone || undefined,
-      currencyCode: leadAndMatches.lead.currency_code || 'USD'
+      currencyCode: leadAndMatches.lead.currency_code || 'PKR'
     });
     const createdCust = await masterDataService.createCustomer({
       pool,
@@ -306,7 +306,7 @@ async function convertLead({
         probabilityPct: forecast.probabilityPct,
         expectedAmount: forecast.expectedAmount,
         weightedAmount: forecast.weightedAmount,
-        currencyCode: lockedLead.currency_code || 'USD',
+        currencyCode: lockedLead.currency_code || 'PKR',
         expectedCloseDate: payload.expectedCloseDate || null,
         ownerUserId: lockedLead.owner_user_id || tenantContext.userId,
         actorUserId: tenantContext.userId

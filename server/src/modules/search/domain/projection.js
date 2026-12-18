@@ -41,7 +41,7 @@ function buildProductProjection(row) {
     metadata: {
       sku: row.sku,
       productType: row.product_type || null,
-      currencyCode: row.currency_code || 'USD'
+      currencyCode: row.currency_code || 'PKR'
     },
     entityUpdatedAt: row.updated_at || new Date()
   };
@@ -210,7 +210,7 @@ function buildCompanyProjection(row) {
     branchId: null,
     ownerUserId: null,
     title: clamp(row.name, 255) || row.code,
-    subtitle: clamp(`${row.code} · Legal Entity (${row.default_currency || 'USD'})`, 300),
+    subtitle: clamp(`${row.code} · Legal Entity (${row.default_currency || 'PKR'})`, 300),
     identifier: clamp(row.code, 120),
     category: 'ORGANIZATION',
     status: row.status || 'ACTIVE',

@@ -166,7 +166,7 @@ async function insertCompany(
     name,
     legalName = null,
     taxRegistrationNumber = null,
-    baseCurrency = 'USD',
+    baseCurrency = 'PKR',
     timezone = 'UTC',
     countryCode = null,
     isDefault = false

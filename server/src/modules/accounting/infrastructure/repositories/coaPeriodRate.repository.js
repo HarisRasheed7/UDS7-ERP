@@ -55,7 +55,7 @@ async function insertAccount(client, data) {
       data.name,
       data.accountType,
       data.normalBalance,
-      data.currencyCode || 'USD',
+      data.currencyCode || 'PKR',
       data.isControlAccount ?? false,
       data.allowDirectPosting ?? true,
       data.description || null,

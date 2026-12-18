@@ -381,7 +381,7 @@ async function upsertSupplierCatalogItem(client, data) {
       data.uomId,
       data.supplierSku || null,
       data.agreedUnitPrice,
-      data.currencyCode || 'USD',
+      data.currencyCode || 'PKR',
       data.minOrderQty || '1.0000',
       data.contractLeadTimeDays || 0,
       Boolean(data.isPreferred),

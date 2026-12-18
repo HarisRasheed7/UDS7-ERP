@@ -32,11 +32,11 @@ function roundMoney4(num) {
  */
 function normalizeWorkflowAmount({
   amount,
-  currency = 'USD',
+  currency = 'PKR',
   exchangeRateToBase = 1,
-  baseCurrency = 'USD'
+  baseCurrency = 'PKR'
 }) {
-  const sourceCurrency = String(currency || 'USD').toUpperCase();
+  const sourceCurrency = String(currency || 'PKR').toUpperCase();
   const targetBaseCurrency = String(baseCurrency || sourceCurrency).toUpperCase();
 
   if (amount === null || amount === undefined || Number.isNaN(Number(amount))) {
@@ -218,7 +218,7 @@ function buildApprovalStepBlueprints({
       assignedRoleCode,
       requiredPermission: step.requiredPermission || 'workflow.approvals.decide',
       thresholdAmount: step.requiredAuthorityAmount ?? rule.minAmount ?? null,
-      thresholdCurrency: rule.thresholdCurrency || 'USD',
+      thresholdCurrency: rule.thresholdCurrency || 'PKR',
       escalateToRoleCode: step.escalateToRoleCode || null,
       escalateToUserId: step.escalateToUserId || null,
       timeoutAction: step.timeoutAction || 'ESCALATE',

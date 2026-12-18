@@ -226,8 +226,9 @@ async function createBankTransaction({
           direction,
           txDate: payload.txDate,
           valueDate: payload.valueDate || payload.txDate,
-          currencyCode: payload.currencyCode || account.currency_code || 'USD',
-          functionalCurrency: payload.functionalCurrency || 'USD',
+          currencyCode: payload.currencyCode || account.currency_code || 'PKR',
+          functionalCurrency:
+            payload.functionalCurrency || payload.currencyCode || account.currency_code || 'PKR',
           exchangeRate,
           amount: payload.amount,
           functionalAmount,
@@ -972,6 +973,11 @@ async function ingestProviderEvent({
       }
     }
 
+    const bankAccount =
+      !existing && !payload.currencyCode && payload.bankAccountId
+        ? await repo.findBankAccountById(client, orgId, payload.bankAccountId)
+        : null;
+
     const eventRow =
       existing ||
       (await repo.insertProviderEvent(client, {
@@ -986,7 +992,7 @@ async function ingestProviderEvent({
         targetSupplierId: payload.targetSupplierId || null,
         targetArReceiptId: payload.targetArReceiptId || null,
         targetApPaymentId: payload.targetApPaymentId || null,
-        currencyCode: payload.currencyCode || 'USD',
+        currencyCode: payload.currencyCode || bankAccount?.currency_code || 'PKR',
         amount: payload.amount,
         eventDate: payload.eventDate,
         signatureVerified: true,

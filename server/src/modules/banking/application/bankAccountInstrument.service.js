@@ -77,7 +77,7 @@ async function createBankAccount({
       bankName: payload.bankName || null,
       accountNumberMasked: domain.maskBankIdentifier(payload.accountNumber),
       routingOrIbanMasked: domain.maskBankIdentifier(payload.routingOrIban),
-      currencyCode: payload.currencyCode || glAccount.currency_code || 'USD',
+      currencyCode: payload.currencyCode || glAccount.currency_code || 'PKR',
       openingBalance: payload.openingBalance || '0.0000',
       notes: payload.notes || null,
       actorUserId: tenantContext.userId
@@ -184,7 +184,7 @@ async function createPaymentInstrument({
       counterpartyName: payload.counterpartyName || null,
       issueDate: payload.issueDate,
       maturityDate: payload.maturityDate || null,
-      currencyCode: payload.currencyCode || account.currency_code || 'USD',
+      currencyCode: payload.currencyCode || account.currency_code || 'PKR',
       amount: payload.amount,
       status: 'ISSUED',
       statusReason: payload.statusReason || null,

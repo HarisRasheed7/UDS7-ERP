@@ -421,7 +421,7 @@ async function insertPaymentTerminalIntent(client, data) {
       data.intentType,
       data.requestedAmount,
       data.approvedAmount || '0.0000',
-      data.currencyCode || 'USD',
+      data.currencyCode || 'PKR',
       data.status,
       data.authCode || null,
       data.cardBrand || null,

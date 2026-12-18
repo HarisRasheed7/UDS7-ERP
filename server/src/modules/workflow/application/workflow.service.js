@@ -587,7 +587,7 @@ async function executeTransitionCore(
     amount: payload.amount !== undefined ? payload.amount : instance.amount,
     currency: payload.currency || instance.currency,
     exchangeRateToBase: payload.exchangeRateToBase || instance.exchange_rate_used || 1,
-    baseCurrency: instance.base_currency || 'USD'
+    baseCurrency: instance.base_currency || 'PKR'
   });
 
   const evalContext = {

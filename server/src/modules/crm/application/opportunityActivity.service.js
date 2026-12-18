@@ -64,7 +64,7 @@ async function createOpportunity({
       probabilityPct: forecast.probabilityPct,
       expectedAmount: forecast.expectedAmount,
       weightedAmount: forecast.weightedAmount,
-      currencyCode: payload.currencyCode || customer.currency_code || 'USD',
+      currencyCode: payload.currencyCode || customer.currency_code || 'PKR',
       expectedCloseDate: payload.expectedCloseDate || null,
       notes: payload.notes || null,
       actorUserId: tenantContext.userId
@@ -230,7 +230,7 @@ async function convertOpportunityToQuotation({
       sourceWarehouseId: payload.sourceWarehouseId || null,
       sourceLocationId: payload.sourceLocationId || null,
       validUntilDate: payload.validUntilDate || null,
-      currencyCode: opp.currency_code || 'USD',
+      currencyCode: opp.currency_code || 'PKR',
       notes: payload.notes || `Converted from CRM Opportunity ${opp.opportunity_number}`,
       lines: payload.lines
     },

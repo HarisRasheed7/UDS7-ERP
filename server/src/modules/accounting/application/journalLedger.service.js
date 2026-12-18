@@ -75,8 +75,8 @@ async function createJournalInTx(client, tenantContext, payload, context = {}) {
     allowControlAccount: payload.journalType === 'AUTOMATED_HANDOFF'
   });
 
-  const currencyCode = payload.currencyCode || 'USD';
-  const functionalCurrency = payload.functionalCurrency || 'USD';
+  const currencyCode = payload.currencyCode || 'PKR';
+  const functionalCurrency = payload.functionalCurrency || tenantContext?.defaultCurrency || 'PKR';
   let storedRate = null;
   if (currencyCode !== functionalCurrency && !payload.exchangeRate) {
     storedRate = await repo.findEffectiveExchangeRate(
@@ -532,8 +532,8 @@ async function executePostingRule({
         sourceModule: payload.sourceModule || 'AUTOMATED_RULE',
         sourceDocumentType: payload.sourceDocumentType || rule.source_event_type,
         sourceDocumentId: payload.sourceDocumentId || null,
-        currencyCode: payload.currencyCode || 'USD',
-        functionalCurrency: payload.functionalCurrency || 'USD',
+        currencyCode: payload.currencyCode || 'PKR',
+        functionalCurrency: payload.functionalCurrency || tenantContext?.defaultCurrency || 'PKR',
         memo: payload.memo || `Automated rule ${rule.rule_code}`,
         lines,
         idempotencyKey: payload.idempotencyKey || null

@@ -85,7 +85,7 @@ async function insertBankAccount(client, data) {
       data.bankName || null,
       data.accountNumberMasked || null,
       data.routingOrIbanMasked || null,
-      data.currencyCode || 'USD',
+      data.currencyCode || 'PKR',
       data.openingBalance || '0.0000',
       data.notes || null,
       data.actorUserId || null
@@ -222,7 +222,7 @@ async function insertPaymentInstrument(client, data) {
       data.counterpartyName || null,
       data.issueDate,
       data.maturityDate || null,
-      data.currencyCode || 'USD',
+      data.currencyCode || 'PKR',
       data.amount,
       data.status || 'ISSUED',
       data.statusReason || null,

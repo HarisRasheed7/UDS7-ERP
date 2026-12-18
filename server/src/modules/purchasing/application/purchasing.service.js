@@ -312,7 +312,7 @@ async function createRequisition({
       title: payload.title,
       priority: payload.priority || 'NORMAL',
       neededByDate: payload.neededByDate || null,
-      currencyCode: payload.currencyCode || 'USD',
+      currencyCode: payload.currencyCode || 'PKR',
       estimatedTotal,
       status: initialStatus,
       justification: payload.justification || null,
@@ -645,7 +645,7 @@ async function createPurchaseOrderInTx(client, tenantContext, { payload, context
   const expectedDeliveryDate =
     payload.expectedDeliveryDate ||
     domain.addDaysToIsoDate(orderDate, supplier.lead_time_days || 0);
-  const currencyCode = payload.currencyCode || supplier.currency_code || 'USD';
+  const currencyCode = payload.currencyCode || supplier.currency_code || 'PKR';
   const termSnapshot = domain.buildPaymentTermSnapshot(supplier, paymentTerm);
 
   const computedLines = [];
